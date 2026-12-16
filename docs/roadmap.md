@@ -7,14 +7,14 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 0 — Fundación Técnica y Núcleo Normativo RD
 **Objetivo:** Tener la base del monorepo funcionando de punta a punta con pruebas automatizadas, multi-empresa y parámetros legales de RD.
 
-- [ ] Inicializar aplicaciones y paquetes TypeScript (`apps/web`, `apps/api`, `apps/worker`, `packages/*`).
-- [ ] Configurar esquema inicial en `packages/database` (PostgreSQL + Drizzle ORM): `companies`, `branches`, `warehouses`, `users`, `memberships`, `tax_parameters`, `payroll_parameters`, `audit_logs`.
-- [ ] Integrar **Better Auth** con soporte multi-empresa, sucursales y RBAC básico (`Administrador`, `Contador`, `Vendedor`, `Almacén`, `RRHH`).
-- [ ] Implementar en `packages/locale-do`:
+- [x] Inicializar aplicaciones y paquetes TypeScript (`apps/web`, `apps/api`, `apps/worker`, `packages/*`).
+- [x] Configurar esquema inicial en `packages/database` (PostgreSQL + Drizzle ORM): `companies`, `branches`, `warehouses`, `users`, `memberships`, `tax_parameters`, `payroll_parameters`, `audit_logs`.
+- [x] Integrar **Better Auth** con soporte multi-empresa, sucursales y RBAC básico (`Administrador`, `Contador`, `Vendedor`, `Almacén`, `RRHH`).
+- [x] Implementar en `packages/locale-do`:
   - Validadores algorítmicos de **RNC (9 dígitos)** y **Cédula (11 dígitos)**.
   - Semillas versionadas de tasas **ITBIS**, escala **ISR 2026**, porcentajes **TSS/INFOTEP** y topes SMN.
   - Utilidades monetarias basadas en `Decimal.js`.
-- [ ] Configurar pipeline CI completo en GitHub Actions (`lint`, `typecheck`, `test`, `build`).
+- [x] Configurar pipeline CI completo en GitHub Actions (`lint`, `typecheck`, `test`, `build`).
 
 ---
 

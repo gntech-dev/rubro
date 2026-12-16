@@ -63,8 +63,8 @@ La Ley núm. 32-23 establece la obligatoriedad de emitir **Comprobantes Fiscales
 - **Borradores Fiscales**: Hojas resumen mensuales listas para cotejar los formularios **IT-1** (ITBIS) e **IR-17** (Retenciones y Retribuciones Complementarias).
 
 ### Validación de Identificación Fiscal
-- **RNC (9 dígitos)**: Validación algorítmica de dígito verificador + integración opcional con consulta/caché del padrón RNC de la DGII para verificar estado (`ACTIVO`, `SUSPENDIDO`, `DADO DE BAJA`) y régimen (`Ordinario`, `RST`).
-- **Cédula de Identidad y Electoral (11 dígitos)**: Validación de módulo 10 (Luhn adaptado JCE).
+- **RNC (9 dígitos — DGII Módulo 11)**: Se multiplican los primeros 8 dígitos por los pesos `[7, 9, 8, 6, 5, 4, 3, 2]`, se calcula `resto = suma % 11` (si `0` → `2`; si `1` → `1`; en otro caso → `11 - resto`) y se verifica contra el 9.º dígito, más integración opcional con consulta/caché del padrón RNC de la DGII para verificar estado (`ACTIVO`, `SUSPENDIDO`, `DADO DE BAJA`) y régimen (`Ordinario`, `RST`).
+- **Cédula de Identidad y Electoral (11 dígitos — JCE Luhn Módulo 10)**: Se multiplican los primeros 10 dígitos por pesos alternos `[1, 2, 1, 2, 1, 2, 1, 2, 1, 2]` (restando `9` si el producto supera `9`) y se valida `(10 - (suma % 10)) % 10` contra el 11.º dígito.
 
 ---
 
@@ -83,10 +83,13 @@ La Ley núm. 32-23 establece la obligatoriedad de emitir **Comprobantes Fiscales
 *\*\* Sobre bonificaciones extraordinarias pagadas a empleados aplica retención del `0.50%` al trabajador para INFOTEP según Ley 116-80.*
 
 ### Topes de Cotización en Salarios Mínimos Nacionales (SMN)
-- **Riesgos Laborales (SRL)**: Tope de **4 SMN**.
-- **Seguro Familiar de Salud (SFS)**: Tope de **10 SMN**.
-- **Pensiones (AFP)**: Tope de **20 SMN**.
-- El valor vigente del **SMN para fines de TSS** (fijado por resolución TSS/CNSS) se almacena en la tabla versionada `payroll_parameters` para actualizarlo sin modificar código.
+- **Salario Mínimo Nacional (SMN) Cotizable TSS (Resolución 01-2025)**:
+  - Del `2025-04-01` al `2026-01-31`: `RD$21,674.80` mensuales.
+  - A partir del `2026-02-01`: **`RD$23,223.00`** mensuales.
+- **Riesgos Laborales (SRL)**: Tope de **4 SMN** (`RD$92,892.00` desde feb. 2026).
+- **Seguro Familiar de Salud (SFS)**: Tope de **10 SMN** (`RD$232,230.00` desde feb. 2026).
+- **Pensiones (AFP)**: Tope de **20 SMN** (`RD$464,460.00` desde feb. 2026).
+- El valor vigente del **SMN para fines de TSS** se almacena en la tabla versionada `payroll_parameters` para actualizarlo sin modificar código.
 
 ### Exportación TSS (SUIR+)
 - Generación de archivo de autodeterminación mensual / novedades (`AM`, `NM`) en formato delimitado compatible con el portal **SUIR+** de la TSS.
