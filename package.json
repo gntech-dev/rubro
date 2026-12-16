@@ -1,0 +1,21 @@
+{
+  "name": "rubro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rubro — Sistema ERP open-source y modular para pequeñas empresas, nativo para la normativa fiscal y laboral de República Dominicana (DGII, e-CF, TSS).",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  }
+}

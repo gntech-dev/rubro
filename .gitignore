@@ -1,0 +1,42 @@
+# Dependencias y artefactos de compilación
+node_modules/
+.pnpm-store/
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+coverage/
+
+# Variables de entorno locales (mantener solo .env.example)
+.env
+.env.*
+!.env.example
+
+# Certificados digitales, llaves privadas y archivos sensibles DGII/INDOTEL
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+certs/
+secrets/
+
+# Logs y temporales
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
