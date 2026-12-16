@@ -48,22 +48,30 @@ jobs:
           fi
           echo "Sin secretos ni certificados digitales versionados."
 
-      # -------------------------------------------------------------------------
-      # Descomentar en Fase 0 al inicializar los paquetes TypeScript en apps/* y packages/*:
-      # -------------------------------------------------------------------------
-      # - name: Configurar pnpm
-      #   uses: pnpm/action-setup@v4
-      #   with:
-      #     version: 9
-      #
-      # - name: Configurar Node.js 22
-      #   uses: actions/setup-node@v4
-      #   with:
-      #     node-version: 22
-      #     cache: pnpm
-      #
-      # - name: Instalar dependencias
-      #   run: pnpm install --frozen-lockfile
-      #
-      # - name: Lint, Typecheck y Tests
-      #   run: pnpm turbo lint typecheck test
+  build-and-test:
+    name: Build, Typecheck y Pruebas (Node 22 + pnpm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar monorepo
+        run: pnpm build
+
+      - name: Verificar tipos (TypeScript)
+        run: pnpm typecheck
+
+      - name: Ejecutar pruebas unitarias y de integración
+        run: pnpm test
