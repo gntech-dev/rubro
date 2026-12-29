@@ -132,3 +132,94 @@ export function applyInventoryMovement(
     newTotalValue,
   };
 }
+
+export interface FifoLayer {
+  lotCode?: string;
+  expirationDate?: string;
+  remainingQuantity: Decimal;
+  unitCost: Money;
+}
+
+export interface FifoConsumptionEntry {
+  lotCode?: string;
+  expirationDate?: string;
+  quantityConsumed: Decimal;
+  unitCost: Money;
+  totalCost: Money;
+}
+
+export interface FifoConsumptionResult {
+  totalCost: Money;
+  weightedUnitCost: Money;
+  consumedLayers: FifoConsumptionEntry[];
+  remainingLayers: FifoLayer[];
+}
+
+/**
+ * Consume capas de inventario en orden estricto FIFO (primero en entrar, primero en salir).
+ */
+export function consumeFifoLayers(
+  layers: readonly FifoLayer[],
+  quantityToConsume: Decimal.Value,
+): FifoConsumptionResult {
+  const target = new InventoryDecimal(quantityToConsume).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  if (!target.isFinite() || target.lessThanOrEqualTo(0)) {
+    throw new Error('La cantidad a consumir por FIFO debe ser mayor que cero.');
+  }
+
+  const firstLayer = layers[0];
+  if (!firstLayer) {
+    throw new Error('Existencia insuficiente en capas FIFO: no hay capas disponibles.');
+  }
+
+  const currency = firstLayer.unitCost.currency;
+  let remainingToTake = target;
+  let totalCost = Money.zero(currency);
+  const consumedLayers: FifoConsumptionEntry[] = [];
+  const remainingLayers: FifoLayer[] = [];
+
+  for (const layer of layers) {
+    if (layer.remainingQuantity.lessThanOrEqualTo(0)) {
+      continue;
+    }
+
+    if (remainingToTake.isZero()) {
+      remainingLayers.push({ ...layer });
+      continue;
+    }
+
+    const take = Decimal.min(layer.remainingQuantity, remainingToTake);
+    const layerCost = layer.unitCost.multiply(take).round(2);
+    totalCost = totalCost.add(layerCost);
+    remainingToTake = remainingToTake.minus(take);
+
+    consumedLayers.push({
+      ...(layer.lotCode ? { lotCode: layer.lotCode } : {}),
+      ...(layer.expirationDate ? { expirationDate: layer.expirationDate } : {}),
+      quantityConsumed: take,
+      unitCost: layer.unitCost,
+      totalCost: layerCost,
+    });
+
+    const left = layer.remainingQuantity.minus(take);
+    if (left.greaterThan(0)) {
+      remainingLayers.push({
+        ...layer,
+        remainingQuantity: left,
+      });
+    }
+  }
+
+  if (remainingToTake.greaterThan(0)) {
+    throw new Error(
+      `Existencia insuficiente en capas FIFO: faltan ${remainingToTake.toFixed(4)} unidades.`,
+    );
+  }
+
+  return {
+    totalCost,
+    weightedUnitCost: totalCost.divide(target).round(4),
+    consumedLayers,
+    remainingLayers,
+  };
+}
