@@ -14,6 +14,7 @@ import {
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
+import { DatabaseService } from '../database/database.service';
 import { Phase1StoreService } from '../store/phase1-store.service';
 import { Phase2StoreService } from '../store/phase2-store.service';
 import {
@@ -40,6 +41,8 @@ export class PaymentsService {
     private readonly phase2Store: Phase2StoreService,
     @Inject(Phase3StoreService)
     private readonly phase3Store: Phase3StoreService,
+    @Inject(DatabaseService)
+    private readonly database: DatabaseService,
   ) {
     this.gateways = {
       AZUL: new AzulGatewayAdapter(),
@@ -47,7 +50,7 @@ export class PaymentsService {
     };
   }
 
-  createAccount(rawBody: unknown): TreasuryAccountRecord {
+  async createAccount(rawBody: unknown): Promise<TreasuryAccountRecord> {
     const parsed = createTreasuryAccountSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -57,6 +60,42 @@ export class PaymentsService {
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const dup = await repos.treasuryAccounts.findByCode(companyId, data.code);
+      if (dup) {
+        throw new BadRequestException(`Ya existe la cuenta ${data.code} para esta empresa.`);
+      }
+      const row = await repos.treasuryAccounts.create({
+        companyId,
+        code: data.code,
+        name: data.name,
+        accountType: data.accountType,
+        bankName: data.bankName ?? null,
+        accountNumberMasked: data.accountNumberMasked ?? null,
+        currency: data.currency,
+        currentBalance: new Decimal(data.openingBalance).toFixed(4),
+        isActive: true,
+      });
+      const record: TreasuryAccountRecord = {
+        id: row.id,
+        companyId: row.companyId,
+        code: row.code,
+        name: row.name,
+        accountType: row.accountType,
+        bankName: row.bankName ?? undefined,
+        accountNumberMasked: row.accountNumberMasked ?? undefined,
+        currency: row.currency,
+        currentBalance: new Decimal(row.currentBalance).toFixed(4),
+        isActive: row.isActive,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+      this.phase3Store.treasuryAccounts.set(record.id, record);
+      return record;
+    }
+
     const duplicate = Array.from(this.phase3Store.treasuryAccounts.values()).find(
       (acc) => acc.companyId === data.companyId && acc.code === data.code,
     );
@@ -83,7 +122,31 @@ export class PaymentsService {
     return record;
   }
 
-  listAccounts(companyId?: string): TreasuryAccountRecord[] {
+  async listAccounts(companyId?: string): Promise<TreasuryAccountRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.treasuryAccounts.listByCompany(resolvedCompanyId);
+      return rows.map((row) => {
+        const mapped: TreasuryAccountRecord = {
+          id: row.id,
+          companyId: row.companyId,
+          code: row.code,
+          name: row.name,
+          accountType: row.accountType,
+          bankName: row.bankName ?? undefined,
+          accountNumberMasked: row.accountNumberMasked ?? undefined,
+          currency: row.currency,
+          currentBalance: new Decimal(row.currentBalance).toFixed(4),
+          isActive: row.isActive,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+        };
+        this.phase3Store.treasuryAccounts.set(mapped.id, mapped);
+        return mapped;
+      });
+    }
+
     const all = Array.from(this.phase3Store.treasuryAccounts.values());
     return companyId ? all.filter((a) => a.companyId === companyId) : all;
   }

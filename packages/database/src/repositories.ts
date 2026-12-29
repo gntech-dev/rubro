@@ -3,6 +3,7 @@ import type { RubroDatabase } from './client.js';
 import {
   accounts,
   auditLogs,
+  branches,
   chartOfAccounts,
   companies,
   customers,
@@ -18,7 +19,9 @@ import {
   quotes,
   sessions,
   suppliers,
+  treasuryAccounts,
   users,
+  warehouses,
 } from './schema/index.js';
 
 export type RubroRepositories = ReturnType<typeof createRubroRepositories>;
@@ -418,6 +421,89 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
       deleteSessionByToken: async (token: string) => {
         await db.delete(sessions).where(eq(sessions.token, token));
+      },
+    },
+
+    branches: {
+      ensureDefault: async (companyId: string) => {
+        const [existing] = await db
+          .select()
+          .from(branches)
+          .where(eq(branches.companyId, companyId))
+          .limit(1);
+        if (existing) return existing;
+        const [created] = await db
+          .insert(branches)
+          .values({
+            companyId,
+            code: 'MAIN',
+            name: 'Sucursal Principal',
+            isMain: true,
+            isActive: true,
+          })
+          .onConflictDoNothing({ target: [branches.companyId, branches.code] })
+          .returning();
+        if (created) return created;
+        const [refetched] = await db
+          .select()
+          .from(branches)
+          .where(and(eq(branches.companyId, companyId), eq(branches.code, 'MAIN')))
+          .limit(1);
+        return refetched!;
+      },
+    },
+
+    warehouses: {
+      listByCompany: (companyId: string) =>
+        db.select().from(warehouses).where(eq(warehouses.companyId, companyId)),
+      findById: async (id: string) => {
+        const [row] = await db.select().from(warehouses).where(eq(warehouses.id, id)).limit(1);
+        return row ?? null;
+      },
+      findByCode: async (companyId: string, code: string) => {
+        const [row] = await db
+          .select()
+          .from(warehouses)
+          .where(and(eq(warehouses.companyId, companyId), eq(warehouses.code, code)))
+          .limit(1);
+        return row ?? null;
+      },
+      create: async (input: typeof warehouses.$inferInsert) => {
+        const [row] = await db.insert(warehouses).values(input).returning();
+        return row!;
+      },
+    },
+
+    treasuryAccounts: {
+      listByCompany: (companyId: string) =>
+        db.select().from(treasuryAccounts).where(eq(treasuryAccounts.companyId, companyId)),
+      findById: async (id: string) => {
+        const [row] = await db
+          .select()
+          .from(treasuryAccounts)
+          .where(eq(treasuryAccounts.id, id))
+          .limit(1);
+        return row ?? null;
+      },
+      findByCode: async (companyId: string, code: string) => {
+        const [row] = await db
+          .select()
+          .from(treasuryAccounts)
+          .where(and(eq(treasuryAccounts.companyId, companyId), eq(treasuryAccounts.code, code)))
+          .limit(1);
+        return row ?? null;
+      },
+      create: async (input: typeof treasuryAccounts.$inferInsert) => {
+        const [row] = await db.insert(treasuryAccounts).values(input).returning();
+        return row!;
+      },
+      updateBalance: async (id: string, currentBalance: string) => {
+        const [row] = await db
+          .update(treasuryAccounts)
+          .set({ currentBalance, updatedAt: new Date() })
+          .where(eq(treasuryAccounts.id, id))
+          .returning();
+        return row ?? null;
       },
     },
 
