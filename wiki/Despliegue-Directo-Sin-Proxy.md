@@ -149,7 +149,7 @@ curl -fsS http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences
 - **Estado de autenticación:** `http://<IP-DE-LA-VM>:3001/v1/identity/auth-status`
 - **Interfaz Web (vista previa interactiva):** `http://<IP-DE-LA-VM>:3000`
 
-> **Nota sobre la Web en `v0.1.0`:** Los componentes de `apps/web` actualmente son vistas previas interactivas (*playground*) y todavía no envían peticiones `fetch()` a `NEXT_PUBLIC_API_URL`. Prueba la API real desde **Swagger (`/docs`)** o `curl`.
+> **Nota sobre la Web:** Los módulos de **Rangos NCF Serie `B`/`e-CF`**, **Clientes**, **Catálogo** y **Facturación** (con Notas de Crédito `B04`/`E34` y descarga de **PDF**) ya están conectados en vivo a la API. El resto de módulos (Kárdex, Compras, Tesorería, Nómina y Contabilidad) se operan desde **Swagger (`/docs`)** o como vistas previas en la Web.
 >
 > `postgres`, `redis` y `minio` permanecen internos en la red de Docker y no exponen puertos al exterior.
 

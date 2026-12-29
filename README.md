@@ -185,7 +185,7 @@ curl -fsS http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences
 - **Estado de autenticación:** `http://<IP-DE-LA-VM>:3001/v1/identity/auth-status`
 - **Interfaz Web (vista previa interactiva):** `http://<IP-DE-LA-VM>:3000`
 
-> **Nota sobre la interfaz Web en `v0.1.0`:** Los componentes de `apps/web` actualmente funcionan como *playground* / vistas previas interactivas en el cliente (todavía no invocan `fetch()` contra `NEXT_PUBLIC_API_URL`). Para probar la lógica de negocio y la persistencia real en PostgreSQL, usa **Swagger (`/docs`)** o `curl`.
+> **Nota sobre la interfaz Web:** Los módulos de **Rangos NCF Serie `B`/`e-CF`**, **Clientes**, **Catálogo** y **Facturación** (incluyendo Notas de Crédito `B04`/`E34` y descarga de **PDF**) ya están conectados en vivo a la API (`NEXT_PUBLIC_API_URL`). Los módulos restantes (Kárdex, Compras, Tesorería, Nómina y Contabilidad) siguen disponibles en **Swagger (`/docs`)** y como vistas previas interactivas en la parte inferior de la Web.
 
 #### 9. Comandos útiles en la VM
 

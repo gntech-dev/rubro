@@ -1,5 +1,7 @@
 import { Badge, Card } from '@rubro/ui';
+import { ApiConnectionBar } from '../components/api-connection-bar';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
+import { ErpCoreWorkspace } from '../components/erp-core-workspace';
 import { FiscalSequenceManager } from '../components/fiscal-sequence-manager';
 import { KardexAndMatchPreview } from '../components/kardex-and-match-preview';
 import { PayrollAndBenefitsPreview } from '../components/payroll-and-benefits-preview';
@@ -9,29 +11,30 @@ import { TreasuryAndDgiiPreview } from '../components/treasury-and-dgii-preview'
 
 const MODULES = [
   { key: 'identity', name: 'Identidad y Multi-Empresa', status: 'Fase 0 Activa' },
-  { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Fase 3 Activa' },
-  { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Fase 1 Activa' },
-  { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Fase 1 Activa' },
-  { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'Fase 2 Activa' },
-  { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'Fase 2 Activa' },
-  { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'Fase 2 Activa' },
-  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Fase 4 Activa' },
-  { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'Fase 3 Activa' },
-  { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'Fase 5 Activa' },
+  { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Web en vivo' },
+  { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Web en vivo' },
+  { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Web en vivo' },
+  { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'API Activa' },
+  { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'API Activa' },
+  { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'API Activa' },
+  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'API Activa' },
+  { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'API Activa' },
+  { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'API Activa' },
 ] as const;
 
 export default function HomePage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      <header className="mb-8 flex flex-col gap-3 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">Rubro ERP</h1>
             <Badge tone="success">Open Source · República Dominicana</Badge>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Sistema modular para pequeñas empresas dominicanas: facturación electrónica e-CF (Ley
-            32-23), inventarios con Kárdex exacto, órdenes de compra, pagos, clientes y nómina TSS.
+            Sistema modular para pequeñas empresas dominicanas: NCF Serie B (gracia DGII) y
+            facturación electrónica e-CF (Ley 32-23), clientes, catálogo, inventarios con Kárdex,
+            compras, pagos y nómina TSS.
           </p>
         </div>
         <div className="text-xs text-slate-500 sm:text-right">
@@ -40,9 +43,25 @@ export default function HomePage() {
         </div>
       </header>
 
-      <section className="mb-8 space-y-6">
-        <RdCompliancePlayground />
+      <ApiConnectionBar />
+
+      <section className="mb-10 space-y-6">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-slate-900">Operación ERP en vivo</h2>
+          <Badge tone="success">Conectado a API</Badge>
+        </div>
         <FiscalSequenceManager />
+        <ErpCoreWorkspace />
+      </section>
+
+      <section className="mb-8 space-y-6">
+        <div className="flex items-center gap-2 border-t border-slate-200 pt-6">
+          <h2 className="text-lg font-bold text-slate-900">
+            Simuladores y vistas previas de cálculo (Fases 0–5)
+          </h2>
+          <Badge tone="info">Cliente / Demo</Badge>
+        </div>
+        <RdCompliancePlayground />
         <EcfInvoicePreview />
         <KardexAndMatchPreview />
         <TreasuryAndDgiiPreview />
@@ -64,7 +83,7 @@ export default function HomePage() {
                 <div className="font-mono text-[11px] text-slate-400">{mod.key}</div>
                 <div className="mt-1 font-semibold text-slate-800">{mod.name}</div>
                 <div className="mt-2">
-                  <Badge tone={mod.status.includes('Activa') ? 'success' : 'info'}>
+                  <Badge tone={mod.status === 'Web en vivo' ? 'success' : 'info'}>
                     {mod.status}
                   </Badge>
                 </div>
