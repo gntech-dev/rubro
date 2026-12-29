@@ -4,6 +4,16 @@ Para el manual completo con ejemplos de Caddy, Nginx + Certbot, Cloudflare Tunne
 
 - **[`docs/deployment.md`](https://github.com/gntech-dev/rubro/blob/main/docs/deployment.md)**
 
+## Prerrequisito: descargar el repositorio
+
+Requiere **Docker Engine** y **Docker Compose v2** (`docker compose version`). Descarga el repositorio oficial (**https://github.com/gntech-dev/rubro**):
+
+```bash
+git clone https://github.com/gntech-dev/rubro.git
+cd rubro
+cp .env.example .env
+```
+
 ## Resumen de comandos esenciales
 
 ```bash

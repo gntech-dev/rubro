@@ -15,7 +15,36 @@ Esta guía cubre de extremo a extremo el despliegue, aseguramiento, operación, 
 ### Software base en el servidor
 - Ubuntu Server `22.04 LTS` o `24.04 LTS` (64-bit).
 - Docker Engine `24+` y plugin Docker Compose v2 (`docker compose version`).
-- Firewall (`ufw`) permitiendo únicamente `22/tcp` (SSH), `80/tcp` (HTTP) y `443/tcp` (HTTPS).
+- Firewall (`ufw`) permitiendo únicamente `22/tcp` (SSH), `80/tcp` (HTTP) y `443/tcp` (HTTPS) en producción.
+
+Instalación rápida en Ubuntu:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git curl ca-certificates
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"
+# Cierra sesión y vuelve a entrar (o ejecuta: newgrp docker)
+docker --version && docker compose version
+```
+
+### Descargar el código fuente de Rubro
+
+Repositorio oficial: **https://github.com/gntech-dev/rubro**
+
+```bash
+# Opción recomendada (con Git)
+git clone https://github.com/gntech-dev/rubro.git
+cd rubro
+```
+
+Alternativa sin Git (descargando el archivo `.tar.gz`):
+
+```bash
+curl -L https://github.com/gntech-dev/rubro/archive/refs/heads/main.tar.gz -o rubro.tar.gz
+tar -xzf rubro.tar.gz
+cd rubro-main
+```
 
 ---
 
@@ -142,7 +171,16 @@ Ideal si tu servidor está en una oficina local, detrás de **CGNAT** o prefiere
 
 > **Advertencia:** Este modo expone **HTTP sin TLS/HTTPS** y desactiva `RUBRO_ENFORCE_AUTH` por defecto. **Nunca lo uses en producción**, ni cargues certificados digitales `.p12`/`.pfx` reales ni datos fiscales reales de clientes.
 
-1. Configura `.env` (reemplaza `<IP-DEL-SERVIDOR>` por la IP del servidor o `localhost`):
+1. Si aún no lo has hecho, descarga el repositorio oficial (**https://github.com/gntech-dev/rubro**):
+   ```bash
+   git clone https://github.com/gntech-dev/rubro.git
+   cd rubro
+   ```
+
+2. Configura `.env` (reemplaza `<IP-DEL-SERVIDOR>` por la IP del servidor o `localhost`):
+   ```bash
+   cp .env.example .env
+   ```
    ```env
    NEXT_PUBLIC_API_URL=http://<IP-DEL-SERVIDOR>:3001
    API_PORT=3001
@@ -153,27 +191,27 @@ Ideal si tu servidor está en una oficina local, detrás de **CGNAT** o prefiere
    ```
    > Si cambias `NEXT_PUBLIC_API_URL`, reconstruye la imagen `web` con `--build`.
 
-2. Levanta el stack con el overlay `docker-compose.test.yml`:
+3. Levanta el stack con el overlay `docker-compose.test.yml`:
    ```bash
    docker compose -f docker-compose.prod.yml -f docker-compose.test.yml up -d --build
    # Equivalente con pnpm:
    # pnpm deploy:test
    ```
 
-3. Aplica migraciones y semillas de prueba:
+4. Aplica migraciones y semillas de prueba:
    ```bash
    docker compose -f docker-compose.prod.yml -f docker-compose.test.yml exec api pnpm --filter @rubro/database db:migrate
    docker compose -f docker-compose.prod.yml -f docker-compose.test.yml exec api pnpm --filter @rubro/database db:seed
    ```
 
-4. Si `ufw` está activo, habilita temporalmente los puertos de prueba (preferiblemente restringidos a tu IP de oficina/VPN):
+5. Si `ufw` está activo, habilita temporalmente los puertos de prueba (preferiblemente restringidos a tu IP de oficina/VPN):
    ```bash
    sudo ufw allow 3000/tcp
    sudo ufw allow 3001/tcp
    ```
    Cierra estos puertos al terminar las pruebas.
 
-5. Verifica el acceso directo:
+6. Verifica el acceso directo:
    ```bash
    curl -fsS http://<IP-DEL-SERVIDOR>:3001/health
    ```

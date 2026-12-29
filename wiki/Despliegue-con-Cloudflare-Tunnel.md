@@ -14,6 +14,16 @@ Usuario (HTTPS)
                    └── api.tuempresa.com.do ──► http://api:3001
 ```
 
+## Paso 0: Prerrequisitos y descarga del repositorio
+
+Asegúrate de tener instalados **Docker Engine** y **Docker Compose v2** en el servidor (`docker compose version`), y descarga el repositorio oficial (**https://github.com/gntech-dev/rubro**):
+
+```bash
+git clone https://github.com/gntech-dev/rubro.git
+cd rubro
+cp .env.example .env
+```
+
 ## Paso 1: Crear el túnel en Cloudflare Zero Trust
 1. Inicia sesión en **Cloudflare Zero Trust**.
 2. Ve a **Networks → Tunnels → Create a tunnel**.

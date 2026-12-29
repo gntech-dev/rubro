@@ -70,11 +70,22 @@ Cierra sesión y vuelve a entrar (o ejecuta `newgrp docker`) para usar `docker` 
 docker --version && docker compose version
 ```
 
-#### 2. Clonar el repositorio
+#### 2. Descargar el repositorio de Rubro
+
+Repositorio oficial en GitHub: **https://github.com/gntech-dev/rubro**
 
 ```bash
+# Opción recomendada (con Git)
 git clone https://github.com/gntech-dev/rubro.git
 cd rubro
+```
+
+Si prefieres descargarlo sin Git (archivo `.tar.gz`):
+
+```bash
+curl -L https://github.com/gntech-dev/rubro/archive/refs/heads/main.tar.gz -o rubro.tar.gz
+tar -xzf rubro.tar.gz
+cd rubro-main
 ```
 
 #### 3. Configurar `.env` con la IP de la VM
