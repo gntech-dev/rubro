@@ -1,8 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { formatFiscalSequenceNumber, type AllocatableDocumentType } from '@rubro/database';
+import { parseFiscalSequence } from '@rubro/locale-do';
 import { encryptCertificatePayload } from '@rubro/locale-do/server';
-import { createFiscalSequenceSchema, uploadCertificateSchema } from '@rubro/shared';
+import {
+  createFiscalSequenceSchema,
+  updateFiscalSequenceSchema,
+  uploadCertificateSchema,
+} from '@rubro/shared';
 import {
   Phase1StoreService,
   type FiscalSequenceRecord,
@@ -18,6 +23,16 @@ export type PublicCertificateView = Omit<
   | 'passphraseIvHex'
   | 'passphraseAuthTagHex'
 >;
+
+export interface EnrichedFiscalSequenceView extends FiscalSequenceRecord {
+  series: 'B' | 'E';
+  isElectronic: boolean;
+  startFormatted: string;
+  endFormatted: string;
+  nextFormatted: string | null;
+  remainingCount: number;
+  isLowStock: boolean;
+}
 
 function resolveMasterKeyHex(): string {
   const configured = process.env.CERT_ENCRYPTION_KEY;
@@ -78,7 +93,7 @@ export class FiscalComplianceService {
     return filtered.map((c) => this.toPublicCertificate(c));
   }
 
-  createSequence(payload: unknown): FiscalSequenceRecord {
+  createSequence(payload: unknown): EnrichedFiscalSequenceView {
     const parsed = createFiscalSequenceSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -88,14 +103,50 @@ export class FiscalComplianceService {
     }
 
     const data = parsed.data;
+    let documentType = data.documentType;
+    let startNumber = data.startNumber;
+    let endNumber = data.endNumber;
+
+    if (data.startNcf && data.endNcf) {
+      const startParsed = parseFiscalSequence(data.startNcf);
+      const endParsed = parseFiscalSequence(data.endNcf);
+      if (!startParsed.valid || !endParsed.valid) {
+        throw new BadRequestException('Rango startNcf/endNcf inválido.');
+      }
+      documentType = `${startParsed.series}${startParsed.documentTypeCode}` as AllocatableDocumentType;
+      startNumber = startParsed.sequenceNumber;
+      endNumber = endParsed.sequenceNumber;
+    }
+
+    if (!documentType || startNumber === undefined || endNumber === undefined) {
+      throw new BadRequestException('Debe especificar el tipo y rango de comprobantes fiscales.');
+    }
+
+    // Evitar solapamiento de rangos activos para el mismo (companyId, documentType)
+    const overlap = Array.from(this.store.sequences.values()).find(
+      (seq) =>
+        seq.companyId === data.companyId &&
+        seq.documentType === documentType &&
+        seq.isActive &&
+        startNumber <= seq.endNumber &&
+        endNumber >= seq.startNumber,
+    );
+    if (overlap) {
+      throw new BadRequestException(
+        `El rango ${formatFiscalSequenceNumber(documentType, startNumber)}–${formatFiscalSequenceNumber(documentType, endNumber)} se solapa con la secuencia existente ${formatFiscalSequenceNumber(overlap.documentType, overlap.startNumber)}–${formatFiscalSequenceNumber(overlap.documentType, overlap.endNumber)}.`,
+      );
+    }
+
     const now = new Date().toISOString();
     const record: FiscalSequenceRecord = {
       id: randomUUID(),
       companyId: data.companyId,
-      documentType: data.documentType,
-      startNumber: data.startNumber,
-      endNumber: data.endNumber,
-      currentNumber: 0,
+      documentType,
+      startNumber,
+      endNumber,
+      currentNumber: data.currentNumber ?? 0,
+      authorizationNumber: data.authorizationNumber,
+      alertThreshold: data.alertThreshold,
       expiresAt: data.expiresAt,
       isActive: true,
       createdAt: now,
@@ -103,12 +154,49 @@ export class FiscalComplianceService {
     };
 
     this.store.sequences.set(record.id, record);
-    return record;
+    return this.toSequenceView(record);
   }
 
-  listSequences(companyId?: string): FiscalSequenceRecord[] {
+  updateSequence(sequenceId: string, payload: unknown): EnrichedFiscalSequenceView {
+    const sequence = this.store.sequences.get(sequenceId);
+    if (!sequence) {
+      throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
+    }
+
+    const parsed = updateFiscalSequenceSchema.safeParse(payload);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        title: 'Actualización de secuencia inválida',
+        issues: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
+    if (data.endNumber !== undefined) {
+      const minAllowed = Math.max(sequence.startNumber, sequence.currentNumber);
+      if (data.endNumber < minAllowed) {
+        throw new BadRequestException(
+          `endNumber no puede ser menor que ${minAllowed} (inicio o último consumido).`,
+        );
+      }
+      sequence.endNumber = data.endNumber;
+    }
+
+    if (data.expiresAt !== undefined) sequence.expiresAt = data.expiresAt;
+    if (data.isActive !== undefined) sequence.isActive = data.isActive;
+    if (data.alertThreshold !== undefined) sequence.alertThreshold = data.alertThreshold;
+    if (data.authorizationNumber !== undefined) {
+      sequence.authorizationNumber = data.authorizationNumber;
+    }
+    sequence.updatedAt = new Date().toISOString();
+
+    return this.toSequenceView(sequence);
+  }
+
+  listSequences(companyId?: string): EnrichedFiscalSequenceView[] {
     const all = Array.from(this.store.sequences.values());
-    return companyId ? all.filter((s) => s.companyId === companyId) : all;
+    const filtered = companyId ? all.filter((s) => s.companyId === companyId) : all;
+    return filtered.map((s) => this.toSequenceView(s));
   }
 
   allocateNextById(sequenceId: string, now: Date = new Date()) {
@@ -179,6 +267,26 @@ export class FiscalComplianceService {
       validTo: record.validTo,
       isActive: record.isActive,
       createdAt: record.createdAt,
+    };
+  }
+
+  private toSequenceView(sequence: FiscalSequenceRecord): EnrichedFiscalSequenceView {
+    const isElectronic = sequence.documentType.startsWith('E');
+    const nextNum = sequence.currentNumber === 0 ? sequence.startNumber : sequence.currentNumber + 1;
+    const isExhausted = nextNum > sequence.endNumber;
+    const remainingCount = isExhausted ? 0 : sequence.endNumber - nextNum + 1;
+
+    return {
+      ...sequence,
+      series: isElectronic ? 'E' : 'B',
+      isElectronic,
+      startFormatted: formatFiscalSequenceNumber(sequence.documentType, sequence.startNumber),
+      endFormatted: formatFiscalSequenceNumber(sequence.documentType, sequence.endNumber),
+      nextFormatted: isExhausted
+        ? null
+        : formatFiscalSequenceNumber(sequence.documentType, nextNum),
+      remainingCount,
+      isLowStock: remainingCount <= sequence.alertThreshold,
     };
   }
 }

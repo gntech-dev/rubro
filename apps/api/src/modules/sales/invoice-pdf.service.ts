@@ -18,14 +18,19 @@ export class InvoicePdfService {
     const margin = 40;
     let y = height - margin;
 
-    const docLabel =
-      invoice.documentType === 'E31'
-        ? 'FACTURA DE CRÉDITO FISCAL ELECTRÓNICA'
-        : invoice.documentType === 'E32'
-          ? 'FACTURA DE CONSUMO ELECTRÓNICA'
-          : invoice.documentType === 'E34'
-            ? 'NOTA DE CRÉDITO ELECTRÓNICA'
-            : 'NOTA DE DÉBITO ELECTRÓNICA';
+    const docLabels: Record<string, string> = {
+      E31: 'FACTURA DE CRÉDITO FISCAL ELECTRÓNICA',
+      E32: 'FACTURA DE CONSUMO ELECTRÓNICA',
+      E33: 'NOTA DE DÉBITO ELECTRÓNICA',
+      E34: 'NOTA DE CRÉDITO ELECTRÓNICA',
+      B01: 'FACTURA DE CRÉDITO FISCAL (NCF)',
+      B02: 'FACTURA DE CONSUMO (NCF)',
+      B03: 'NOTA DE DÉBITO (NCF)',
+      B04: 'NOTA DE CRÉDITO (NCF)',
+      B14: 'COMPROBANTE REGÍMENES ESPECIALES (NCF)',
+      B15: 'COMPROBANTE GUBERNAMENTAL (NCF)',
+    };
+    const docLabel = docLabels[invoice.documentType] ?? 'COMPROBANTE FISCAL';
 
     // Encabezado Emisor
     page.drawText(invoice.emitterLegalName, {
@@ -51,7 +56,7 @@ export class InvoicePdfService {
       font: fontRegular,
       color: rgb(0.3, 0.35, 0.42),
     });
-    page.drawText(`e-NCF: ${invoice.eNcf}`, {
+    page.drawText(`${invoice.isElectronic ? 'e-NCF' : 'NCF'}: ${invoice.eNcf}`, {
       x: width - margin - 260,
       y,
       size: 11,
@@ -60,13 +65,16 @@ export class InvoicePdfService {
     });
     y -= 15;
 
-    page.drawText(`Fecha Emisión: ${invoice.issueDate.slice(0, 10)}`, {
-      x: width - margin - 260,
-      y,
-      size: 9,
-      font: fontRegular,
-      color: rgb(0.3, 0.35, 0.42),
-    });
+    page.drawText(
+      `Fecha Emisión: ${invoice.issueDate.slice(0, 10)}${invoice.sequenceExpiresAt ? `  ·  Vence: ${invoice.sequenceExpiresAt}` : ''}`,
+      {
+        x: width - margin - 260,
+        y,
+        size: 9,
+        font: fontRegular,
+        color: rgb(0.3, 0.35, 0.42),
+      },
+    );
     y -= 24;
 
     // Datos Comprador
@@ -175,42 +183,62 @@ export class InvoicePdfService {
       y -= bold ? 20 : 14;
     }
 
-    // Código QR DGII
-    const qrPngBuffer = await QRCode.toBuffer(invoice.qrUrl, {
-      type: 'png',
-      width: 140,
-      margin: 1,
-    });
-    const qrImage = await pdfDoc.embedPng(qrPngBuffer);
+    // Código QR DGII (solo para comprobantes electrónicos e-CF)
+    if (invoice.isElectronic && invoice.qrUrl) {
+      const qrPngBuffer = await QRCode.toBuffer(invoice.qrUrl, {
+        type: 'png',
+        width: 140,
+        margin: 1,
+      });
+      const qrImage = await pdfDoc.embedPng(qrPngBuffer);
 
-    const qrY = 60;
-    page.drawImage(qrImage, {
-      x: margin,
-      y: qrY,
-      width: 110,
-      height: 110,
-    });
+      const qrY = 60;
+      page.drawImage(qrImage, {
+        x: margin,
+        y: qrY,
+        width: 110,
+        height: 110,
+      });
 
-    page.drawText(`Código de Seguridad: ${invoice.securityCode}`, {
-      x: margin + 126,
-      y: qrY + 80,
-      size: 9,
-      font: fontBold,
-    });
-    page.drawText('Representación Impresa de Comprobante Fiscal Electrónico (Ley 32-23 DGII)', {
-      x: margin + 126,
-      y: qrY + 62,
-      size: 8,
-      font: fontRegular,
-      color: rgb(0.35, 0.4, 0.46),
-    });
-    page.drawText('Escanee el código QR para verificar la validez del e-CF ante Impuestos Internos.', {
-      x: margin + 126,
-      y: qrY + 46,
-      size: 8,
-      font: fontRegular,
-      color: rgb(0.35, 0.4, 0.46),
-    });
+      page.drawText(`Código de Seguridad: ${invoice.securityCode}`, {
+        x: margin + 126,
+        y: qrY + 80,
+        size: 9,
+        font: fontBold,
+      });
+      page.drawText('Representación Impresa de Comprobante Fiscal Electrónico (Ley 32-23 DGII)', {
+        x: margin + 126,
+        y: qrY + 62,
+        size: 8,
+        font: fontRegular,
+        color: rgb(0.35, 0.4, 0.46),
+      });
+      page.drawText('Escanee el código QR para verificar la validez del e-CF ante Impuestos Internos.', {
+        x: margin + 126,
+        y: qrY + 46,
+        size: 8,
+        font: fontRegular,
+        color: rgb(0.35, 0.4, 0.46),
+      });
+    } else {
+      page.drawText('Comprobante Fiscal Tradicional Serie B (Período de gracia e-CF DGII)', {
+        x: margin,
+        y: 90,
+        size: 9,
+        font: fontBold,
+        color: rgb(0.06, 0.09, 0.16),
+      });
+      page.drawText(
+        `NCF: ${invoice.eNcf}${invoice.sequenceExpiresAt ? `  ·  Válido hasta: ${invoice.sequenceExpiresAt}` : ''}  ·  Incluido en Formato 607.`,
+        {
+          x: margin,
+          y: 74,
+          size: 8,
+          font: fontRegular,
+          color: rgb(0.35, 0.4, 0.46),
+        },
+      );
+    }
 
     const bytes = await pdfDoc.save();
     return Buffer.from(bytes);

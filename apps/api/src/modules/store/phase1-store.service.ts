@@ -70,6 +70,8 @@ export interface FiscalSequenceRecord {
   startNumber: number;
   endNumber: number;
   currentNumber: number;
+  authorizationNumber?: string;
+  alertThreshold: number;
   expiresAt: string;
   isActive: boolean;
   createdAt: string;
@@ -116,8 +118,10 @@ export interface InvoiceRecord {
   id: string;
   companyId: string;
   customerId?: string;
-  documentType: 'E31' | 'E32' | 'E33' | 'E34';
+  documentType: 'E31' | 'E32' | 'E33' | 'E34' | 'B01' | 'B02' | 'B03' | 'B04' | 'B14' | 'B15';
   eNcf: string;
+  sequenceExpiresAt?: string;
+  isElectronic: boolean;
   status: 'ISSUED_PENDING_DGII' | 'ACCEPTED' | 'ACCEPTED_CONDITIONAL' | 'REJECTED' | 'VOIDED';
   currency: CurrencyCode;
   exchangeRate: string;

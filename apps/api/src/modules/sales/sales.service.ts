@@ -82,7 +82,10 @@ export class SalesService {
     return companyId ? all.filter((q) => q.companyId === companyId) : all;
   }
 
-  convertQuoteToInvoice(quoteId: string, documentType: 'E31' | 'E32' = 'E31'): InvoiceRecord {
+  convertQuoteToInvoice(
+    quoteId: string,
+    documentType: 'E31' | 'E32' | 'B01' | 'B02' | 'B14' | 'B15' = 'E31',
+  ): InvoiceRecord {
     const quote = this.store.quotes.get(quoteId);
     if (!quote) {
       throw new NotFoundException(`Cotización ${quoteId} no encontrada.`);
@@ -128,9 +131,10 @@ export class SalesService {
       throw new NotFoundException(`Cliente ${data.customerId} no encontrado.`);
     }
 
-    if (data.documentType === 'E31' && (!customer || !customer.taxId)) {
+    const requiresTaxId = ['E31', 'B01', 'B14', 'B15'].includes(data.documentType);
+    if (requiresTaxId && (!customer || !customer.taxId)) {
       throw new BadRequestException(
-        'Las facturas de Crédito Fiscal (E31) requieren un cliente con RNC o Cédula válida.',
+        `Las facturas ${data.documentType} requieren un cliente con RNC o Cédula válida.`,
       );
     }
 
@@ -140,66 +144,73 @@ export class SalesService {
     );
     const computed = this.computeLines(data.lines, data.currency);
     const issueDate = new Date();
-    const ecfType = data.documentType.slice(1) as DoEcfTypeCode;
+    const isElectronic = data.documentType.startsWith('E');
 
-    const xml = buildEcfXml({
-      ecfType,
-      eNcf: allocated.formattedNumber,
-      sequenceExpirationDate: new Date(`${allocated.expiresAt}T23:59:59Z`),
-      issueDate,
-      currency: data.currency,
-      exchangeRate: data.exchangeRate,
-      paymentType: data.paymentType,
-      emitter: DEFAULT_EMITTER,
-      ...(customer && customer.taxId
-        ? {
-            buyer: {
-              taxId: customer.taxId,
-              legalName: customer.legalName,
-              email: customer.email,
-              address: customer.address,
-            },
-          }
-        : {}),
-      items: computed.lines.map((l) => ({
-        lineNumber: l.lineNumber,
-        name: l.name,
-        description: l.description,
-        itemType: l.itemType,
-        quantity: l.quantity,
-        unitPrice: l.unitPrice,
-        discountAmount: l.discountAmount,
-        taxCategory: l.taxCategory,
-        taxRatePercent: l.taxRatePercent,
-        taxableAmount: l.taxableAmount,
-        taxAmount: l.taxAmount,
-      })),
-      taxableBase18: computed.taxableBase18,
-      taxableBase16: computed.taxableBase16,
-      exemptAmount: computed.exemptAmount,
-      itbis18: computed.itbis18,
-      itbis16: computed.itbis16,
-      totalItbis: computed.taxTotal,
-      totalAmount: computed.grandTotal,
-    });
+    let xml = '';
+    let securityCode = '';
+    let qrUrl = '';
 
-    const securityCode = createHash('sha256')
-      .update(xml)
-      .digest('base64url')
-      .slice(0, 6);
+    if (isElectronic) {
+      const ecfType = data.documentType.slice(1) as DoEcfTypeCode;
+      xml = buildEcfXml({
+        ecfType,
+        eNcf: allocated.formattedNumber,
+        sequenceExpirationDate: new Date(`${allocated.expiresAt}T23:59:59Z`),
+        issueDate,
+        currency: data.currency,
+        exchangeRate: data.exchangeRate,
+        paymentType: data.paymentType,
+        emitter: DEFAULT_EMITTER,
+        ...(customer && customer.taxId
+          ? {
+              buyer: {
+                taxId: customer.taxId,
+                legalName: customer.legalName,
+                email: customer.email,
+                address: customer.address,
+              },
+            }
+          : {}),
+        items: computed.lines.map((l) => ({
+          lineNumber: l.lineNumber,
+          name: l.name,
+          description: l.description,
+          itemType: l.itemType,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountAmount: l.discountAmount,
+          taxCategory: l.taxCategory,
+          taxRatePercent: l.taxRatePercent,
+          taxableAmount: l.taxableAmount,
+          taxAmount: l.taxAmount,
+        })),
+        taxableBase18: computed.taxableBase18,
+        taxableBase16: computed.taxableBase16,
+        exemptAmount: computed.exemptAmount,
+        itbis18: computed.itbis18,
+        itbis16: computed.itbis16,
+        totalItbis: computed.taxTotal,
+        totalAmount: computed.grandTotal,
+      });
 
-    const qrUrl = buildDgiiQrUrl({
-      environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
-      emitterRnc: DEFAULT_EMITTER.taxId,
-      buyerTaxId: customer?.taxId,
-      eNcf: allocated.formattedNumber,
-      issueDate,
-      grandTotal: computed.grandTotal,
-      signatureDateTime: issueDate,
-      securityCode,
-      isConsumptionSummary:
-        data.documentType === 'E32' && Number(computed.grandTotal) < 250000,
-    });
+      securityCode = createHash('sha256')
+        .update(xml)
+        .digest('base64url')
+        .slice(0, 6);
+
+      qrUrl = buildDgiiQrUrl({
+        environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
+        emitterRnc: DEFAULT_EMITTER.taxId,
+        buyerTaxId: customer?.taxId,
+        eNcf: allocated.formattedNumber,
+        issueDate,
+        grandTotal: computed.grandTotal,
+        signatureDateTime: issueDate,
+        securityCode,
+        isConsumptionSummary:
+          data.documentType === 'E32' && Number(computed.grandTotal) < 250000,
+      });
+    }
 
     const now = issueDate.toISOString();
     const record: InvoiceRecord = {
@@ -208,7 +219,9 @@ export class SalesService {
       customerId: customer?.id,
       documentType: data.documentType,
       eNcf: allocated.formattedNumber,
-      status: 'ISSUED_PENDING_DGII',
+      sequenceExpiresAt: allocated.expiresAt,
+      isElectronic,
+      status: isElectronic ? 'ISSUED_PENDING_DGII' : 'ACCEPTED',
       currency: data.currency,
       exchangeRate: data.exchangeRate,
       paymentType: data.paymentType,
@@ -251,7 +264,12 @@ export class SalesService {
     }
 
     const data = parsed.data;
-    const allocated = this.fiscalCompliance.allocateNextForCompany(original.companyId, 'E34');
+    const isElectronic = original.isElectronic;
+    const creditNoteType = isElectronic ? 'E34' : 'B04';
+    const allocated = this.fiscalCompliance.allocateNextForCompany(
+      original.companyId,
+      creditNoteType,
+    );
     const sourceLines: SalesLineInput[] =
       data.lines ??
       original.lines.map((l) => ({
@@ -269,79 +287,87 @@ export class SalesService {
     const computed = this.computeLines(sourceLines, original.currency);
     const issueDate = new Date();
 
-    const xml = buildEcfXml({
-      ecfType: '34',
-      eNcf: allocated.formattedNumber,
-      sequenceExpirationDate: new Date(`${allocated.expiresAt}T23:59:59Z`),
-      issueDate,
-      currency: original.currency,
-      exchangeRate: original.exchangeRate,
-      paymentType: original.paymentType,
-      emitter: {
-        taxId: original.emitterRnc,
-        legalName: original.emitterLegalName,
-      },
-      ...(original.buyerTaxId && original.buyerLegalName
-        ? {
-            buyer: {
-              taxId: original.buyerTaxId,
-              legalName: original.buyerLegalName,
-              email: original.buyerEmail,
-            },
-          }
-        : {}),
-      reference: {
-        modifiedEcfNumber: original.eNcf,
-        modifiedIssueDate: new Date(original.issueDate),
-        modificationCode: data.modificationCode,
-        reason: data.reason,
-      },
-      items: computed.lines.map((l) => ({
-        lineNumber: l.lineNumber,
-        name: l.name,
-        description: l.description,
-        itemType: l.itemType,
-        quantity: l.quantity,
-        unitPrice: l.unitPrice,
-        discountAmount: l.discountAmount,
-        taxCategory: l.taxCategory,
-        taxRatePercent: l.taxRatePercent,
-        taxableAmount: l.taxableAmount,
-        taxAmount: l.taxAmount,
-      })),
-      taxableBase18: computed.taxableBase18,
-      taxableBase16: computed.taxableBase16,
-      exemptAmount: computed.exemptAmount,
-      itbis18: computed.itbis18,
-      itbis16: computed.itbis16,
-      totalItbis: computed.taxTotal,
-      totalAmount: computed.grandTotal,
-    });
+    let xml = '';
+    let securityCode = '';
+    let qrUrl = '';
 
-    const securityCode = createHash('sha256')
-      .update(xml)
-      .digest('base64url')
-      .slice(0, 6);
+    if (isElectronic) {
+      xml = buildEcfXml({
+        ecfType: '34',
+        eNcf: allocated.formattedNumber,
+        sequenceExpirationDate: new Date(`${allocated.expiresAt}T23:59:59Z`),
+        issueDate,
+        currency: original.currency,
+        exchangeRate: original.exchangeRate,
+        paymentType: original.paymentType,
+        emitter: {
+          taxId: original.emitterRnc,
+          legalName: original.emitterLegalName,
+        },
+        ...(original.buyerTaxId && original.buyerLegalName
+          ? {
+              buyer: {
+                taxId: original.buyerTaxId,
+                legalName: original.buyerLegalName,
+                email: original.buyerEmail,
+              },
+            }
+          : {}),
+        reference: {
+          modifiedEcfNumber: original.eNcf,
+          modifiedIssueDate: new Date(original.issueDate),
+          modificationCode: data.modificationCode,
+          reason: data.reason,
+        },
+        items: computed.lines.map((l) => ({
+          lineNumber: l.lineNumber,
+          name: l.name,
+          description: l.description,
+          itemType: l.itemType,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountAmount: l.discountAmount,
+          taxCategory: l.taxCategory,
+          taxRatePercent: l.taxRatePercent,
+          taxableAmount: l.taxableAmount,
+          taxAmount: l.taxAmount,
+        })),
+        taxableBase18: computed.taxableBase18,
+        taxableBase16: computed.taxableBase16,
+        exemptAmount: computed.exemptAmount,
+        itbis18: computed.itbis18,
+        itbis16: computed.itbis16,
+        totalItbis: computed.taxTotal,
+        totalAmount: computed.grandTotal,
+      });
 
-    const qrUrl = buildDgiiQrUrl({
-      environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
-      emitterRnc: original.emitterRnc,
-      buyerTaxId: original.buyerTaxId,
-      eNcf: allocated.formattedNumber,
-      issueDate,
-      grandTotal: computed.grandTotal,
-      signatureDateTime: issueDate,
-      securityCode,
-    });
+      securityCode = createHash('sha256')
+        .update(xml)
+        .digest('base64url')
+        .slice(0, 6);
+
+      qrUrl = buildDgiiQrUrl({
+        environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
+        emitterRnc: original.emitterRnc,
+        buyerTaxId: original.buyerTaxId,
+        eNcf: allocated.formattedNumber,
+        issueDate,
+        grandTotal: computed.grandTotal,
+        signatureDateTime: issueDate,
+        securityCode,
+      });
+    }
 
     const now = issueDate.toISOString();
     const record: InvoiceRecord = {
       id: randomUUID(),
       companyId: original.companyId,
       customerId: original.customerId,
-      documentType: 'E34',
+      documentType: creditNoteType,
       eNcf: allocated.formattedNumber,
-      status: 'ISSUED_PENDING_DGII',
+      sequenceExpiresAt: allocated.expiresAt,
+      isElectronic,
+      status: isElectronic ? 'ISSUED_PENDING_DGII' : 'ACCEPTED',
       currency: original.currency,
       exchangeRate: original.exchangeRate,
       paymentType: original.paymentType,

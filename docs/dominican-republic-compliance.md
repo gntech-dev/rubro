@@ -33,7 +33,7 @@ La Ley núm. 32-23 establece la obligatoriedad de emitir **Comprobantes Fiscales
 - **Firma Digital**: XMLDSig (`RSA-SHA256`) mediante certificado digital emitido por entidad de certificación autorizada por el **INDOTEL** (custodiado cifrado por empresa con AES-256-GCM).
 - **Representación Impresa (RI)**: PDF / tirilla térmica con código QR apuntando a la URL de validación DGII, **Código de Seguridad** (6 caracteres del hash de firma) y fecha/hora de firma digital.
 - **Conservación Legal (Art. 13 Ley 32-23 + Ley 11-92)**: Almacenamiento obligatorio de todos los XML emitidos y recibidos por un mínimo de **10 años** en almacenamiento S3 inmutable.
-- **Contingencia y Transición**: Soporte para secuencias `NCF` serie `B` (`B01`, `B02`, `B03`, `B04`, `B11`, `B13`, `B14`, `B15`, `B16`, `B17`) únicamente durante periodos de transición o contingencia autorizada por DGII.
+- **Contingencia, Transición y Gracia Extendida e-CF (DGII)**: Mientras transcurre la prórroga/período de gracia otorgado por la DGII para la implementación obligatoria de `e-CF`, Rubro permite el **ingreso manual de rangos de NCF serie `B`** (`B01`, `B02`, `B03`, `B04`, `B11`, `B13`, `B14`, `B15`, `B16`, `B17`) tanto por número inicial/final como por NCF completo (`B0100000001`–`B0100000500`), con soporte de último comprobante usado (`currentNumber`), validación anti-solapamiento, fecha de vencimiento, alertas de agotamiento, emisión de facturas/notas de crédito `B04` en PDF e inclusión automática en el **Formato 607**.
 
 ---
 

@@ -2,7 +2,18 @@ import { z } from 'zod';
 import { currencyCodeSchema } from './common.js';
 import { ITEM_TYPES, TAX_CATEGORIES } from './catalog.js';
 
-export const INVOICE_DOCUMENT_TYPES = ['E31', 'E32', 'E33', 'E34'] as const;
+export const INVOICE_DOCUMENT_TYPES = [
+  'E31',
+  'E32',
+  'E33',
+  'E34',
+  'B01',
+  'B02',
+  'B03',
+  'B04',
+  'B14',
+  'B15',
+] as const;
 
 export const salesLineInputSchema = z.object({
   itemId: z.string().optional(),
@@ -28,7 +39,7 @@ export const createQuoteSchema = z.object({
 export const createInvoiceSchema = z.object({
   companyId: z.string().min(1).default('default-company'),
   customerId: z.string().optional(),
-  documentType: z.enum(['E31', 'E32']).default('E32'),
+  documentType: z.enum(['E31', 'E32', 'B01', 'B02', 'B14', 'B15']).default('E32'),
   currency: currencyCodeSchema.default('DOP'),
   exchangeRate: z.string().regex(/^\d+(\.\d{1,4})?$/).default('1.0000'),
   paymentType: z.enum(['1', '2', '3']).default('1'),
