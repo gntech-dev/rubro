@@ -41,4 +41,4 @@ pnpm test
 - **Web**: `pnpm --filter @rubro/web dev` → Interfaz en `http://localhost:3000`
 - **Worker**: `pnpm --filter @rubro/worker dev`
 
-Siguiente paso: [[Rangos-NCF-Serie-B-y-eCF|Configurar rangos NCF Serie B o e-CF]].
+Siguiente paso: [Configurar rangos NCF Serie B o e-CF](Rangos-NCF-Serie-B-y-eCF).

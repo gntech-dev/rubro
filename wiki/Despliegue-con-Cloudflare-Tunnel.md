@@ -57,4 +57,4 @@ curl -fsS https://api.tuempresa.com.do/health
 
 ## Seguridad adicional recomendada
 - Activa **Cloudflare Access** (Zero Trust) si quieres una capa extra de SSO/OTP antes de llegar al login de Rubro.
-- Consulta [[Despliegue-en-Produccion|Despliegue en Producción]] para respaldos diarios (`pg_dump`) y retención legal DGII de 10 años.
+- Consulta [Despliegue en Producción](Despliegue-en-Produccion) para respaldos diarios (`pg_dump`) y retención legal DGII de 10 años.

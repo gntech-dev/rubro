@@ -51,4 +51,4 @@ Usa el campo `currentNumber` con el **último comprobante ya emitido**:
 - Las facturas serie **`B`** se emiten con `status: "ACCEPTED"` sin requerir XML/QR `e-CF`, muestran su fecha de vencimiento en el PDF y **entran automáticamente en el Formato `607`**.
 - Al acreditar una factura serie **`B`**, Rubro emite automáticamente una nota de crédito **`B04`**.
 
-Volver a [[Home|Inicio]] · Ver [[Referencia-API|Referencia API]].
+Volver a [Inicio](Home) · Ver [Referencia API](Referencia-API).
