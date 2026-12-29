@@ -52,3 +52,42 @@ export const auditActionEnum = pgEnum('audit_action', [
   'APPROVE',
   'LOGIN',
 ]);
+
+export const customerFiscalClassificationEnum = pgEnum('customer_fiscal_classification', [
+  'FINAL_CONSUMER',
+  'CREDITO_FISCAL',
+  'GUBERNAMENTAL',
+  'REGIMEN_ESPECIAL',
+  'EXPORTACION',
+]);
+
+export const itemTypeEnum = pgEnum('item_type', ['PRODUCT', 'SERVICE']);
+
+export const taxCategoryEnum = pgEnum('tax_category', ['STANDARD', 'REDUCED', 'ZERO', 'EXEMPT']);
+
+export const quoteStatusEnum = pgEnum('quote_status', [
+  'DRAFT',
+  'SENT',
+  'ACCEPTED',
+  'CONVERTED',
+  'EXPIRED',
+  'CANCELLED',
+]);
+
+export const invoiceStatusEnum = pgEnum('invoice_status', [
+  'DRAFT',
+  'ISSUED_PENDING_DGII',
+  'ACCEPTED',
+  'ACCEPTED_CONDITIONAL',
+  'REJECTED',
+  'VOIDED',
+]);
+
+export const ecfSubmissionStatusEnum = pgEnum('ecf_submission_status', [
+  'QUEUED',
+  'SUBMITTED',
+  'ACCEPTED',
+  'ACCEPTED_CONDITIONAL',
+  'REJECTED',
+  'FAILED',
+]);

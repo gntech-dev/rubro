@@ -1,5 +1,11 @@
 import type { ConnectionOptions, DefaultJobOptions, Job } from 'bullmq';
 import { Worker } from 'bullmq';
+import { processEcfDispatchJob } from './processors/ecf-dispatch.processor.js';
+import {
+  InMemoryFiscalArchiveStore,
+  S3FiscalArchiveStore,
+  type FiscalArchiveStore,
+} from './storage/s3-fiscal-archive.js';
 
 export const RUBRO_QUEUE_NAMES = {
   ECF_DISPATCH: 'ecf-dispatch',
@@ -16,6 +22,10 @@ export interface EcfDispatchJobPayload {
   eNcf: string;
   documentTypeCode: string;
   environment: 'precert' | 'cert' | 'prod';
+  issueDate?: string;
+  unsignedXml?: string;
+  signedXml?: string;
+  securityCode?: string;
 }
 
 export interface StatutoryReportJobPayload {
@@ -63,10 +73,29 @@ export function parseRedisConnection(redisUrl = 'redis://localhost:6379'): Conne
   };
 }
 
+function resolveDefaultArchiveStore(): FiscalArchiveStore {
+  if (process.env.S3_BUCKET && process.env.S3_ACCESS_KEY && process.env.S3_SECRET_KEY) {
+    return new S3FiscalArchiveStore({
+      endpoint: process.env.S3_ENDPOINT,
+      region: process.env.S3_REGION ?? 'us-east-1',
+      bucket: process.env.S3_BUCKET,
+      accessKeyId: process.env.S3_ACCESS_KEY,
+      secretAccessKey: process.env.S3_SECRET_KEY,
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== 'false',
+    });
+  }
+  return new InMemoryFiscalArchiveStore();
+}
+
 export function createRubroWorkers(connection: ConnectionOptions): Worker[] {
+  const archiveStore = resolveDefaultArchiveStore();
+
   const ecfWorker = new Worker<EcfDispatchJobPayload>(
     RUBRO_QUEUE_NAMES.ECF_DISPATCH,
     async (job: Job<EcfDispatchJobPayload>) => {
+      if (job.data.signedXml || job.data.unsignedXml) {
+        return processEcfDispatchJob(job.data, { archiveStore });
+      }
       return {
         queued: true,
         invoiceId: job.data.invoiceId,

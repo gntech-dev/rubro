@@ -1,12 +1,13 @@
 import { Badge, Card } from '@rubro/ui';
+import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
 import { RdCompliancePlayground } from '../components/rd-compliance-playground';
 
 const MODULES = [
   { key: 'identity', name: 'Identidad y Multi-Empresa', status: 'Fase 0 Activa' },
-  { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Motor RD Base' },
+  { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Fase 1 Activa' },
+  { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Fase 1 Activa' },
+  { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Fase 1 Activa' },
   { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Motor RD Base' },
-  { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Fase 1' },
-  { key: 'sales', name: 'Ventas y Facturación e-CF', status: 'Fase 1' },
   { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'Fase 2' },
   { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'Fase 2' },
   { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'Fase 3' },
@@ -34,8 +35,9 @@ export default function HomePage() {
         </div>
       </header>
 
-      <section className="mb-8">
+      <section className="mb-8 space-y-6">
         <RdCompliancePlayground />
+        <EcfInvoicePreview />
       </section>
 
       <section>
@@ -52,7 +54,7 @@ export default function HomePage() {
                 <div className="font-mono text-[11px] text-slate-400">{mod.key}</div>
                 <div className="mt-1 font-semibold text-slate-800">{mod.name}</div>
                 <div className="mt-2">
-                  <Badge tone={mod.status === 'Fase 0 Activa' ? 'success' : 'info'}>
+                  <Badge tone={mod.status.includes('Activa') ? 'success' : 'info'}>
                     {mod.status}
                   </Badge>
                 </div>
