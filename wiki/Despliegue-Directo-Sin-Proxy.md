@@ -84,4 +84,4 @@ curl -fsS http://<IP-DEL-SERVIDOR>:3001/health
 
 ---
 
-Ver también: [[Despliegue-en-Produccion|Producción VPS / Docker]] y [[Despliegue-con-Cloudflare-Tunnel|Cloudflare Tunnel]].
+Ver también: [Producción VPS / Docker](Despliegue-en-Produccion) y [Cloudflare Tunnel](Despliegue-con-Cloudflare-Tunnel).

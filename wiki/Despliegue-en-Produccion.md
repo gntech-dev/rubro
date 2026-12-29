@@ -28,4 +28,4 @@ docker compose -f docker-compose.prod.yml exec api pnpm --filter @rubro/database
 ## Retención Legal DGII (10 años)
 La Ley 32-23 (Art. 13) y la Ley 11-92 exigen conservar XML `e-CF`, acuses y libros contables por un mínimo de **10 años**. Configura respaldos diarios de PostgreSQL y replicación del bucket S3/MinIO.
 
-Ver también: [[Despliegue-Directo-Sin-Proxy|Directo sin Proxy (Pruebas)]] y [[Despliegue-con-Cloudflare-Tunnel|Cloudflare Tunnel]].
+Ver también: [Directo sin Proxy (Pruebas)](Despliegue-Directo-Sin-Proxy) y [Cloudflare Tunnel](Despliegue-con-Cloudflare-Tunnel).
