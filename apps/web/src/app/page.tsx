@@ -1,6 +1,7 @@
 import { Badge, Card } from '@rubro/ui';
 import { ApiConnectionBar } from '../components/api-connection-bar';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
+import { ErpBackofficeWorkspace } from '../components/erp-backoffice-workspace';
 import { ErpCoreWorkspace } from '../components/erp-core-workspace';
 import { FiscalSequenceManager } from '../components/fiscal-sequence-manager';
 import { KardexAndMatchPreview } from '../components/kardex-and-match-preview';
@@ -15,11 +16,11 @@ const MODULES = [
   { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Web en vivo' },
   { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Web en vivo' },
   { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'API Activa' },
-  { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'API Activa' },
+  { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'Web en vivo' },
   { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'API Activa' },
-  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'API Activa' },
+  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Web en vivo' },
   { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'API Activa' },
-  { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'API Activa' },
+  { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'Web en vivo' },
 ] as const;
 
 export default function HomePage() {
@@ -52,6 +53,7 @@ export default function HomePage() {
         </div>
         <FiscalSequenceManager />
         <ErpCoreWorkspace />
+        <ErpBackofficeWorkspace />
       </section>
 
       <section className="mb-8 space-y-6">

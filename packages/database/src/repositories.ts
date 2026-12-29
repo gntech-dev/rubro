@@ -11,6 +11,8 @@ import {
   invoiceLines,
   invoices,
   items,
+  journalEntries,
+  journalEntryLines,
   quoteLines,
   quotes,
   suppliers,
@@ -299,9 +301,29 @@ export function createRubroRepositories(db: RubroDatabase) {
     employees: {
       listByCompany: (companyId: string) =>
         db.select().from(employees).where(eq(employees.companyId, companyId)),
+      findById: async (id: string) => {
+        const [row] = await db.select().from(employees).where(eq(employees.id, id)).limit(1);
+        return row ?? null;
+      },
+      findByCedula: async (companyId: string, cedula: string) => {
+        const [row] = await db
+          .select()
+          .from(employees)
+          .where(and(eq(employees.companyId, companyId), eq(employees.cedula, cedula)))
+          .limit(1);
+        return row ?? null;
+      },
       create: async (input: typeof employees.$inferInsert) => {
         const [row] = await db.insert(employees).values(input).returning();
         return row!;
+      },
+      update: async (id: string, patch: Partial<typeof employees.$inferInsert>) => {
+        const [row] = await db
+          .update(employees)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(eq(employees.id, id))
+          .returning();
+        return row ?? null;
       },
     },
 
@@ -320,6 +342,40 @@ export function createRubroRepositories(db: RubroDatabase) {
         const [row] = await db.insert(chartOfAccounts).values(input).returning();
         return row!;
       },
+    },
+
+    journalEntries: {
+      listByCompany: async (companyId: string) => {
+        const headers = await db
+          .select()
+          .from(journalEntries)
+          .where(eq(journalEntries.companyId, companyId))
+          .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt));
+        const results = [];
+        for (const header of headers) {
+          const lines = await db
+            .select()
+            .from(journalEntryLines)
+            .where(eq(journalEntryLines.journalEntryId, header.id));
+          results.push({ ...header, lines });
+        }
+        return results;
+      },
+      createWithLines: async (
+        header: typeof journalEntries.$inferInsert,
+        lines: Array<Omit<typeof journalEntryLines.$inferInsert, 'journalEntryId'>>,
+      ) =>
+        db.transaction(async (tx) => {
+          const [created] = await tx.insert(journalEntries).values(header).returning();
+          const createdLines =
+            lines.length > 0
+              ? await tx
+                  .insert(journalEntryLines)
+                  .values(lines.map((line) => ({ ...line, journalEntryId: created!.id })))
+                  .returning()
+              : [];
+          return { ...created!, lines: createdLines };
+        }),
     },
 
     auditLogs: {
