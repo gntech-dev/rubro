@@ -8,6 +8,7 @@ import {
   updateFiscalSequenceSchema,
   uploadCertificateSchema,
 } from '@rubro/shared';
+import { DatabaseService } from '../database/database.service';
 import {
   Phase1StoreService,
   type FiscalSequenceRecord,
@@ -45,7 +46,10 @@ function resolveMasterKeyHex(): string {
 
 @Injectable()
 export class FiscalComplianceService {
-  constructor(@Inject(Phase1StoreService) private readonly store: Phase1StoreService) {}
+  constructor(
+    @Inject(Phase1StoreService) private readonly store: Phase1StoreService,
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+  ) {}
 
   uploadCertificate(payload: unknown): PublicCertificateView {
     const parsed = uploadCertificateSchema.safeParse(payload);
@@ -93,7 +97,7 @@ export class FiscalComplianceService {
     return filtered.map((c) => this.toPublicCertificate(c));
   }
 
-  createSequence(payload: unknown): EnrichedFiscalSequenceView {
+  async createSequence(payload: unknown): Promise<EnrichedFiscalSequenceView> {
     const parsed = createFiscalSequenceSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -113,7 +117,8 @@ export class FiscalComplianceService {
       if (!startParsed.valid || !endParsed.valid) {
         throw new BadRequestException('Rango startNcf/endNcf inválido.');
       }
-      documentType = `${startParsed.series}${startParsed.documentTypeCode}` as AllocatableDocumentType;
+      documentType =
+        `${startParsed.series}${startParsed.documentTypeCode}` as AllocatableDocumentType;
       startNumber = startParsed.sequenceNumber;
       endNumber = endParsed.sequenceNumber;
     }
@@ -122,14 +127,43 @@ export class FiscalComplianceService {
       throw new BadRequestException('Debe especificar el tipo y rango de comprobantes fiscales.');
     }
 
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const existing = await repos.fiscalSequences.listByCompany(companyId);
+      const overlap = existing.find(
+        (seq) =>
+          seq.documentType === documentType &&
+          seq.isActive &&
+          startNumber! <= seq.endNumber &&
+          endNumber! >= seq.startNumber,
+      );
+      if (overlap) {
+        throw new BadRequestException(
+          `El rango ${formatFiscalSequenceNumber(documentType, startNumber)}–${formatFiscalSequenceNumber(documentType, endNumber)} se solapa con la secuencia existente ${formatFiscalSequenceNumber(overlap.documentType as AllocatableDocumentType, overlap.startNumber)}–${formatFiscalSequenceNumber(overlap.documentType as AllocatableDocumentType, overlap.endNumber)}.`,
+        );
+      }
+      const row = await repos.fiscalSequences.create({
+        companyId,
+        documentType,
+        prefix: documentType,
+        startNumber,
+        endNumber,
+        currentNumber: data.currentNumber ?? 0,
+        expiresAt: data.expiresAt,
+        isActive: true,
+      });
+      return this.toSequenceView(this.mapSequenceRow(row, data.alertThreshold, data.authorizationNumber));
+    }
+
     // Evitar solapamiento de rangos activos para el mismo (companyId, documentType)
     const overlap = Array.from(this.store.sequences.values()).find(
       (seq) =>
         seq.companyId === data.companyId &&
         seq.documentType === documentType &&
         seq.isActive &&
-        startNumber <= seq.endNumber &&
-        endNumber >= seq.startNumber,
+        startNumber! <= seq.endNumber &&
+        endNumber! >= seq.startNumber,
     );
     if (overlap) {
       throw new BadRequestException(
@@ -157,12 +191,7 @@ export class FiscalComplianceService {
     return this.toSequenceView(record);
   }
 
-  updateSequence(sequenceId: string, payload: unknown): EnrichedFiscalSequenceView {
-    const sequence = this.store.sequences.get(sequenceId);
-    if (!sequence) {
-      throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
-    }
-
+  async updateSequence(sequenceId: string, payload: unknown): Promise<EnrichedFiscalSequenceView> {
     const parsed = updateFiscalSequenceSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -172,6 +201,39 @@ export class FiscalComplianceService {
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+
+    if (repos) {
+      const existing = await repos.fiscalSequences.findById(sequenceId);
+      if (!existing) {
+        throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
+      }
+      if (data.endNumber !== undefined) {
+        const minAllowed = Math.max(existing.startNumber, existing.currentNumber);
+        if (data.endNumber < minAllowed) {
+          throw new BadRequestException(
+            `endNumber no puede ser menor que ${minAllowed} (inicio o último consumido).`,
+          );
+        }
+      }
+      const updated = await repos.fiscalSequences.update(sequenceId, {
+        ...(data.endNumber !== undefined ? { endNumber: data.endNumber } : {}),
+        ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      });
+      if (!updated) {
+        throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
+      }
+      return this.toSequenceView(
+        this.mapSequenceRow(updated, data.alertThreshold, data.authorizationNumber),
+      );
+    }
+
+    const sequence = this.store.sequences.get(sequenceId);
+    if (!sequence) {
+      throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
+    }
+
     if (data.endNumber !== undefined) {
       const minAllowed = Math.max(sequence.startNumber, sequence.currentNumber);
       if (data.endNumber < minAllowed) {
@@ -193,13 +255,32 @@ export class FiscalComplianceService {
     return this.toSequenceView(sequence);
   }
 
-  listSequences(companyId?: string): EnrichedFiscalSequenceView[] {
+  async listSequences(companyId?: string): Promise<EnrichedFiscalSequenceView[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.fiscalSequences.listByCompany(resolvedCompanyId);
+      return rows.map((row) => this.toSequenceView(this.mapSequenceRow(row)));
+    }
+
     const all = Array.from(this.store.sequences.values());
     const filtered = companyId ? all.filter((s) => s.companyId === companyId) : all;
     return filtered.map((s) => this.toSequenceView(s));
   }
 
-  allocateNextById(sequenceId: string, now: Date = new Date()) {
+  async allocateNextById(sequenceId: string, now: Date = new Date()) {
+    const repos = this.database.repositories;
+    if (repos) {
+      const row = await repos.fiscalSequences.findById(sequenceId);
+      if (!row) {
+        throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
+      }
+      const record = this.mapSequenceRow(row);
+      const allocated = this.consumeSequence(record, now);
+      await repos.fiscalSequences.update(record.id, { currentNumber: record.currentNumber });
+      return allocated;
+    }
+
     const sequence = this.store.sequences.get(sequenceId);
     if (!sequence) {
       throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
@@ -207,12 +288,36 @@ export class FiscalComplianceService {
     return this.consumeSequence(sequence, now);
   }
 
-  allocateNextForCompany(
+  async allocateNextForCompany(
     companyId: string,
     documentType: AllocatableDocumentType,
     now: Date = new Date(),
   ) {
     const todayIso = now.toISOString().slice(0, 10);
+    const repos = this.database.repositories;
+
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.fiscalSequences.listByCompany(resolvedCompanyId);
+      const candidateRow = rows
+        .filter(
+          (seq) =>
+            seq.documentType === documentType && seq.isActive && seq.expiresAt >= todayIso,
+        )
+        .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
+
+      if (!candidateRow) {
+        throw new BadRequestException(
+          `No existe una secuencia fiscal activa y vigente para ${documentType}. Cree una secuencia en /v1/fiscal/sequences antes de facturar.`,
+        );
+      }
+
+      const record = this.mapSequenceRow(candidateRow);
+      const allocated = this.consumeSequence(record, now);
+      await repos.fiscalSequences.update(record.id, { currentNumber: record.currentNumber });
+      return allocated;
+    }
+
     const candidate = Array.from(this.store.sequences.values())
       .filter(
         (seq) =>
@@ -253,6 +358,38 @@ export class FiscalComplianceService {
       sequenceNumber: nextNumber,
       formattedNumber: formatFiscalSequenceNumber(sequence.documentType, nextNumber),
       expiresAt: sequence.expiresAt,
+    };
+  }
+
+  private mapSequenceRow(
+    row: {
+      id: string;
+      companyId: string;
+      documentType: string;
+      startNumber: number;
+      endNumber: number;
+      currentNumber: number;
+      expiresAt: string;
+      isActive: boolean;
+      createdAt: Date;
+      updatedAt: Date;
+    },
+    alertThreshold = 10,
+    authorizationNumber?: string,
+  ): FiscalSequenceRecord {
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      documentType: row.documentType as AllocatableDocumentType,
+      startNumber: row.startNumber,
+      endNumber: row.endNumber,
+      currentNumber: row.currentNumber,
+      authorizationNumber,
+      alertThreshold,
+      expiresAt: row.expiresAt,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
     };
   }
 

@@ -14,6 +14,7 @@ import {
   type SalesLineInput,
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
+import { DatabaseService } from '../database/database.service';
 import { FiscalComplianceService } from '../fiscal/fiscal-compliance.service';
 import {
   Phase1StoreService,
@@ -36,9 +37,10 @@ export class SalesService {
   constructor(
     @Inject(Phase1StoreService) private readonly store: Phase1StoreService,
     @Inject(FiscalComplianceService) private readonly fiscalCompliance: FiscalComplianceService,
+    @Inject(DatabaseService) private readonly database: DatabaseService,
   ) {}
 
-  createQuote(payload: unknown): QuoteRecord {
+  async createQuote(payload: unknown): Promise<QuoteRecord> {
     const parsed = createQuoteSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -48,7 +50,9 @@ export class SalesService {
     }
 
     const data = parsed.data;
-    const customer = this.store.customers.get(data.customerId);
+    const customer = this.database.repositories
+      ? await this.database.repositories.customers.findByIdAny(data.customerId)
+      : this.store.customers.get(data.customerId);
     if (!customer) {
       throw new NotFoundException(`Cliente ${data.customerId} no encontrado.`);
     }
@@ -82,16 +86,16 @@ export class SalesService {
     return companyId ? all.filter((q) => q.companyId === companyId) : all;
   }
 
-  convertQuoteToInvoice(
+  async convertQuoteToInvoice(
     quoteId: string,
     documentType: 'E31' | 'E32' | 'B01' | 'B02' | 'B14' | 'B15' = 'E31',
-  ): InvoiceRecord {
+  ): Promise<InvoiceRecord> {
     const quote = this.store.quotes.get(quoteId);
     if (!quote) {
       throw new NotFoundException(`Cotización ${quoteId} no encontrada.`);
     }
 
-    const invoice = this.createInvoice({
+    const invoice = await this.createInvoice({
       companyId: quote.companyId,
       customerId: quote.customerId,
       documentType,
@@ -116,7 +120,7 @@ export class SalesService {
     return invoice;
   }
 
-  createInvoice(payload: unknown): InvoiceRecord {
+  async createInvoice(payload: unknown): Promise<InvoiceRecord> {
     const parsed = createInvoiceSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -126,7 +130,11 @@ export class SalesService {
     }
 
     const data = parsed.data;
-    const customer = data.customerId ? this.store.customers.get(data.customerId) : undefined;
+    const customer = data.customerId
+      ? this.database.repositories
+        ? await this.database.repositories.customers.findByIdAny(data.customerId)
+        : this.store.customers.get(data.customerId)
+      : undefined;
     if (data.customerId && !customer) {
       throw new NotFoundException(`Cliente ${data.customerId} no encontrado.`);
     }
@@ -138,7 +146,7 @@ export class SalesService {
       );
     }
 
-    const allocated = this.fiscalCompliance.allocateNextForCompany(
+    const allocated = await this.fiscalCompliance.allocateNextForCompany(
       data.companyId,
       data.documentType,
     );
@@ -166,8 +174,8 @@ export class SalesService {
               buyer: {
                 taxId: customer.taxId,
                 legalName: customer.legalName,
-                email: customer.email,
-                address: customer.address,
+                email: customer.email ?? undefined,
+                address: customer.address ?? undefined,
               },
             }
           : {}),
@@ -201,7 +209,7 @@ export class SalesService {
       qrUrl = buildDgiiQrUrl({
         environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
         emitterRnc: DEFAULT_EMITTER.taxId,
-        buyerTaxId: customer?.taxId,
+        buyerTaxId: customer?.taxId ?? undefined,
         eNcf: allocated.formattedNumber,
         issueDate,
         grandTotal: computed.grandTotal,
@@ -227,9 +235,9 @@ export class SalesService {
       paymentType: data.paymentType,
       emitterRnc: DEFAULT_EMITTER.taxId,
       emitterLegalName: DEFAULT_EMITTER.legalName,
-      buyerTaxId: customer?.taxId,
+      buyerTaxId: customer?.taxId ?? undefined,
       buyerLegalName: customer?.legalName ?? 'Consumidor Final',
-      buyerEmail: customer?.email,
+      buyerEmail: customer?.email ?? undefined,
       lines: computed.lines,
       subtotal: computed.subtotal,
       discountTotal: computed.discountTotal,
@@ -253,7 +261,7 @@ export class SalesService {
     return record;
   }
 
-  createCreditNote(invoiceId: string, payload: unknown): InvoiceRecord {
+  async createCreditNote(invoiceId: string, payload: unknown): Promise<InvoiceRecord> {
     const original = this.getInvoiceById(invoiceId);
     const parsed = createCreditNoteSchema.safeParse(payload);
     if (!parsed.success) {
@@ -266,7 +274,7 @@ export class SalesService {
     const data = parsed.data;
     const isElectronic = original.isElectronic;
     const creditNoteType = isElectronic ? 'E34' : 'B04';
-    const allocated = this.fiscalCompliance.allocateNextForCompany(
+    const allocated = await this.fiscalCompliance.allocateNextForCompany(
       original.companyId,
       creditNoteType,
     );

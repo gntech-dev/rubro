@@ -57,7 +57,7 @@ export class FiscalReportsService {
     private readonly fiscalCompliance: FiscalComplianceService,
   ) {}
 
-  issueSpecialEcf(rawBody: unknown): SpecialFiscalDocumentRecord {
+  async issueSpecialEcf(rawBody: unknown): Promise<SpecialFiscalDocumentRecord> {
     const parsed = issueSpecialEcfSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -67,7 +67,10 @@ export class FiscalReportsService {
     }
 
     const data = parsed.data;
-    const allocated = this.fiscalCompliance.allocateNextForCompany(data.companyId, data.documentType);
+    const allocated = await this.fiscalCompliance.allocateNextForCompany(
+      data.companyId,
+      data.documentType,
+    );
     const issueDateObj = data.issueDate ? new Date(`${data.issueDate.slice(0, 10)}T12:00:00Z`) : new Date();
     const issueDateIso = issueDateObj.toISOString().slice(0, 10);
 
