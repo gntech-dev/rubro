@@ -31,12 +31,44 @@ jobs:
       - name: Validar archivos YAML y Docker Compose
         run: |
           ruby -ryaml -e '
-            %w[pnpm-workspace.yaml docker-compose.yml .github/workflows/ci.yml].each do |f|
+            %w[pnpm-workspace.yaml docker-compose.yml .github/workflows/ci.yml .github/workflows/sync-wiki.yml].each do |f|
               YAML.safe_load_file(f)
               puts "YAML válido: #{f}"
             end
           '
           docker compose config --quiet
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.prod.yml -f docker-compose.test.yml config --quiet
+          docker compose -f docker-compose.prod.yml -f docker-compose.cloudflare.yml --profile cloudflare config --quiet
+          echo "Todos los archivos Docker Compose son válidos."
+
+      - name: Validar enlaces internos del Wiki
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const files = fs.readdirSync("wiki").filter((f) => f.endsWith(".md"));
+            const pages = new Set(files.map((f) => path.basename(f, ".md")));
+            const errors = [];
+            for (const f of files) {
+              const text = fs.readFileSync(path.join("wiki", f), "utf8");
+              if (text.includes("[[")) {
+                errors.push(`${f}: contiene sintaxis [[ incompatible con GitHub Wiki`);
+              }
+              for (const m of text.matchAll(/\]\(([^)]+)\)/g)) {
+                const target = m[1];
+                if (target.startsWith("http://") || target.startsWith("https://") || target.startsWith("#")) continue;
+                if (!pages.has(target)) {
+                  errors.push(`${f}: destino inexistente (${target})`);
+                }
+              }
+            }
+            if (errors.length > 0) {
+              console.error(errors.join("\n"));
+              process.exit(1);
+            }
+            console.log(`Enlaces internos válidos en ${files.length} páginas del Wiki.`);
+          '
 
       - name: Verificar ausencia de certificados digitales o secretos versionados
         run: |
