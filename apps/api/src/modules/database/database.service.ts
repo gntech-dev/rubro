@@ -10,6 +10,7 @@ import {
 export class DatabaseService implements OnModuleDestroy {
   private readonly client: ReturnType<typeof createDbClient> | null;
   private readonly repos: RubroRepositories | null;
+  private defaultCompanyUuid: string | null = null;
 
   constructor() {
     const databaseUrl = process.env.DATABASE_URL?.trim();
@@ -32,6 +33,30 @@ export class DatabaseService implements OnModuleDestroy {
 
   get repositories(): RubroRepositories | null {
     return this.repos;
+  }
+
+  /**
+   * Resuelve un companyId compatible con la columna UUID de PostgreSQL.
+   * Si se recibe 'default-company' o vacío, crea/obtiene la empresa por defecto.
+   */
+  async resolveCompanyId(companyId?: string): Promise<string> {
+    const trimmed = companyId?.trim();
+    const isUuid =
+      trimmed !== undefined &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+
+    if (!this.repos) {
+      return trimmed || 'default-company';
+    }
+    if (isUuid && trimmed) {
+      return trimmed;
+    }
+    if (this.defaultCompanyUuid) {
+      return this.defaultCompanyUuid;
+    }
+    const company = await this.repos.companies.ensureDefault();
+    this.defaultCompanyUuid = company.id;
+    return company.id;
   }
 
   async checkConnection(): Promise<{ mode: 'postgresql' | 'in-memory'; connected: boolean }> {
