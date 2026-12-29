@@ -51,13 +51,13 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 3 — Pagos, Tesorería y Formatos DGII (606, 607, 608, 609)
 **Objetivo:** Cerrar el ciclo financiero de cuentas por cobrar/pagar y automatizar las declaraciones mensuales ante DGII.
 
-- [ ] Módulo `payments`:
+- [x] Módulo `payments`:
   - Cuentas por Cobrar (CxC) y Cuentas por Pagar (CxP) con antigüedad de saldos (*aging*).
   - Abonos parciales, anticipos y notas de crédito aplicadas.
   - Métodos de pago locales (efectivo, transferencia ACH/LBTR, cheque, tarjeta) y adaptadores abiertos para pasarelas dominicanas (**Azul**, **CardNET**).
   - Multi-moneda (`DOP` / `USD`) con diferencial cambiario.
   - Cajas chicas, cuentas bancarias y conciliación por extracto CSV/OFX.
-- [ ] Módulo `fiscal-compliance` (reportes mensuales):
+- [x] Módulo `fiscal-compliance` (reportes mensuales):
   - Generación y exportación de **Formato 606** (Compras), **607** (contingencia/transición), **608** (Anulados) y **609** (Pagos al Exterior).
   - Emisión de comprobantes **`E41`** (Compras a informales) y **`E43`** (Gastos menores).
   - Borradores de resumen para **IT-1** e **IR-17**.
