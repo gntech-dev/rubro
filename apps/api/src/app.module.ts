@@ -1,9 +1,21 @@
 import { Module } from '@nestjs/common';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { CustomersModule } from './modules/customers/customers.module';
 import { FiscalToolsModule } from './modules/fiscal/fiscal-tools.module';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { Phase1StoreModule } from './modules/store/phase1-store.module';
 
 @Module({
-  imports: [HealthModule, IdentityModule, FiscalToolsModule],
+  imports: [
+    Phase1StoreModule,
+    HealthModule,
+    IdentityModule,
+    FiscalToolsModule,
+    CustomersModule,
+    CatalogModule,
+    SalesModule,
+  ],
 })
 export class AppModule {}

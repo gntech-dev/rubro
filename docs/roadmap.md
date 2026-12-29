@@ -21,14 +21,14 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 1 — Clientes, Productos y Facturación Electrónica (e-CF Base)
 **Objetivo:** Permitir que una PyME emita cotizaciones y facturas electrónicas válidas ante el entorno de pre-certificación de DGII.
 
-- [ ] Módulo `customers`: CRUD con validación RNC/Cédula, clasificación fiscal y límites de crédito.
-- [ ] Catálogo simple de productos/servicios e impuestos aplicables (`ITBIS 18%`, `16%`, `0%`, exento).
-- [ ] Módulo `fiscal-compliance` (primera etapa):
+- [x] Módulo `customers`: CRUD con validación RNC/Cédula, clasificación fiscal y límites de crédito.
+- [x] Catálogo simple de productos/servicios e impuestos aplicables (`ITBIS 18%`, `16%`, `0%`, exento).
+- [x] Módulo `fiscal-compliance` (primera etapa):
   - Carga y cifrado AES-256-GCM de certificado `.p12`/`.pfx`.
   - Gestión de secuencias `e-NCF` (`E31`, `E32`, `E33`, `E34`) con bloqueo transaccional `SELECT ... FOR UPDATE`.
   - Generador XML e-CF + firma **XMLDSig (RSA-SHA256)** en `packages/locale-do`.
   - Worker BullMQ para envío y consulta de estado (`TrackId`) en pre-certificación DGII y archivado en S3/MinIO.
-- [ ] Módulo `sales`: Cotizaciones, facturas de crédito fiscal (`E31`) y consumo (`E32`), notas de crédito (`E34`) y descarga de Representación Impresa (PDF con QR).
+- [x] Módulo `sales`: Cotizaciones, facturas de crédito fiscal (`E31`) y consumo (`E32`), notas de crédito (`E34`) y descarga de Representación Impresa (PDF con QR).
 
 ---
 
