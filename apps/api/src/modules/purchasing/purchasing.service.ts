@@ -28,7 +28,7 @@ export class PurchasingService {
     @Inject(InventoryService) private readonly inventoryService: InventoryService,
   ) {}
 
-  createPurchaseOrder(payload: unknown): PurchaseOrderRecord {
+  async createPurchaseOrder(payload: unknown): Promise<PurchaseOrderRecord> {
     const parsed = createPurchaseOrderSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -38,7 +38,7 @@ export class PurchasingService {
     }
 
     const data = parsed.data;
-    this.suppliersService.getById(data.supplierId);
+    await this.suppliersService.getById(data.supplierId);
     this.inventoryService.getWarehouseById(data.warehouseId);
 
     let subtotal = Money.zero(data.currency);
@@ -208,7 +208,7 @@ export class PurchasingService {
     return receipt;
   }
 
-  createSupplierBill(payload: unknown): SupplierBillRecord {
+  async createSupplierBill(payload: unknown): Promise<SupplierBillRecord> {
     const parsed = createSupplierBillSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -218,7 +218,7 @@ export class PurchasingService {
     }
 
     const data = parsed.data;
-    const supplier = this.suppliersService.getById(data.supplierId);
+    const supplier = await this.suppliersService.getById(data.supplierId);
     const po = data.purchaseOrderId ? this.getPurchaseOrderById(data.purchaseOrderId) : undefined;
 
     let subtotal = Money.zero(data.currency);

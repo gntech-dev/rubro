@@ -270,9 +270,29 @@ export function createRubroRepositories(db: RubroDatabase) {
     suppliers: {
       listByCompany: (companyId: string) =>
         db.select().from(suppliers).where(eq(suppliers.companyId, companyId)),
+      findById: async (id: string) => {
+        const [row] = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
+        return row ?? null;
+      },
+      findByTaxId: async (companyId: string, taxId: string) => {
+        const [row] = await db
+          .select()
+          .from(suppliers)
+          .where(and(eq(suppliers.companyId, companyId), eq(suppliers.taxId, taxId)))
+          .limit(1);
+        return row ?? null;
+      },
       create: async (input: typeof suppliers.$inferInsert) => {
         const [row] = await db.insert(suppliers).values(input).returning();
         return row!;
+      },
+      update: async (id: string, patch: Partial<typeof suppliers.$inferInsert>) => {
+        const [row] = await db
+          .update(suppliers)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(eq(suppliers.id, id))
+          .returning();
+        return row ?? null;
       },
     },
 
@@ -288,6 +308,14 @@ export function createRubroRepositories(db: RubroDatabase) {
     chartOfAccounts: {
       listByCompany: (companyId: string) =>
         db.select().from(chartOfAccounts).where(eq(chartOfAccounts.companyId, companyId)),
+      findByCode: async (companyId: string, code: string) => {
+        const [row] = await db
+          .select()
+          .from(chartOfAccounts)
+          .where(and(eq(chartOfAccounts.companyId, companyId), eq(chartOfAccounts.code, code)))
+          .limit(1);
+        return row ?? null;
+      },
       create: async (input: typeof chartOfAccounts.$inferInsert) => {
         const [row] = await db.insert(chartOfAccounts).values(input).returning();
         return row!;
