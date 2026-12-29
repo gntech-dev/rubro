@@ -1,0 +1,40 @@
+# Overlay para desplegar Rubro ERP SIN reverse proxy (solo pruebas / QA / staging).
+# Expone la API y la Web directamente por HTTP en los puertos del host.
+#
+# ADVERTENCIA: NO usar en producción. Sin TLS ni proxy inverso, el tráfico viaja
+# en texto plano. No cargues certificados digitales (.p12) ni datos fiscales reales.
+#
+# Uso:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.test.yml up -d --build
+#
+# O usando el script de npm:
+#   pnpm deploy:test
+
+services:
+  api:
+    environment:
+      RUBRO_ENFORCE_AUTH: ${RUBRO_ENFORCE_AUTH:-false}
+      DGII_ENV: ${DGII_ENV:-precert}
+    ports: !override
+      - "${BIND_HOST:-0.0.0.0}:${API_PORT:-3001}:3001"
+
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    environment:
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    ports: !override
+      - "${BIND_HOST:-0.0.0.0}:${WEB_PORT:-3000}:3000"
+
+  # Opcional para depuración QA: descomenta si necesitas inspeccionar MinIO o PostgreSQL
+  # directamente desde tu red local.
+  #
+  # minio:
+  #   ports:
+  #     - "${BIND_HOST:-0.0.0.0}:${MINIO_CONSOLE_PORT:-9001}:9001"
+  #
+  # postgres:
+  #   ports:
+  #     - "${BIND_HOST:-0.0.0.0}:${POSTGRES_PORT:-5432}:5432"

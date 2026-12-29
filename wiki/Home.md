@@ -9,6 +9,7 @@
 - **[[Inicio-Rapido|Inicio Rápido]]** — Levanta el entorno local en 5 minutos.
 - **[[Rangos-NCF-Serie-B-y-eCF|Rangos Manuales NCF Serie B y e-CF]]** — Período de gracia extendido de la DGII, carga manual de rangos, alertas y transición progresiva a `e-CF`.
 - **[[Modulos-y-Flujos-RD|Módulos y Flujos Operativos RD]]** — Guía de los 10 módulos del ERP.
+- **[[Despliegue-Directo-Sin-Proxy|Despliegue Directo sin Proxy (Pruebas)]]** — Levanta Rubro en QA/staging por HTTP directo sin Caddy, Nginx ni Cloudflare.
 - **[[Despliegue-con-Cloudflare-Tunnel|Despliegue con Cloudflare Tunnel]]** — Publica Rubro con HTTPS automático sin abrir puertos (ideal detrás de CGNAT).
 - **[[Despliegue-en-Produccion|Despliegue en Producción (VPS / Docker)]]** — Caddy, Nginx + Certbot, migraciones, respaldos y retención legal de 10 años.
 - **[[Referencia-API|Referencia API REST]]** — Endpoints `/v1/*`, cabeceras RBAC y ejemplos `curl`.
@@ -22,7 +23,7 @@
 | :--- | :---: |
 | **Fases 0 – 5 (Core ERP RD)** | ✅ Completadas |
 | **Rangos Manuales NCF Serie `B` (Gracia DGII)** | ✅ Disponible |
-| **Despliegue Docker + Cloudflare Tunnel** | ✅ Disponible |
+| **Despliegue Docker (Proxy, Cloudflare Tunnel y Sin Proxy)** | ✅ Disponible |
 | **Repositorios Drizzle PostgreSQL (51 tablas)** | ✅ Disponible |
 | **Autenticación Better Auth + RBAC** | ✅ Disponible |
 | **CI en GitHub Actions** | ✅ Verde |

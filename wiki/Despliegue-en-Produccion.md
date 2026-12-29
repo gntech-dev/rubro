@@ -17,6 +17,9 @@ docker compose -f docker-compose.prod.yml up -d --build
 # 2b. O con Cloudflare Tunnel (sin abrir puertos)
 docker compose -f docker-compose.prod.yml -f docker-compose.cloudflare.yml --profile cloudflare up -d --build
 
+# 2c. O directo sin proxy (solo pruebas / QA / staging, HTTP sin TLS)
+docker compose -f docker-compose.prod.yml -f docker-compose.test.yml up -d --build
+
 # 3. Migrar y sembrar parámetros RD
 docker compose -f docker-compose.prod.yml exec api pnpm --filter @rubro/database db:migrate
 docker compose -f docker-compose.prod.yml exec api pnpm --filter @rubro/database db:seed
@@ -25,4 +28,4 @@ docker compose -f docker-compose.prod.yml exec api pnpm --filter @rubro/database
 ## Retención Legal DGII (10 años)
 La Ley 32-23 (Art. 13) y la Ley 11-92 exigen conservar XML `e-CF`, acuses y libros contables por un mínimo de **10 años**. Configura respaldos diarios de PostgreSQL y replicación del bucket S3/MinIO.
 
-Ver también: [[Despliegue-con-Cloudflare-Tunnel|Cloudflare Tunnel]].
+Ver también: [[Despliegue-Directo-Sin-Proxy|Directo sin Proxy (Pruebas)]] y [[Despliegue-con-Cloudflare-Tunnel|Cloudflare Tunnel]].
