@@ -1,0 +1,126 @@
+import {
+  boolean,
+  date,
+  index,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import {
+  accountCategoryEnum,
+  cashRegisterSessionStatusEnum,
+  journalSourceTypeEnum,
+  normalBalanceEnum,
+} from './enums.js';
+import { companies } from './identity.js';
+
+export const chartOfAccounts = pgTable(
+  'chart_of_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    code: varchar('code', { length: 20 }).notNull(),
+    name: varchar('name', { length: 120 }).notNull(),
+    category: accountCategoryEnum('category').notNull(),
+    normalBalance: normalBalanceEnum('normal_balance').notNull(),
+    isSystem: boolean('is_system').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('chart_of_accounts_company_code_uq').on(table.companyId, table.code)],
+);
+
+export const journalEntries = pgTable(
+  'journal_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    entryNumber: varchar('entry_number', { length: 32 }).notNull(),
+    entryDate: date('entry_date').notNull(),
+    sourceType: journalSourceTypeEnum('source_type').notNull().default('MANUAL'),
+    referenceId: varchar('reference_id', { length: 64 }),
+    description: varchar('description', { length: 240 }).notNull(),
+    totalDebit: numeric('total_debit', { precision: 18, scale: 4 }).notNull(),
+    totalCredit: numeric('total_credit', { precision: 18, scale: 4 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('journal_entries_company_num_uq').on(table.companyId, table.entryNumber),
+    index('journal_entries_company_date_idx').on(table.companyId, table.entryDate),
+  ],
+);
+
+export const journalEntryLines = pgTable(
+  'journal_entry_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    journalEntryId: uuid('journal_entry_id')
+      .notNull()
+      .references(() => journalEntries.id, { onDelete: 'cascade' }),
+    accountCode: varchar('account_code', { length: 20 }).notNull(),
+    description: varchar('description', { length: 240 }),
+    debit: numeric('debit', { precision: 18, scale: 4 }).notNull().default('0.0000'),
+    credit: numeric('credit', { precision: 18, scale: 4 }).notNull().default('0.0000'),
+  },
+  (table) => [index('journal_entry_lines_entry_idx').on(table.journalEntryId)],
+);
+
+export const posCashSessions = pgTable(
+  'pos_cash_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    registerCode: varchar('register_code', { length: 32 }).notNull(),
+    cashierName: varchar('cashier_name', { length: 100 }).notNull(),
+    status: cashRegisterSessionStatusEnum('status').notNull().default('OPEN'),
+    openingCashDop: numeric('opening_cash_dop', { precision: 18, scale: 4 }).notNull(),
+    cashSalesDop: numeric('cash_sales_dop', { precision: 18, scale: 4 })
+      .notNull()
+      .default('0.0000'),
+    expectedCashDop: numeric('expected_cash_dop', { precision: 18, scale: 4 })
+      .notNull()
+      .default('0.0000'),
+    countedCashDop: numeric('counted_cash_dop', { precision: 18, scale: 4 }),
+    differenceDop: numeric('difference_dop', { precision: 18, scale: 4 }),
+    notes: text('notes'),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  (table) => [index('pos_cash_sessions_company_idx').on(table.companyId)],
+);
+
+export const posReceipts = pgTable(
+  'pos_receipts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => posCashSessions.id, { onDelete: 'restrict' }),
+    receiptNumber: varchar('receipt_number', { length: 32 }).notNull(),
+    paymentMethod: varchar('payment_method', { length: 20 }).notNull(),
+    subtotal: numeric('subtotal', { precision: 18, scale: 4 }).notNull(),
+    taxTotal: numeric('tax_total', { precision: 18, scale: 4 }).notNull(),
+    grandTotal: numeric('grand_total', { precision: 18, scale: 4 }).notNull(),
+    amountTendered: numeric('amount_tendered', { precision: 18, scale: 4 }).notNull(),
+    changeAmount: numeric('change_amount', { precision: 18, scale: 4 }).notNull(),
+    itemsJson: jsonb('items_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+    ticket58mm: text('ticket_58mm').notNull(),
+    ticket80mm: text('ticket_80mm').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('pos_receipts_company_num_uq').on(table.companyId, table.receiptNumber)],
+);

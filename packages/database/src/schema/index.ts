@@ -11,3 +11,4 @@ export * from './suppliers.js';
 export * from './purchasing.js';
 export * from './payments.js';
 export * from './payroll.js';
+export * from './accounting.js';

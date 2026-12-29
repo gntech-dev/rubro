@@ -29,6 +29,13 @@
       "when": 1798546121231,
       "tag": "0003_high_starfox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798548736720,
+      "tag": "0004_wide_sasquatch",
+      "breakpoints": true
     }
   ]
 }

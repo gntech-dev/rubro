@@ -82,11 +82,11 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 5 — Contabilidad Automática, POS Ligero y Expansión LATAM
 **Objetivo:** Completar el ERP para operación diaria en mostrador y facilitar su adopción en otros países.
 
-- [ ] Módulo `accounting-lite`:
+- [x] Módulo `accounting-lite`:
   - Catálogo de cuentas estándar para PyMEs en RD.
   - Asientos contables automáticos de partida doble desde ventas, compras, pagos, inventarios y nómina.
   - Libro Diario, Mayor General, Balance de Comprobación y Estado de Resultados.
-- [ ] POS ligero en `apps/web`:
+- [x] POS ligero en `apps/web`:
   - Modo rápido en mostrador para teclado/lector de código de barras, apertura/arqueo/cierre de caja y tickets térmicos (`58mm` / `80mm`).
-- [ ] Extensibilidad regional:
+- [x] Extensibilidad regional:
   - Documentación y SDK guía para crear nuevos paquetes `packages/locale-<iso2>` sobre `packages/fiscal-engine`.
