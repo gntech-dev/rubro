@@ -15,6 +15,13 @@
       "when": 1798544649739,
       "tag": "0001_tense_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798545622747,
+      "tag": "0002_funny_devos",
+      "breakpoints": true
     }
   ]
 }

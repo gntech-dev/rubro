@@ -130,3 +130,38 @@ export const threeWayMatchStatusEnum = pgEnum('three_way_match_status', [
   'QUANTITY_MISMATCH',
   'PRICE_MISMATCH',
 ]);
+
+export const treasuryAccountTypeEnum = pgEnum('treasury_account_type', ['BANK', 'PETTY_CASH']);
+
+export const paymentDirectionEnum = pgEnum('payment_direction', ['INCOMING', 'OUTGOING']);
+
+export const paymentMethodEnum = pgEnum('payment_method', [
+  'CASH',
+  'BANK_TRANSFER_ACH',
+  'BANK_TRANSFER_LBTR',
+  'CHECK',
+  'CARD',
+  'AZUL',
+  'CARDNET',
+  'CREDIT_NOTE',
+  'ADVANCE',
+]);
+
+export const paymentStatusEnum = pgEnum('payment_status', ['POSTED', 'VOIDED']);
+
+export const paymentAllocationDocTypeEnum = pgEnum('payment_allocation_doc_type', [
+  'INVOICE',
+  'SUPPLIER_BILL',
+  'CREDIT_NOTE',
+  'ADVANCE',
+]);
+
+export const bankStatementFormatEnum = pgEnum('bank_statement_format', ['CSV', 'OFX']);
+
+export const reconciliationStatusEnum = pgEnum('reconciliation_status', [
+  'UNMATCHED',
+  'MATCHED',
+  'IGNORED',
+]);
+
+export const paymentGatewayProviderEnum = pgEnum('payment_gateway_provider', ['AZUL', 'CARDNET']);
