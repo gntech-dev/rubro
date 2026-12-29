@@ -56,6 +56,7 @@ Esta guía cubre de extremo a extremo el despliegue, aseguramiento, operación, 
 | `CARDNET_PAYMENT_URL` | Opcional | URL de autorización CardNET | `https://labservicios.cardnet.com.do/authorize` |
 | `NEXT_PUBLIC_API_URL` | Sí | URL pública de la API consumida por `web` | `https://api.tuempresa.com.do` |
 | `API_PORT` / `WEB_PORT` | Opcional | Puertos expuestos localmente | `3001` / `3000` |
+| `BIND_HOST` | Opcional | Interfaz de escucha en modo sin proxy (pruebas) | `0.0.0.0` |
 
 > **Regla de seguridad:** Nunca versiones `.env` ni archivos `.p12`, `.pfx`, `.pem` o `.key` en Git. Los certificados digitales de firma DGII se cargan vía `POST /v1/fiscal/certificates` y se cifran con `AES-256-GCM`.
 
@@ -134,6 +135,52 @@ Ideal si tu servidor está en una oficina local, detrás de **CGNAT** o prefiere
    ```
 
 > **Ventaja:** Cloudflare gestiona automáticamente TLS/HTTPS, protección DDoS y acceso opcional con Cloudflare Access sin modificar reglas de firewall ni router.
+
+### Opción D: Despliegue directo sin proxy (solo pruebas / QA / staging)
+
+Útil para entornos de pruebas, demos internas o laboratorios en red local donde no deseas configurar Caddy, Nginx ni Cloudflare Tunnel y prefieres acceder directamente por IP y puerto.
+
+> **Advertencia:** Este modo expone **HTTP sin TLS/HTTPS** y desactiva `RUBRO_ENFORCE_AUTH` por defecto. **Nunca lo uses en producción**, ni cargues certificados digitales `.p12`/`.pfx` reales ni datos fiscales reales de clientes.
+
+1. Configura `.env` (reemplaza `<IP-DEL-SERVIDOR>` por la IP del servidor o `localhost`):
+   ```env
+   NEXT_PUBLIC_API_URL=http://<IP-DEL-SERVIDOR>:3001
+   API_PORT=3001
+   WEB_PORT=3000
+   BIND_HOST=0.0.0.0
+   RUBRO_ENFORCE_AUTH=false
+   DGII_ENV=precert
+   ```
+   > Si cambias `NEXT_PUBLIC_API_URL`, reconstruye la imagen `web` con `--build`.
+
+2. Levanta el stack con el overlay `docker-compose.test.yml`:
+   ```bash
+   docker compose -f docker-compose.prod.yml -f docker-compose.test.yml up -d --build
+   # Equivalente con pnpm:
+   # pnpm deploy:test
+   ```
+
+3. Aplica migraciones y semillas de prueba:
+   ```bash
+   docker compose -f docker-compose.prod.yml -f docker-compose.test.yml exec api pnpm --filter @rubro/database db:migrate
+   docker compose -f docker-compose.prod.yml -f docker-compose.test.yml exec api pnpm --filter @rubro/database db:seed
+   ```
+
+4. Si `ufw` está activo, habilita temporalmente los puertos de prueba (preferiblemente restringidos a tu IP de oficina/VPN):
+   ```bash
+   sudo ufw allow 3000/tcp
+   sudo ufw allow 3001/tcp
+   ```
+   Cierra estos puertos al terminar las pruebas.
+
+5. Verifica el acceso directo:
+   ```bash
+   curl -fsS http://<IP-DEL-SERVIDOR>:3001/health
+   ```
+   - Interfaz Web: `http://<IP-DEL-SERVIDOR>:3000`
+   - Swagger/OpenAPI: `http://<IP-DEL-SERVIDOR>:3001/docs`
+
+   `postgres`, `redis` y `minio` permanecen internos en la red Docker (sin puertos expuestos). Para depurarlos temporalmente, descomenta los bloques opcionales en `docker-compose.test.yml`.
 
 ---
 

@@ -18,7 +18,9 @@
     "turbo:build": "turbo run build",
     "turbo:test": "turbo run test",
     "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "deploy:test": "docker compose -f docker-compose.prod.yml -f docker-compose.test.yml up -d --build",
+    "deploy:test:down": "docker compose -f docker-compose.prod.yml -f docker-compose.test.yml down"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

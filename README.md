@@ -126,7 +126,7 @@ El desarrollo se organiza en 6 fases incrementales (ver [`docs/roadmap.md`](docs
 | [**Wiki del Repositorio**](https://github.com/gntech-dev/rubro/wiki) | Portada navegable (sincronizada automáticamente desde [`wiki/`](wiki/)). |
 | [**Manual Operativo PyME RD**](docs/user-guide-rd.md) | Rangos manuales NCF serie `B` (gracia DGII), transición a `e-CF`, ventas, Kárdex, compras, pagos, `606`–`609`, nómina TSS/Ley 16-92 y POS. |
 | [**Referencia API REST**](docs/api-reference.md) | Endpoints `/v1/*`, cabeceras RBAC, códigos de estado y ejemplos `curl`. |
-| [**Despliegue en Producción**](docs/deployment.md) | Requisitos de hardware, variables de entorno, Caddy/Nginx HTTPS, **Cloudflare Tunnel**, migraciones, respaldos (`10 años`), restauración y troubleshooting. |
+| [**Despliegue en Producción**](docs/deployment.md) | Requisitos de hardware, variables de entorno, Caddy/Nginx HTTPS, **Cloudflare Tunnel**, **despliegue directo sin proxy (pruebas)**, migraciones, respaldos (`10 años`), restauración y troubleshooting. |
 | [**Cumplimiento Normativo RD**](docs/dominican-republic-compliance.md) | Ley 32-23 (`e-CF`), gracia extendida serie `B`, Ley 11-92 (`ITBIS`/`ISR`), Ley 87-01 (`TSS`), INFOTEP y Ley 16-92. |
 | [**SDK de Extensibilidad LATAM**](docs/regional-extensibility-sdk.md) | Guía paso a paso para crear nuevos paquetes `packages/locale-<iso2>` sobre `@rubro/fiscal-engine`. |
 | [**Arquitectura**](docs/architecture.md) | Diseño del monolito modular, ADRs y decisiones técnicas. |
