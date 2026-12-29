@@ -2,8 +2,10 @@
 
 ## Requisitos
 - Node.js **22+**
-- `pnpm` **10+**
+- `pnpm` **9.15+**
 - Docker y Docker Compose v2 (opcional para desarrollo en modo `in-memory`)
+
+> ¿Quieres probar **Rubro** en una **VM local** usando solo Docker (sin instalar Node.js ni `pnpm`)? Ve directo a [Despliegue Directo sin Proxy (Pruebas)](Despliegue-Directo-Sin-Proxy).
 
 ## 1. Clonar e instalar dependencias
 ```bash
