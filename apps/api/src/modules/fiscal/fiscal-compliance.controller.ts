@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FiscalComplianceService } from './fiscal-compliance.service';
 
@@ -23,15 +23,21 @@ export class FiscalComplianceController {
   }
 
   @Post('sequences')
-  @ApiOperation({ summary: 'Registra un rango de secuencias fiscales e-CF / NCF' })
+  @ApiOperation({ summary: 'Registra manualmente un rango de secuencias fiscales e-CF (E) o NCF (B)' })
   createSequence(@Body() body: unknown) {
     return this.fiscalCompliance.createSequence(body);
   }
 
   @Get('sequences')
-  @ApiOperation({ summary: 'Lista las secuencias fiscales registradas' })
+  @ApiOperation({ summary: 'Lista las secuencias fiscales registradas con disponibilidad y alertas' })
   listSequences(@Query('companyId') companyId?: string) {
     return this.fiscalCompliance.listSequences(companyId);
+  }
+
+  @Patch('sequences/:id')
+  @ApiOperation({ summary: 'Actualiza tope, vencimiento, estado o umbral de alerta de un rango NCF/e-CF' })
+  updateSequence(@Param('id') id: string, @Body() body: unknown) {
+    return this.fiscalCompliance.updateSequence(id, body);
   }
 
   @Post('sequences/:id/allocate')

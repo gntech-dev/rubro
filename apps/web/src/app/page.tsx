@@ -1,5 +1,6 @@
 import { Badge, Card } from '@rubro/ui';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
+import { FiscalSequenceManager } from '../components/fiscal-sequence-manager';
 import { KardexAndMatchPreview } from '../components/kardex-and-match-preview';
 import { PayrollAndBenefitsPreview } from '../components/payroll-and-benefits-preview';
 import { PosAndAccountingPreview } from '../components/pos-and-accounting-preview';
@@ -41,6 +42,7 @@ export default function HomePage() {
 
       <section className="mb-8 space-y-6">
         <RdCompliancePlayground />
+        <FiscalSequenceManager />
         <EcfInvoicePreview />
         <KardexAndMatchPreview />
         <TreasuryAndDgiiPreview />

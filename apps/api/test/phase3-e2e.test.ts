@@ -102,6 +102,7 @@ describe('@rubro/api Phase 3 end-to-end flow', () => {
       customerId: 'cust-1',
       documentType: 'E31',
       eNcf: 'E310000000001',
+      isElectronic: true,
       status: 'ISSUED_PENDING_DGII',
       currency: 'USD',
       exchangeRate: '60.0000',
