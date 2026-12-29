@@ -67,7 +67,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 4 — Empleados y Nómina de República Dominicana (TSS / Código de Trabajo)
 **Objetivo:** Automatizar la gestión laboral y el cálculo exacto de nómina, impuestos salariales y prestaciones.
 
-- [ ] Módulo `hr-payroll`:
+- [x] Módulo `hr-payroll`:
   - Expediente completo del trabajador (Cédula, NSS, AFP, ARS, salario, fecha de ingreso, dependientes/novedades).
   - Generación de nómina quincenal y mensual con cálculo automático de:
     - Descuentos empleado (`AFP 2.87%`, `SFS 3.04%`) respetando topes SMN.

@@ -165,3 +165,31 @@ export const reconciliationStatusEnum = pgEnum('reconciliation_status', [
 ]);
 
 export const paymentGatewayProviderEnum = pgEnum('payment_gateway_provider', ['AZUL', 'CARDNET']);
+
+export const employeeStatusEnum = pgEnum('employee_status', ['ACTIVE', 'ON_LEAVE', 'TERMINATED']);
+
+export const payrollFrequencyEnum = pgEnum('payroll_frequency', ['BIWEEKLY', 'MONTHLY']);
+
+export const payrollRunStatusEnum = pgEnum('payroll_run_status', [
+  'DRAFT',
+  'APPROVED',
+  'PAID',
+  'VOIDED',
+]);
+
+export const payrollNoveltyTypeEnum = pgEnum('payroll_novelty_type', [
+  'BONUS',
+  'OVERTIME',
+  'COMMISSION',
+  'LOAN_DEDUCTION',
+  'ABSENCE',
+  'VACATION',
+  'OTHER_EARNING',
+  'OTHER_DEDUCTION',
+]);
+
+export const laborNoveltyEventEnum = pgEnum('labor_novelty_event', [
+  'HIRE',
+  'SALARY_CHANGE',
+  'TERMINATION',
+]);

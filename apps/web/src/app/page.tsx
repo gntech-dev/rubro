@@ -1,6 +1,7 @@
 import { Badge, Card } from '@rubro/ui';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
 import { KardexAndMatchPreview } from '../components/kardex-and-match-preview';
+import { PayrollAndBenefitsPreview } from '../components/payroll-and-benefits-preview';
 import { RdCompliancePlayground } from '../components/rd-compliance-playground';
 import { TreasuryAndDgiiPreview } from '../components/treasury-and-dgii-preview';
 
@@ -12,7 +13,7 @@ const MODULES = [
   { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'Fase 2 Activa' },
   { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'Fase 2 Activa' },
   { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'Fase 2 Activa' },
-  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Motor RD Base' },
+  { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Fase 4 Activa' },
   { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'Fase 3 Activa' },
   { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'Fase 5' },
 ] as const;
@@ -42,6 +43,7 @@ export default function HomePage() {
         <EcfInvoicePreview />
         <KardexAndMatchPreview />
         <TreasuryAndDgiiPreview />
+        <PayrollAndBenefitsPreview />
       </section>
 
       <section>
