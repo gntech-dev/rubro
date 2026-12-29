@@ -14,6 +14,7 @@ import {
   stockTransferSchema,
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
+import { DatabaseService } from '../database/database.service';
 import {
   Phase2StoreService,
   type InventoryLedgerRecord,
@@ -24,15 +25,53 @@ import {
 
 @Injectable()
 export class InventoryService {
-  constructor(@Inject(Phase2StoreService) private readonly store: Phase2StoreService) {}
+  constructor(
+    @Inject(Phase2StoreService) private readonly store: Phase2StoreService,
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+  ) {}
 
-  createWarehouse(payload: unknown): WarehouseRecord {
+  async createWarehouse(payload: unknown): Promise<WarehouseRecord> {
     const parsed = createWarehouseSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Datos de almacén inválidos', issues: parsed.error.issues });
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const dup = await repos.warehouses.findByCode(companyId, data.code);
+      if (dup) {
+        throw new ConflictException(`Ya existe un almacén con el código ${data.code}.`);
+      }
+      const isUuid =
+        typeof data.branchId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.branchId);
+      const branchId = isUuid
+        ? data.branchId!
+        : (await repos.branches.ensureDefault(companyId)).id;
+      const row = await repos.warehouses.create({
+        companyId,
+        branchId,
+        code: data.code,
+        name: data.name,
+        isDefault: data.isDefault,
+        isActive: true,
+      });
+      const record: WarehouseRecord = {
+        id: row.id,
+        companyId: row.companyId,
+        branchId: row.branchId ?? undefined,
+        code: row.code,
+        name: row.name,
+        isDefault: row.isDefault,
+        isActive: row.isActive,
+        createdAt: row.createdAt.toISOString(),
+      };
+      this.store.warehouses.set(record.id, record);
+      return record;
+    }
+
     for (const existing of this.store.warehouses.values()) {
       if (existing.companyId === data.companyId && existing.code === data.code) {
         throw new ConflictException(`Ya existe un almacén con el código ${data.code}.`);
@@ -54,7 +93,27 @@ export class InventoryService {
     return record;
   }
 
-  listWarehouses(companyId?: string): WarehouseRecord[] {
+  async listWarehouses(companyId?: string): Promise<WarehouseRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.warehouses.listByCompany(resolvedCompanyId);
+      return rows.map((row) => {
+        const mapped: WarehouseRecord = {
+          id: row.id,
+          companyId: row.companyId,
+          branchId: row.branchId ?? undefined,
+          code: row.code,
+          name: row.name,
+          isDefault: row.isDefault,
+          isActive: row.isActive,
+          createdAt: row.createdAt.toISOString(),
+        };
+        this.store.warehouses.set(mapped.id, mapped);
+        return mapped;
+      });
+    }
+
     const all = Array.from(this.store.warehouses.values());
     return companyId ? all.filter((w) => w.companyId === companyId) : all;
   }
