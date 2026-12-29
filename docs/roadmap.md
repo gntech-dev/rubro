@@ -35,13 +35,13 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 2 — Inventarios (Kárdex Inmutable) y Compras (Órdenes de Compra)
 **Objetivo:** Controlar existencias reales por almacén y automatizar el ciclo de abastecimiento con proveedores.
 
-- [ ] Módulo `inventory`:
+- [x] Módulo `inventory`:
   - Múltiples almacenes por sucursal.
   - **Kárdex inmutable** (`inventory_ledger`) con valuación por **Costo Promedio Ponderado** (y preparación para FIFO).
   - Transferencias entre almacenes, ajustes justificados y alertas de stock mínimo.
   - Soporte opcional de lotes y fechas de vencimiento.
-- [ ] Módulo `suppliers`: Maestro de proveedores formales e informales (reglas de retención).
-- [ ] Módulo `purchasing`:
+- [x] Módulo `suppliers`: Maestro de proveedores formales e informales (reglas de retención).
+- [x] Módulo `purchasing`:
   - Requisiciones y Órdenes de Compra (OC) con flujo de aprobación.
   - Recepciones parciales y totales que alimentan el Kárdex automáticamente.
   - Registro de facturas de proveedor con **cotejo de 3 vías** (OC ↔ Recepción ↔ Factura).

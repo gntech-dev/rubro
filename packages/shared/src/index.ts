@@ -4,3 +4,6 @@ export * from './schemas/customer.js';
 export * from './schemas/catalog.js';
 export * from './schemas/fiscal.js';
 export * from './schemas/sales.js';
+export * from './schemas/inventory.js';
+export * from './schemas/supplier.js';
+export * from './schemas/purchasing.js';

@@ -91,3 +91,42 @@ export const ecfSubmissionStatusEnum = pgEnum('ecf_submission_status', [
   'REJECTED',
   'FAILED',
 ]);
+
+export const inventoryMovementTypeEnum = pgEnum('inventory_movement_type', [
+  'PURCHASE_RECEIPT',
+  'SALE_DISPATCH',
+  'RETURN_IN',
+  'RETURN_OUT',
+  'TRANSFER_IN',
+  'TRANSFER_OUT',
+  'ADJUSTMENT_IN',
+  'ADJUSTMENT_OUT',
+]);
+
+export const supplierTypeEnum = pgEnum('supplier_type', ['FORMAL', 'INFORMAL', 'FOREIGN']);
+
+export const purchaseOrderStatusEnum = pgEnum('purchase_order_status', [
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'PARTIALLY_RECEIVED',
+  'RECEIVED',
+  'CANCELLED',
+]);
+
+export const goodsReceiptStatusEnum = pgEnum('goods_receipt_status', ['POSTED', 'CANCELLED']);
+
+export const supplierBillStatusEnum = pgEnum('supplier_bill_status', [
+  'PENDING_MATCH',
+  'APPROVED_FOR_PAYMENT',
+  'MISMATCH_BLOCKED',
+  'PAID',
+  'CANCELLED',
+]);
+
+export const threeWayMatchStatusEnum = pgEnum('three_way_match_status', [
+  'MATCHED',
+  'UNRECEIVED',
+  'QUANTITY_MISMATCH',
+  'PRICE_MISMATCH',
+]);

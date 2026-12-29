@@ -4,8 +4,11 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { FiscalToolsModule } from './modules/fiscal/fiscal-tools.module';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { PurchasingModule } from './modules/purchasing/purchasing.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { Phase1StoreModule } from './modules/store/phase1-store.module';
+import { SuppliersModule } from './modules/suppliers/suppliers.module';
 
 @Module({
   imports: [
@@ -16,6 +19,9 @@ import { Phase1StoreModule } from './modules/store/phase1-store.module';
     CustomersModule,
     CatalogModule,
     SalesModule,
+    InventoryModule,
+    SuppliersModule,
+    PurchasingModule,
   ],
 })
 export class AppModule {}
