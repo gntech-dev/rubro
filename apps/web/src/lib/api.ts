@@ -2,6 +2,30 @@ export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
 ).replace(/\/+$/, '');
 
+const SESSION_STORAGE_KEY = 'rubro_session_token';
+
+export function getStoredSessionToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredSessionToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar si localStorage no está disponible
+  }
+}
+
 export function apiUrl(path: string): string {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return `${API_BASE_URL}${normalized}`;
@@ -18,6 +42,18 @@ export interface ApiHealthResponse {
     connected: boolean;
   };
   timestamp: string;
+}
+
+export interface AuthSessionView {
+  token: string;
+  expiresAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  companyId: string;
+  role: string;
 }
 
 interface ApiErrorPayload {
@@ -68,7 +104,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (!headers.has('x-rubro-role')) {
+  const token = getStoredSessionToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (!token && !headers.has('x-rubro-role')) {
     headers.set('x-rubro-role', 'OWNER');
   }
 
@@ -117,4 +157,35 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
 
 export function getHealthStatus(): Promise<ApiHealthResponse> {
   return apiGet<ApiHealthResponse>('/health');
+}
+
+export async function authRegister(input: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<AuthSessionView> {
+  const session = await apiPost<AuthSessionView>('/v1/identity/auth/register', input);
+  setStoredSessionToken(session.token);
+  return session;
+}
+
+export async function authLogin(input: {
+  email: string;
+  password: string;
+}): Promise<AuthSessionView> {
+  const session = await apiPost<AuthSessionView>('/v1/identity/auth/login', input);
+  setStoredSessionToken(session.token);
+  return session;
+}
+
+export function authMe(): Promise<AuthSessionView> {
+  return apiGet<AuthSessionView>('/v1/identity/auth/me');
+}
+
+export async function authLogout(): Promise<void> {
+  try {
+    await apiPost('/v1/identity/auth/logout', {});
+  } finally {
+    setStoredSessionToken(null);
+  }
 }

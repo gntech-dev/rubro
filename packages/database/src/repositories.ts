@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
+  accounts,
   auditLogs,
   chartOfAccounts,
   companies,
@@ -15,7 +16,9 @@ import {
   journalEntryLines,
   quoteLines,
   quotes,
+  sessions,
   suppliers,
+  users,
 } from './schema/index.js';
 
 export type RubroRepositories = ReturnType<typeof createRubroRepositories>;
@@ -376,6 +379,46 @@ export function createRubroRepositories(db: RubroDatabase) {
               : [];
           return { ...created!, lines: createdLines };
         }),
+    },
+
+    auth: {
+      findUserByEmail: async (email: string) => {
+        const [row] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+        return row ?? null;
+      },
+      findUserById: async (id: string) => {
+        const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+        return row ?? null;
+      },
+      findCredentialAccount: async (userId: string) => {
+        const [row] = await db
+          .select()
+          .from(accounts)
+          .where(and(eq(accounts.userId, userId), eq(accounts.providerId, 'credential')))
+          .limit(1);
+        return row ?? null;
+      },
+      createUserWithSession: async (input: {
+        user: typeof users.$inferInsert;
+        account: typeof accounts.$inferInsert;
+        session: typeof sessions.$inferInsert;
+      }) =>
+        db.transaction(async (tx) => {
+          await tx.insert(users).values(input.user);
+          await tx.insert(accounts).values(input.account);
+          await tx.insert(sessions).values(input.session);
+        }),
+      createSession: async (input: typeof sessions.$inferInsert) => {
+        const [row] = await db.insert(sessions).values(input).returning();
+        return row!;
+      },
+      findSessionByToken: async (token: string) => {
+        const [row] = await db.select().from(sessions).where(eq(sessions.token, token)).limit(1);
+        return row ?? null;
+      },
+      deleteSessionByToken: async (token: string) => {
+        await db.delete(sessions).where(eq(sessions.token, token));
+      },
     },
 
     auditLogs: {
