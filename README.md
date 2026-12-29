@@ -144,17 +144,48 @@ sudo ufw allow 3000/tcp
 sudo ufw allow 3001/tcp
 ```
 
-#### 8. Verificar el funcionamiento
+#### 8. Verificar el funcionamiento (prueba de humo)
 
-Desde la VM o desde tu navegador en el equipo anfitrión:
+Desde la VM o desde el equipo anfitrión:
 
 ```bash
 curl -fsS http://<IP-DE-LA-VM>:3001/health
 ```
 
-- **Interfaz Web:** `http://<IP-DE-LA-VM>:3000`
+Respuesta esperada (confirma que PostgreSQL está conectado y no en modo `in-memory`):
+
+```json
+{
+  "status": "ok",
+  "version": "0.1.0",
+  "service": "rubro-api",
+  "country": "DO",
+  "timezone": "America/Santo_Domingo",
+  "database": { "mode": "postgresql", "connected": true }
+}
+```
+
+Prueba rápida de la API creando y consultando un rango manual **NCF Serie `B`** (`B01`):
+
+```bash
+curl -X POST http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences \
+  -H "Content-Type: application/json" \
+  -d '{
+    "companyId": "default-company",
+    "startNcf": "B0100000001",
+    "endNcf": "B0100000500",
+    "alertThreshold": 20,
+    "expiresAt": "2027-12-31"
+  }'
+
+curl -fsS http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences
+```
+
 - **Documentación interactiva API (Swagger):** `http://<IP-DE-LA-VM>:3001/docs`
 - **Estado de autenticación:** `http://<IP-DE-LA-VM>:3001/v1/identity/auth-status`
+- **Interfaz Web (vista previa interactiva):** `http://<IP-DE-LA-VM>:3000`
+
+> **Nota sobre la interfaz Web en `v0.1.0`:** Los componentes de `apps/web` actualmente funcionan como *playground* / vistas previas interactivas en el cliente (todavía no invocan `fetch()` contra `NEXT_PUBLIC_API_URL`). Para probar la lógica de negocio y la persistencia real en PostgreSQL, usa **Swagger (`/docs`)** o `curl`.
 
 #### 9. Comandos útiles en la VM
 
@@ -171,6 +202,16 @@ docker compose -f docker-compose.prod.yml -f docker-compose.test.yml down
 # Detener y BORRAR todos los datos de prueba (volúmenes)
 docker compose -f docker-compose.prod.yml -f docker-compose.test.yml down -v
 ```
+
+#### 10. Solución de problemas frecuentes en una VM local
+
+- **`hostname -I` devuelve varias IPs:** si la VM ya tenía Docker instalado, puede mostrar primero o después una IP interna `172.17.x.x`. Usa la IP de tu red local (por ejemplo `192.168.x.x` o `10.0.x.x`) para `NEXT_PUBLIC_API_URL`.
+- **La compilación de `web` se cierra por falta de memoria (`Killed` / OOM):** en VMs de `2–4 GB` de RAM, crea un archivo de intercambio (*swap*) de `2 GB` antes de ejecutar `--build`:
+  ```bash
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+  ```
+- **No abre desde el navegador del equipo anfitrión:** si usas VirtualBox/VMware en modo **NAT**, configura redirección de puertos (`3000 → 3000` y `3001 → 3001`) o cambia el adaptador de red a **Puente (Bridged)**. Verifica además `sudo ufw status`.
+- **¿Usas otro SO?** En **Debian** aplica el mismo script de Docker (`get.docker.com`). En **Windows (WSL2)** o **macOS** instala **Docker Desktop** y sigue desde el paso 2. En **Fedora/Rocky**, instala `git` y Docker Engine con `dnf`.
 
 ---
 

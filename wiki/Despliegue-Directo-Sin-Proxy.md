@@ -110,17 +110,58 @@ sudo ufw allow 3001/tcp
 
 ---
 
-## Paso 8: Verificar el acceso
+## Paso 8: Verificar el acceso (prueba de humo)
 
 ```bash
 curl -fsS http://<IP-DE-LA-VM>:3001/health
 ```
 
-- **Interfaz Web:** `http://<IP-DE-LA-VM>:3000`
+Salida esperada (confirma conexión real con PostgreSQL):
+
+```json
+{
+  "status": "ok",
+  "version": "0.1.0",
+  "service": "rubro-api",
+  "country": "DO",
+  "timezone": "America/Santo_Domingo",
+  "database": { "mode": "postgresql", "connected": true }
+}
+```
+
+Prueba rápida creando y listando un rango manual `B01`:
+
+```bash
+curl -X POST http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences \
+  -H "Content-Type: application/json" \
+  -d '{
+    "companyId": "default-company",
+    "startNcf": "B0100000001",
+    "endNcf": "B0100000500",
+    "alertThreshold": 20,
+    "expiresAt": "2027-12-31"
+  }'
+
+curl -fsS http://<IP-DE-LA-VM>:3001/v1/fiscal/sequences
+```
+
 - **API Swagger/OpenAPI:** `http://<IP-DE-LA-VM>:3001/docs`
 - **Estado de autenticación:** `http://<IP-DE-LA-VM>:3001/v1/identity/auth-status`
+- **Interfaz Web (vista previa interactiva):** `http://<IP-DE-LA-VM>:3000`
 
-> `postgres`, `redis` y `minio` permanecen internos en la red de Docker y no exponen puertos al exterior. Si necesitas depurarlos temporalmente, descomenta los bloques opcionales en `docker-compose.test.yml`.
+> **Nota sobre la Web en `v0.1.0`:** Los componentes de `apps/web` actualmente son vistas previas interactivas (*playground*) y todavía no envían peticiones `fetch()` a `NEXT_PUBLIC_API_URL`. Prueba la API real desde **Swagger (`/docs`)** o `curl`.
+>
+> `postgres`, `redis` y `minio` permanecen internos en la red de Docker y no exponen puertos al exterior.
+
+---
+
+## Paso 9: Solución de problemas frecuentes en una VM
+
+- **Múltiples IPs en `hostname -I`:** ignora IPs internas de Docker (`172.17.x.x`) y usa la IP de tu LAN (`192.168.x.x` / `10.0.x.x`).
+- **Falta de RAM al compilar `web` (VM de 2–4 GB):** habilita 2 GB de swap antes de `--build`:
+  `sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`
+- **Sin acceso desde el equipo anfitrión:** en modo NAT redirige puertos `3000` y `3001`, o usa adaptador de red **Puente (Bridged)**.
+- **Otro SO:** en Debian usa el mismo script `get.docker.com`; en Windows (WSL2)/macOS usa **Docker Desktop** y arranca desde el Paso 2.
 
 ---
 
