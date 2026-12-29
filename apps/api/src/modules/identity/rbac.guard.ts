@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { COMPANY_ROLES, hasPermission, type CompanyRole, type Permission } from '@rubro/core-domain';
+import { AuthService } from './auth.service';
 import { REQUIRED_PERMISSION_KEY } from './rbac.decorator';
 
 @Injectable()
@@ -15,9 +16,11 @@ export class RbacGuard implements CanActivate {
   constructor(
     @Inject(Reflector)
     private readonly reflector: Reflector,
+    @Inject(AuthService)
+    private readonly authService: AuthService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredPermission = this.reflector.getAllAndOverride<Permission | undefined>(
       REQUIRED_PERMISSION_KEY,
       [context.getHandler(), context.getClass()],
@@ -27,7 +30,25 @@ export class RbacGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<{ headers?: Record<string, string | string[] | undefined> }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ headers?: Record<string, string | string[] | undefined> }>();
+
+    // 1. Verificar sesión real (Bearer token o cookie rubro_session)
+    const token = this.authService.extractTokenFromHeaders(request.headers);
+    if (token) {
+      const session = await this.authService.getSession(token);
+      if (session) {
+        if (!hasPermission(session.role, requiredPermission)) {
+          throw new ForbiddenException(
+            `El rol ${session.role} no tiene el permiso requerido (${requiredPermission}).`,
+          );
+        }
+        return true;
+      }
+    }
+
+    // 2. Fallback por encabezado x-rubro-role (útil para tests e integraciones internas)
     const rawRole = request.headers?.['x-rubro-role'];
     const roleHeader = Array.isArray(rawRole) ? rawRole[0] : rawRole;
     const enforceAuth = process.env.RUBRO_ENFORCE_AUTH === 'true';
@@ -35,7 +56,7 @@ export class RbacGuard implements CanActivate {
     if (!roleHeader) {
       if (enforceAuth) {
         throw new UnauthorizedException(
-          'Autenticación requerida: proporcione una sesión Better Auth o el encabezado x-rubro-role.',
+          'Autenticación requerida: inicie sesión en /v1/identity/auth/login o proporcione un token Bearer válido.',
         );
       }
       return true;

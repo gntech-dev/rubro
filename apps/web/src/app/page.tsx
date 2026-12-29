@@ -1,5 +1,6 @@
 import { Badge, Card } from '@rubro/ui';
 import { ApiConnectionBar } from '../components/api-connection-bar';
+import { AuthPanel } from '../components/auth-panel';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
 import { ErpBackofficeWorkspace } from '../components/erp-backoffice-workspace';
 import { ErpCoreWorkspace } from '../components/erp-core-workspace';
@@ -11,7 +12,7 @@ import { RdCompliancePlayground } from '../components/rd-compliance-playground';
 import { TreasuryAndDgiiPreview } from '../components/treasury-and-dgii-preview';
 
 const MODULES = [
-  { key: 'identity', name: 'Identidad y Multi-Empresa', status: 'Fase 0 Activa' },
+  { key: 'identity', name: 'Identidad y Multi-Empresa', status: 'Web en vivo' },
   { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Web en vivo' },
   { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Web en vivo' },
   { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Web en vivo' },
@@ -45,6 +46,7 @@ export default function HomePage() {
       </header>
 
       <ApiConnectionBar />
+      <AuthPanel />
 
       <section className="mb-10 space-y-6">
         <div className="flex items-center gap-2">
