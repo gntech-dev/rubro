@@ -26,6 +26,7 @@ import {
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
+import { DatabaseService } from '../database/database.service';
 import {
   Phase5StoreService,
   type PosCashSessionRecord,
@@ -39,11 +40,36 @@ export class AccountingService {
   constructor(
     @Inject(Phase5StoreService)
     private readonly store: Phase5StoreService,
+    @Inject(DatabaseService)
+    private readonly database: DatabaseService,
   ) {}
 
-  seedStandardAccounts(companyId: string): StoredAccountRecord[] {
+  async seedStandardAccounts(companyId: string): Promise<StoredAccountRecord[]> {
     if (!companyId || companyId.trim().length === 0) {
       throw new BadRequestException('companyId es obligatorio.');
+    }
+
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const created: StoredAccountRecord[] = [];
+      for (const template of DO_STANDARD_CHART_OF_ACCOUNTS) {
+        const existing = await repos.chartOfAccounts.findByCode(resolvedCompanyId, template.code);
+        if (existing) {
+          created.push(this.mapAccountRow(existing));
+          continue;
+        }
+        const row = await repos.chartOfAccounts.create({
+          companyId: resolvedCompanyId,
+          code: template.code,
+          name: template.name,
+          category: template.category,
+          normalBalance: template.normalBalance,
+          isSystem: template.isSystem ?? true,
+        });
+        created.push(this.mapAccountRow(row));
+      }
+      return created;
     }
 
     const created: StoredAccountRecord[] = [];
@@ -75,12 +101,31 @@ export class AccountingService {
     return created;
   }
 
-  createAccount(rawBody: unknown): StoredAccountRecord {
+  async createAccount(rawBody: unknown): Promise<StoredAccountRecord> {
     const parsed = createAccountSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Cuenta contable inválida', issues: parsed.error.issues });
     }
     const data = parsed.data;
+    const repos = this.database.repositories;
+
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const dup = await repos.chartOfAccounts.findByCode(companyId, data.code);
+      if (dup) {
+        throw new BadRequestException(`La cuenta ${data.code} ya existe para esta empresa.`);
+      }
+      const row = await repos.chartOfAccounts.create({
+        companyId,
+        code: data.code,
+        name: data.name,
+        category: data.category,
+        normalBalance: data.normalBalance,
+        isSystem: false,
+      });
+      return this.mapAccountRow(row);
+    }
+
     const dup = Array.from(this.store.accounts.values()).find(
       (a) => a.companyId === data.companyId && a.code === data.code,
     );
@@ -102,13 +147,44 @@ export class AccountingService {
     return record;
   }
 
-  listAccounts(companyId?: string): StoredAccountRecord[] {
+  async listAccounts(companyId?: string): Promise<StoredAccountRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.chartOfAccounts.listByCompany(resolvedCompanyId);
+      return rows.map((row) => this.mapAccountRow(row)).sort((a, b) => a.code.localeCompare(b.code));
+    }
+
     const all = Array.from(this.store.accounts.values());
     const filtered = companyId ? all.filter((a) => a.companyId === companyId) : all;
     return filtered.sort((a, b) => a.code.localeCompare(b.code));
   }
 
-  postJournalEntry(rawBody: unknown): StoredJournalEntryRecord {
+  private mapAccountRow(row: {
+    id: string;
+    companyId: string;
+    code: string;
+    name: string;
+    category: StoredAccountRecord['category'];
+    normalBalance: StoredAccountRecord['normalBalance'];
+    isSystem: boolean;
+    isActive: boolean;
+    createdAt: Date;
+  }): StoredAccountRecord {
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      code: row.code,
+      name: row.name,
+      category: row.category,
+      normalBalance: row.normalBalance,
+      isSystem: row.isSystem,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async postJournalEntry(rawBody: unknown): Promise<StoredJournalEntryRecord> {
     const parsed = createJournalEntrySchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Asiento inválido', issues: parsed.error.issues });
@@ -130,13 +206,13 @@ export class AccountingService {
       : this.store.journalEntries;
   }
 
-  autoPostSale(rawBody: unknown): StoredJournalEntryRecord {
+  async autoPostSale(rawBody: unknown): Promise<StoredJournalEntryRecord> {
     const parsed = autoPostSaleSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Datos de venta inválidos', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    this.seedStandardAccounts(d.companyId);
+    await this.seedStandardAccounts(d.companyId);
     const lines = buildSaleJournalLines({
       subtotal: d.subtotal,
       taxTotal: d.taxTotal,
@@ -153,13 +229,13 @@ export class AccountingService {
     });
   }
 
-  autoPostPurchase(rawBody: unknown): StoredJournalEntryRecord {
+  async autoPostPurchase(rawBody: unknown): Promise<StoredJournalEntryRecord> {
     const parsed = autoPostPurchaseSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Datos de compra inválidos', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    this.seedStandardAccounts(d.companyId);
+    await this.seedStandardAccounts(d.companyId);
     const lines = buildPurchaseJournalLines({
       subtotal: d.subtotal,
       taxTotal: d.taxTotal,
@@ -177,13 +253,13 @@ export class AccountingService {
     });
   }
 
-  autoPostPayment(rawBody: unknown): StoredJournalEntryRecord {
+  async autoPostPayment(rawBody: unknown): Promise<StoredJournalEntryRecord> {
     const parsed = autoPostPaymentSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Datos de pago inválidos', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    this.seedStandardAccounts(d.companyId);
+    await this.seedStandardAccounts(d.companyId);
     const lines = buildPaymentJournalLines({
       direction: d.direction,
       amount: d.amount,
@@ -199,13 +275,13 @@ export class AccountingService {
     });
   }
 
-  autoPostPayroll(rawBody: unknown): StoredJournalEntryRecord {
+  async autoPostPayroll(rawBody: unknown): Promise<StoredJournalEntryRecord> {
     const parsed = autoPostPayrollSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Datos de nómina inválidos', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    this.seedStandardAccounts(d.companyId);
+    await this.seedStandardAccounts(d.companyId);
     const lines = buildPayrollJournalLines({
       grossTotal: d.grossTotal,
       employeeTssTotal: d.employeeTssTotal,
@@ -222,27 +298,27 @@ export class AccountingService {
     });
   }
 
-  getGeneralLedger(companyId: string, accountCode?: string) {
-    const accounts = this.listAccounts(companyId);
+  async getGeneralLedger(companyId: string, accountCode?: string) {
+    const accounts = await this.listAccounts(companyId);
     const entries = this.listJournalEntries(companyId);
     return computeGeneralLedger(accounts, entries, accountCode);
   }
 
-  getTrialBalance(companyId: string) {
-    return computeTrialBalance(this.listAccounts(companyId), this.listJournalEntries(companyId));
+  async getTrialBalance(companyId: string) {
+    return computeTrialBalance(await this.listAccounts(companyId), this.listJournalEntries(companyId));
   }
 
-  getIncomeStatement(companyId: string) {
-    return computeIncomeStatement(this.listAccounts(companyId), this.listJournalEntries(companyId));
+  async getIncomeStatement(companyId: string) {
+    return computeIncomeStatement(await this.listAccounts(companyId), this.listJournalEntries(companyId));
   }
 
-  openPosSession(rawBody: unknown): PosCashSessionRecord {
+  async openPosSession(rawBody: unknown): Promise<PosCashSessionRecord> {
     const parsed = openCashRegisterSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Apertura de caja inválida', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    this.seedStandardAccounts(d.companyId);
+    await this.seedStandardAccounts(d.companyId);
     const opening = new Decimal(d.openingCashDop).toFixed(4);
     const session: PosCashSessionRecord = {
       id: randomUUID(),
@@ -259,7 +335,7 @@ export class AccountingService {
     return session;
   }
 
-  posCheckout(rawBody: unknown): PosReceiptRecord {
+  async posCheckout(rawBody: unknown): Promise<PosReceiptRecord> {
     const parsed = posCheckoutSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Checkout POS inválido', issues: parsed.error.issues });
@@ -307,7 +383,7 @@ export class AccountingService {
     const now = new Date().toISOString();
     const receiptNumber = this.store.nextReceiptNumber();
 
-    const journalEntry = this.persistEntry({
+    const journalEntry = await this.persistEntry({
       companyId: d.companyId,
       entryDate: now.slice(0, 10),
       sourceType: 'POS',
@@ -385,14 +461,14 @@ export class AccountingService {
     return session;
   }
 
-  private persistEntry(input: {
+  private async persistEntry(input: {
     companyId: string;
     entryDate: string;
     sourceType: JournalSourceType;
     referenceId?: string;
     description: string;
     lines: JournalLineInput[];
-  }): StoredJournalEntryRecord {
+  }): Promise<StoredJournalEntryRecord> {
     const validation = validateBalancedJournalEntry(input.lines);
     if (!validation.isValid) {
       throw new BadRequestException({
@@ -402,7 +478,7 @@ export class AccountingService {
     }
 
     const companyCodes = new Set(
-      this.listAccounts(input.companyId).map((a) => a.code),
+      (await this.listAccounts(input.companyId)).map((a) => a.code),
     );
     for (const line of input.lines) {
       if (!companyCodes.has(line.accountCode)) {
