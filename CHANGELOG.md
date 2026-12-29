@@ -1,0 +1,18 @@
+# Changelog — Rubro ERP
+
+## [0.1.0] — 2026-12-29
+
+Primer release oficial de **Rubro ERP**, sistema modular open-source (Apache-2.0) diseñado para pequeñas empresas en **República Dominicana** (`DGII`, `e-CF`, `TSS`, `INFOTEP`, `Código de Trabajo Ley 16-92`) con arquitectura extensible hacia Latinoamérica.
+
+### Incluido en `v0.1.0`
+- **Fase 0 — Fundación y Motor Normativo RD** ([#2](https://github.com/gntech-dev/rubro/pull/2)): Monorepo `pnpm` (`apps/web`, `apps/api`, `apps/worker`, `packages/*`), validadores RNC (Módulo 11) y Cédula (Luhn), parámetros versionados de ITBIS, ISR 2026 y TSS SMN (`RD$21,674.80` / `RD$23,223.00`), Drizzle ORM y Better Auth base.
+- **Fase 1 — Clientes, Catálogo y Facturación Electrónica `e-CF`** ([#3](https://github.com/gntech-dev/rubro/pull/3)): Clientes, productos/servicios, cifrado AES-256-GCM de certificados `.p12`/`.pfx`, secuencias `e-NCF` con `SELECT ... FOR UPDATE`, XML e-CF + firma XMLDSig RSA-SHA256, worker BullMQ + S3/MinIO, cotizaciones, facturas `E31`/`E32`, notas de crédito `E34` y Representación Impresa PDF con QR.
+- **Fase 2 — Inventarios (Kárdex Inmutable) y Compras** ([#4](https://github.com/gntech-dev/rubro/pull/4)): Múltiples almacenes, Kárdex append-only con Costo Promedio Ponderado y preparación FIFO, lotes/vencimientos, alertas de stock mínimo, proveedores formales/informales, órdenes de compra, recepciones parciales/totales y cotejo de 3 vías.
+- **Fase 3 — Pagos, Tesorería y Formatos DGII** ([#5](https://github.com/gntech-dev/rubro/pull/5)): CxC/CxP con antigüedad de saldos (*aging* en 5 tramos), abonos parciales, anticipos, multi-moneda `DOP`/`USD` con diferencial cambiario, conciliación bancaria CSV/OFX, adaptadores abiertos **Azul** y **CardNET**, emisión `E41`/`E43`, Formatos TXT **`606`/`607`/`608`/`609`** y borradores **`IT-1`/`IR-17`**.
+- **Fase 4 — Empleados y Nómina RD** ([#6](https://github.com/gntech-dev/rubro/pull/6)): Expediente con validación JCE de Cédula, tracking DGT-4, corridas quincenales/mensuales (AFP, SFS, SRL, INFOTEP, ISR 2026), recibos PDF, dispersión bancaria ACH, exportación **SUIR+** (`AM`/`NM`), **`DGT-3`/`DGT-4`** y calculadoras Ley 16-92 (Regalía Pascual, Vacaciones, Bonificación Art. 223 + 0.50% INFOTEP y Prestaciones Laborales).
+- **Fase 5 — Contabilidad Automática, POS Ligero y SDK LATAM** ([#7](https://github.com/gntech-dev/rubro/pull/7)): Catálogo estándar PyME RD (17 cuentas), validación de partida doble, asientos automáticos, Mayor General, Balance de Comprobación, Estado de Resultados, POS ligero con tickets térmicos `58mm`/`80mm` y guía `docs/regional-extensibility-sdk.md`.
+- **Producción y Despliegue (`v0.1.0`)**:
+  - Repositorios tipados PostgreSQL Drizzle (`createRubroRepositories`) sobre **51 tablas**.
+  - `DatabaseModule` global con detección automática `postgresql` / `in-memory` y health check enriquecido.
+  - `RbacGuard`, `@RequirePermission` y endpoints `v1/identity/*` sobre Better Auth y `ROLE_PERMISSIONS`.
+  - `Dockerfile.api`, `Dockerfile.web`, `docker-compose.prod.yml` y guía `docs/deployment.md`.
