@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccountingModule } from './modules/accounting/accounting.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { FiscalToolsModule } from './modules/fiscal/fiscal-tools.module';
@@ -26,6 +27,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
     PurchasingModule,
     PaymentsModule,
     HrPayrollModule,
+    AccountingModule,
   ],
 })
 export class AppModule {}

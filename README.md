@@ -89,7 +89,7 @@ rubro/
 
 ## Inicio rápido (Infraestructura base)
 
-> El repositorio se encuentra actualmente en **Fase de Fundación (arquitectura, especificación legal RD y esqueleto del monorepo)**. Los servicios base de infraestructura ya están listos para levantarse localmente.
+> Las **Fases 0 a 5** del roadmap inicial están completadas y verificadas con CI (`identity`, `customers`, `suppliers`, `inventory`, `purchasing`, `sales`, `payments`, `hr-payroll`, `fiscal-compliance`, `accounting-lite`, POS ligero y guía SDK LATAM en [`docs/regional-extensibility-sdk.md`](docs/regional-extensibility-sdk.md)). Los servicios de infraestructura ya están listos para levantarse localmente.
 
 1. Copia el archivo de variables de entorno:
    ```bash

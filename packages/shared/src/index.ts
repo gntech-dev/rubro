@@ -9,3 +9,4 @@ export * from './schemas/supplier.js';
 export * from './schemas/purchasing.js';
 export * from './schemas/payments.js';
 export * from './schemas/payroll.js';
+export * from './schemas/accounting.js';

@@ -193,3 +193,28 @@ export const laborNoveltyEventEnum = pgEnum('labor_novelty_event', [
   'SALARY_CHANGE',
   'TERMINATION',
 ]);
+
+export const accountCategoryEnum = pgEnum('account_category', [
+  'ASSET',
+  'LIABILITY',
+  'EQUITY',
+  'REVENUE',
+  'EXPENSE',
+]);
+
+export const normalBalanceEnum = pgEnum('normal_balance', ['DEBIT', 'CREDIT']);
+
+export const journalSourceTypeEnum = pgEnum('journal_source_type', [
+  'MANUAL',
+  'SALE',
+  'PURCHASE',
+  'PAYMENT',
+  'INVENTORY',
+  'PAYROLL',
+  'POS',
+]);
+
+export const cashRegisterSessionStatusEnum = pgEnum('cash_register_session_status', [
+  'OPEN',
+  'CLOSED',
+]);
