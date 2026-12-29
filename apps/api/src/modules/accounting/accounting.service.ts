@@ -200,7 +200,31 @@ export class AccountingService {
     });
   }
 
-  listJournalEntries(companyId?: string): StoredJournalEntryRecord[] {
+  async listJournalEntries(companyId?: string): Promise<StoredJournalEntryRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.journalEntries.listByCompany(resolvedCompanyId);
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        entryNumber: row.entryNumber,
+        entryDate: row.entryDate,
+        sourceType: row.sourceType,
+        referenceId: row.referenceId ?? undefined,
+        description: row.description,
+        lines: row.lines.map((l) => ({
+          accountCode: l.accountCode,
+          description: l.description ?? undefined,
+          debit: new Decimal(l.debit).toFixed(2),
+          credit: new Decimal(l.credit).toFixed(2),
+        })),
+        totalDebit: new Decimal(row.totalDebit).toFixed(2),
+        totalCredit: new Decimal(row.totalCredit).toFixed(2),
+        createdAt: row.createdAt.toISOString(),
+      }));
+    }
+
     return companyId
       ? this.store.journalEntries.filter((e) => e.companyId === companyId)
       : this.store.journalEntries;
@@ -300,16 +324,22 @@ export class AccountingService {
 
   async getGeneralLedger(companyId: string, accountCode?: string) {
     const accounts = await this.listAccounts(companyId);
-    const entries = this.listJournalEntries(companyId);
+    const entries = await this.listJournalEntries(companyId);
     return computeGeneralLedger(accounts, entries, accountCode);
   }
 
   async getTrialBalance(companyId: string) {
-    return computeTrialBalance(await this.listAccounts(companyId), this.listJournalEntries(companyId));
+    return computeTrialBalance(
+      await this.listAccounts(companyId),
+      await this.listJournalEntries(companyId),
+    );
   }
 
   async getIncomeStatement(companyId: string) {
-    return computeIncomeStatement(await this.listAccounts(companyId), this.listJournalEntries(companyId));
+    return computeIncomeStatement(
+      await this.listAccounts(companyId),
+      await this.listJournalEntries(companyId),
+    );
   }
 
   async openPosSession(rawBody: unknown): Promise<PosCashSessionRecord> {
@@ -486,6 +516,49 @@ export class AccountingService {
           `La cuenta ${line.accountCode} no existe en el catálogo contable de la empresa.`,
         );
       }
+    }
+
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(input.companyId);
+      const existingEntries = await repos.journalEntries.listByCompany(companyId);
+      const entryNumber = `ASI-${String(existingEntries.length + 1).padStart(6, '0')}`;
+      const created = await repos.journalEntries.createWithLines(
+        {
+          companyId,
+          entryNumber,
+          entryDate: input.entryDate,
+          sourceType: input.sourceType,
+          referenceId: input.referenceId ?? null,
+          description: input.description,
+          totalDebit: new Decimal(validation.totalDebits).toFixed(4),
+          totalCredit: new Decimal(validation.totalCredits).toFixed(4),
+        },
+        input.lines.map((l) => ({
+          accountCode: l.accountCode,
+          description: l.description ?? null,
+          debit: new Decimal(l.debit ?? '0').toFixed(4),
+          credit: new Decimal(l.credit ?? '0').toFixed(4),
+        })),
+      );
+      return {
+        id: created.id,
+        companyId: created.companyId,
+        entryNumber: created.entryNumber,
+        entryDate: created.entryDate,
+        sourceType: created.sourceType,
+        referenceId: created.referenceId ?? undefined,
+        description: created.description,
+        lines: created.lines.map((l) => ({
+          accountCode: l.accountCode,
+          description: l.description ?? undefined,
+          debit: new Decimal(l.debit).toFixed(2),
+          credit: new Decimal(l.credit).toFixed(2),
+        })),
+        totalDebit: new Decimal(created.totalDebit).toFixed(2),
+        totalCredit: new Decimal(created.totalCredit).toFixed(2),
+        createdAt: created.createdAt.toISOString(),
+      };
     }
 
     const record: StoredJournalEntryRecord = {

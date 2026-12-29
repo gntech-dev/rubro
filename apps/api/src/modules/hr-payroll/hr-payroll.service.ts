@@ -23,6 +23,7 @@ import {
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
+import { DatabaseService } from '../database/database.service';
 import {
   Phase4StoreService,
   type EmployeeRecord,
@@ -43,9 +44,11 @@ export class HrPayrollService {
     private readonly store: Phase4StoreService,
     @Inject(PayslipPdfService)
     private readonly payslipPdf: PayslipPdfService,
+    @Inject(DatabaseService)
+    private readonly database: DatabaseService,
   ) {}
 
-  createEmployee(rawBody: unknown): EmployeeRecord {
+  async createEmployee(rawBody: unknown): Promise<EmployeeRecord> {
     const parsed = createEmployeeSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -60,6 +63,54 @@ export class HrPayrollService {
       throw new BadRequestException(
         `La cédula "${data.cedula}" no es válida según el algoritmo JCE (11 dígitos).`,
       );
+    }
+
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const dup = await repos.employees.findByCedula(companyId, taxValidation.normalized);
+      if (dup) {
+        throw new BadRequestException(
+          `Ya existe un empleado con cédula ${taxValidation.normalized} en esta empresa.`,
+        );
+      }
+      const row = await repos.employees.create({
+        companyId,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        cedula: taxValidation.normalized,
+        nss: data.nss ?? null,
+        email: data.email ?? null,
+        phone: data.phone ?? null,
+        position: data.position,
+        department: data.department,
+        hireDate: data.hireDate.slice(0, 10),
+        status: 'ACTIVE',
+        monthlySalaryDop: new Decimal(data.monthlySalaryDop).toFixed(4),
+        payFrequency: data.payFrequency,
+        afpProvider: data.afpProvider ?? null,
+        arsProvider: data.arsProvider ?? null,
+        bankName: data.bankName ?? null,
+        bankAccountNumber: data.bankAccountNumber ?? null,
+        bankAccountType: data.bankAccountType,
+        dependentsCount: data.dependentsCount,
+        riskRatePercent: new Decimal(data.riskRatePercent ?? '1.10').toFixed(4),
+      });
+      const record = this.mapEmployeeRow(row);
+      this.store.employees.set(record.id, record);
+      this.store.laborEvents.push({
+        id: randomUUID(),
+        companyId: record.companyId,
+        employeeId: record.id,
+        cedula: record.cedula,
+        fullName: `${record.firstName} ${record.lastName}`,
+        eventType: 'HIRE',
+        effectiveDate: record.hireDate,
+        newSalaryDop: record.monthlySalaryDop,
+        notes: 'Ingreso registrado para DGT-4',
+        createdAt: record.createdAt,
+      });
+      return record;
     }
 
     const duplicate = Array.from(this.store.employees.values()).find(
@@ -115,9 +166,74 @@ export class HrPayrollService {
     return record;
   }
 
-  listEmployees(companyId?: string): EmployeeRecord[] {
+  async listEmployees(companyId?: string): Promise<EmployeeRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.employees.listByCompany(resolvedCompanyId);
+      return rows.map((row) => {
+        const mapped = this.mapEmployeeRow(row);
+        this.store.employees.set(mapped.id, mapped);
+        return mapped;
+      });
+    }
+
     const all = Array.from(this.store.employees.values());
     return companyId ? all.filter((e) => e.companyId === companyId) : all;
+  }
+
+  private mapEmployeeRow(row: {
+    id: string;
+    companyId: string;
+    firstName: string;
+    lastName: string;
+    cedula: string;
+    nss: string | null;
+    email: string | null;
+    phone: string | null;
+    position: string;
+    department: string;
+    hireDate: string;
+    terminationDate: string | null;
+    status: EmployeeRecord['status'];
+    monthlySalaryDop: string;
+    payFrequency: EmployeeRecord['payFrequency'];
+    afpProvider: string | null;
+    arsProvider: string | null;
+    bankName: string | null;
+    bankAccountNumber: string | null;
+    bankAccountType: string;
+    dependentsCount: number;
+    riskRatePercent: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }): EmployeeRecord {
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      cedula: row.cedula,
+      nss: row.nss ?? undefined,
+      email: row.email ?? undefined,
+      phone: row.phone ?? undefined,
+      position: row.position,
+      department: row.department,
+      hireDate: row.hireDate,
+      terminationDate: row.terminationDate ?? undefined,
+      status: row.status,
+      monthlySalaryDop: new Decimal(row.monthlySalaryDop).toFixed(4),
+      payFrequency: row.payFrequency,
+      afpProvider: row.afpProvider ?? undefined,
+      arsProvider: row.arsProvider ?? undefined,
+      bankName: row.bankName ?? undefined,
+      bankAccountNumber: row.bankAccountNumber ?? undefined,
+      bankAccountType: (row.bankAccountType as EmployeeRecord['bankAccountType']) ?? 'SAVINGS',
+      dependentsCount: row.dependentsCount,
+      riskRatePercent: new Decimal(row.riskRatePercent).toFixed(4),
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
   }
 
   updateEmployee(employeeId: string, rawBody: unknown): EmployeeRecord {
@@ -412,8 +528,8 @@ export class HrPayrollService {
     });
   }
 
-  exportDgt3(companyId: string, year: number, companyTaxId?: string, companyName?: string) {
-    const employees = this.listEmployees(companyId).map((e) => ({
+  async exportDgt3(companyId: string, year: number, companyTaxId?: string, companyName?: string) {
+    const employees = (await this.listEmployees(companyId)).map((e) => ({
       cedula: e.cedula,
       fullName: `${e.firstName} ${e.lastName}`,
       position: e.position,
