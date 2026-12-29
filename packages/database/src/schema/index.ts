@@ -10,3 +10,4 @@ export * from './inventory.js';
 export * from './suppliers.js';
 export * from './purchasing.js';
 export * from './payments.js';
+export * from './payroll.js';

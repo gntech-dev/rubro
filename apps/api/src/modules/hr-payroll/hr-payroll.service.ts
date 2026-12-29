@@ -1,0 +1,538 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Money } from '@rubro/core-domain';
+import {
+  DominicanPayrollEngine,
+  calculateChristmasBonus,
+  calculateProfitSharingBonus,
+  calculateVacationPay,
+  generateAchPayrollDisbursement,
+  generateDgt3Report,
+  generateDgt4Report,
+  generateSuirPlusTssFile,
+  validateDominicanTaxId,
+} from '@rubro/locale-do';
+import {
+  christmasBonusCalcSchema,
+  createEmployeeSchema,
+  createPayrollNoveltySchema,
+  profitSharingCalcSchema,
+  runPayrollSchema,
+  severanceCalcSchema,
+  updateEmployeeSchema,
+  vacationCalcSchema,
+} from '@rubro/shared';
+import Decimal from 'decimal.js';
+import { randomUUID } from 'node:crypto';
+import {
+  Phase4StoreService,
+  type EmployeeRecord,
+  type PayrollNoveltyRecord,
+  type PayrollRunLineRecord,
+  type PayrollRunRecord,
+} from '../store/phase4-store.service';
+import { PayslipPdfService } from './payslip-pdf.service';
+
+const EARNING_NOVELTY_TYPES = new Set(['BONUS', 'OVERTIME', 'COMMISSION', 'VACATION', 'OTHER_EARNING']);
+
+@Injectable()
+export class HrPayrollService {
+  private readonly engine = new DominicanPayrollEngine();
+
+  constructor(
+    @Inject(Phase4StoreService)
+    private readonly store: Phase4StoreService,
+    @Inject(PayslipPdfService)
+    private readonly payslipPdf: PayslipPdfService,
+  ) {}
+
+  createEmployee(rawBody: unknown): EmployeeRecord {
+    const parsed = createEmployeeSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        title: 'Datos de empleado inválidos',
+        issues: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
+    const taxValidation = validateDominicanTaxId(data.cedula);
+    if (!taxValidation.valid || taxValidation.kind !== 'CEDULA' || !taxValidation.normalized) {
+      throw new BadRequestException(
+        `La cédula "${data.cedula}" no es válida según el algoritmo JCE (11 dígitos).`,
+      );
+    }
+
+    const duplicate = Array.from(this.store.employees.values()).find(
+      (e) => e.companyId === data.companyId && e.cedula === taxValidation.normalized,
+    );
+    if (duplicate) {
+      throw new BadRequestException(
+        `Ya existe un empleado con cédula ${taxValidation.normalized} en esta empresa.`,
+      );
+    }
+
+    const now = new Date().toISOString();
+    const record: EmployeeRecord = {
+      id: randomUUID(),
+      companyId: data.companyId,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      cedula: taxValidation.normalized,
+      nss: data.nss,
+      email: data.email,
+      phone: data.phone,
+      position: data.position,
+      department: data.department,
+      hireDate: data.hireDate.slice(0, 10),
+      status: 'ACTIVE',
+      monthlySalaryDop: new Decimal(data.monthlySalaryDop).toFixed(4),
+      payFrequency: data.payFrequency,
+      afpProvider: data.afpProvider,
+      arsProvider: data.arsProvider,
+      bankName: data.bankName,
+      bankAccountNumber: data.bankAccountNumber,
+      bankAccountType: data.bankAccountType,
+      dependentsCount: data.dependentsCount,
+      riskRatePercent: new Decimal(data.riskRatePercent ?? '1.10').toFixed(4),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.store.employees.set(record.id, record);
+    this.store.laborEvents.push({
+      id: randomUUID(),
+      companyId: record.companyId,
+      employeeId: record.id,
+      cedula: record.cedula,
+      fullName: `${record.firstName} ${record.lastName}`,
+      eventType: 'HIRE',
+      effectiveDate: record.hireDate,
+      newSalaryDop: record.monthlySalaryDop,
+      notes: 'Ingreso registrado para DGT-4',
+      createdAt: now,
+    });
+
+    return record;
+  }
+
+  listEmployees(companyId?: string): EmployeeRecord[] {
+    const all = Array.from(this.store.employees.values());
+    return companyId ? all.filter((e) => e.companyId === companyId) : all;
+  }
+
+  updateEmployee(employeeId: string, rawBody: unknown): EmployeeRecord {
+    const employee = this.store.employees.get(employeeId);
+    if (!employee) {
+      throw new NotFoundException(`Empleado ${employeeId} no encontrado.`);
+    }
+
+    const parsed = updateEmployeeSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        title: 'Actualización de empleado inválida',
+        issues: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
+    const now = new Date().toISOString();
+    const effectiveDate = (data.effectiveDate ?? now).slice(0, 10);
+
+    if (data.monthlySalaryDop && new Decimal(data.monthlySalaryDop).toFixed(4) !== employee.monthlySalaryDop) {
+      const previousSalaryDop = employee.monthlySalaryDop;
+      const newSalaryDop = new Decimal(data.monthlySalaryDop).toFixed(4);
+      employee.monthlySalaryDop = newSalaryDop;
+      this.store.laborEvents.push({
+        id: randomUUID(),
+        companyId: employee.companyId,
+        employeeId: employee.id,
+        cedula: employee.cedula,
+        fullName: `${employee.firstName} ${employee.lastName}`,
+        eventType: 'SALARY_CHANGE',
+        effectiveDate,
+        previousSalaryDop,
+        newSalaryDop,
+        notes: data.notes ?? 'Ajuste salarial',
+        createdAt: now,
+      });
+    }
+
+    if (data.position !== undefined) employee.position = data.position;
+    if (data.department !== undefined) employee.department = data.department;
+    if (data.payFrequency !== undefined) employee.payFrequency = data.payFrequency;
+    if (data.afpProvider !== undefined) employee.afpProvider = data.afpProvider;
+    if (data.arsProvider !== undefined) employee.arsProvider = data.arsProvider;
+    if (data.bankName !== undefined) employee.bankName = data.bankName;
+    if (data.bankAccountNumber !== undefined) employee.bankAccountNumber = data.bankAccountNumber;
+    if (data.bankAccountType !== undefined) employee.bankAccountType = data.bankAccountType;
+    if (data.dependentsCount !== undefined) employee.dependentsCount = data.dependentsCount;
+
+    if (data.status === 'TERMINATED' && employee.status !== 'TERMINATED') {
+      employee.status = 'TERMINATED';
+      employee.terminationDate = (data.terminationDate ?? effectiveDate).slice(0, 10);
+      this.store.laborEvents.push({
+        id: randomUUID(),
+        companyId: employee.companyId,
+        employeeId: employee.id,
+        cedula: employee.cedula,
+        fullName: `${employee.firstName} ${employee.lastName}`,
+        eventType: 'TERMINATION',
+        effectiveDate: employee.terminationDate,
+        previousSalaryDop: employee.monthlySalaryDop,
+        notes: data.notes ?? 'Salida registrada para DGT-4',
+        createdAt: now,
+      });
+    } else if (data.status !== undefined) {
+      employee.status = data.status;
+    }
+
+    employee.updatedAt = now;
+    return employee;
+  }
+
+  addNovelty(rawBody: unknown): PayrollNoveltyRecord {
+    const parsed = createPayrollNoveltySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        title: 'Novedad de nómina inválida',
+        issues: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
+    const employee = this.store.employees.get(data.employeeId);
+    if (!employee || employee.companyId !== data.companyId) {
+      throw new NotFoundException('Empleado no encontrado en la empresa.');
+    }
+
+    const record: PayrollNoveltyRecord = {
+      id: randomUUID(),
+      companyId: data.companyId,
+      employeeId: data.employeeId,
+      periodLabel: data.periodLabel,
+      noveltyType: data.noveltyType,
+      amount: new Decimal(data.amount).toFixed(4),
+      description: data.description,
+      appliedInRun: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.store.novelties.set(record.id, record);
+    return record;
+  }
+
+  runPayroll(rawBody: unknown): PayrollRunRecord {
+    const parsed = runPayrollSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        title: 'Parámetros de nómina inválidos',
+        issues: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
+    const eligibleEmployees = Array.from(this.store.employees.values()).filter((emp) => {
+      if (emp.companyId !== data.companyId || emp.status !== 'ACTIVE') return false;
+      if (data.employeeIds && data.employeeIds.length > 0) {
+        return data.employeeIds.includes(emp.id);
+      }
+      return emp.payFrequency === data.frequency;
+    });
+
+    if (eligibleEmployees.length === 0) {
+      throw new BadRequestException('No hay empleados activos elegibles para esta nómina.');
+    }
+
+    const asOfDate = new Date(`${data.payDate.slice(0, 10)}T12:00:00Z`);
+    const lines: PayrollRunLineRecord[] = [];
+    let grossTotal = new Decimal(0);
+    let employeeTssTotal = new Decimal(0);
+    let employerTssTotal = new Decimal(0);
+    let isrTotal = new Decimal(0);
+    let otherDeductionsTotal = new Decimal(0);
+    let netTotal = new Decimal(0);
+    let totalEmployerCost = new Decimal(0);
+
+    for (const emp of eligibleEmployees) {
+      const empNovelties = Array.from(this.store.novelties.values()).filter(
+        (n) =>
+          n.companyId === data.companyId &&
+          n.employeeId === emp.id &&
+          n.periodLabel === data.periodLabel &&
+          !n.appliedInRun,
+      );
+
+      let extraEarnings = new Decimal(0);
+      let otherDeductions = new Decimal(0);
+      for (const n of empNovelties) {
+        if (EARNING_NOVELTY_TYPES.has(n.noveltyType)) {
+          extraEarnings = extraEarnings.plus(n.amount);
+        } else {
+          otherDeductions = otherDeductions.plus(n.amount);
+        }
+        n.appliedInRun = true;
+      }
+
+      const periodBaseSalary =
+        data.frequency === 'BIWEEKLY'
+          ? Money.from(emp.monthlySalaryDop, 'DOP').divide(2).round(2)
+          : Money.from(emp.monthlySalaryDop, 'DOP').round(2);
+
+      const calc = this.engine.calculatePayroll({
+        employeeId: emp.id,
+        grossSalary: periodBaseSalary,
+        otherTaxableEarnings: Money.from(extraEarnings, 'DOP').round(2),
+        frequency: data.frequency,
+        riskRatePercent: emp.riskRatePercent,
+        asOfDate,
+      });
+
+      const finalNetPay = calc.netPay.subtract(Money.from(otherDeductions, 'DOP')).round(2);
+
+      grossTotal = grossTotal.plus(calc.grossTotal.toFixed(2));
+      employeeTssTotal = employeeTssTotal.plus(calc.employeeSocialSecurity.total.toFixed(2));
+      employerTssTotal = employerTssTotal.plus(calc.employerSocialSecurity.total.toFixed(2));
+      isrTotal = isrTotal.plus(calc.incomeTaxWithheld.toFixed(2));
+      otherDeductionsTotal = otherDeductionsTotal.plus(otherDeductions);
+      netTotal = netTotal.plus(finalNetPay.toFixed(2));
+      totalEmployerCost = totalEmployerCost.plus(calc.totalEmployerCost.toFixed(2));
+
+      lines.push({
+        employeeId: emp.id,
+        employeeName: `${emp.firstName} ${emp.lastName}`,
+        cedula: emp.cedula,
+        nss: emp.nss,
+        position: emp.position,
+        bankName: emp.bankName,
+        bankAccountNumber: emp.bankAccountNumber,
+        bankAccountType: emp.bankAccountType,
+        baseSalaryDop: periodBaseSalary.toFixed(4),
+        extraEarningsDop: extraEarnings.toFixed(4),
+        grossTotalDop: calc.grossTotal.toFixed(4),
+        employeeAfpDop: calc.employeeSocialSecurity.pension.toFixed(4),
+        employeeSfsDop: calc.employeeSocialSecurity.health.toFixed(4),
+        isrWithheldDop: calc.incomeTaxWithheld.toFixed(4),
+        otherDeductionsDop: otherDeductions.toFixed(4),
+        employerAfpDop: calc.employerSocialSecurity.pension.toFixed(4),
+        employerSfsDop: calc.employerSocialSecurity.health.toFixed(4),
+        employerSrlDop: calc.employerSocialSecurity.occupationalRisk.toFixed(4),
+        employerInfotepDop: calc.employerSocialSecurity.trainingContribution.toFixed(4),
+        netPayDop: finalNetPay.toFixed(4),
+        totalEmployerCostDop: calc.totalEmployerCost.toFixed(4),
+      });
+    }
+
+    const record: PayrollRunRecord = {
+      id: randomUUID(),
+      companyId: data.companyId,
+      runNumber: this.store.nextRunNumber(),
+      periodLabel: data.periodLabel,
+      periodStart: data.periodStart.slice(0, 10),
+      periodEnd: data.periodEnd.slice(0, 10),
+      payDate: data.payDate.slice(0, 10),
+      frequency: data.frequency,
+      status: 'APPROVED',
+      employeeCount: lines.length,
+      grossTotalDop: grossTotal.toFixed(4),
+      employeeTssTotalDop: employeeTssTotal.toFixed(4),
+      employerTssTotalDop: employerTssTotal.toFixed(4),
+      isrTotalDop: isrTotal.toFixed(4),
+      otherDeductionsTotalDop: otherDeductionsTotal.toFixed(4),
+      netTotalDop: netTotal.toFixed(4),
+      totalEmployerCostDop: totalEmployerCost.toFixed(4),
+      lines,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.store.payrollRuns.set(record.id, record);
+    return record;
+  }
+
+  listPayrollRuns(companyId?: string): PayrollRunRecord[] {
+    const all = Array.from(this.store.payrollRuns.values());
+    return companyId ? all.filter((r) => r.companyId === companyId) : all;
+  }
+
+  getPayrollRun(runId: string): PayrollRunRecord {
+    const run = this.store.payrollRuns.get(runId);
+    if (!run) {
+      throw new NotFoundException(`Corrida de nómina ${runId} no encontrada.`);
+    }
+    return run;
+  }
+
+  async renderPayslipPdf(runId: string, employeeId: string): Promise<Buffer> {
+    const run = this.getPayrollRun(runId);
+    const line = run.lines.find((l) => l.employeeId === employeeId);
+    if (!line) {
+      throw new NotFoundException(`Empleado ${employeeId} no está incluido en la nómina ${run.runNumber}.`);
+    }
+    return this.payslipPdf.renderPayslipPdf(run, line);
+  }
+
+  exportAchDisbursement(runId: string, companyTaxId?: string, companyName?: string) {
+    const run = this.getPayrollRun(runId);
+    return generateAchPayrollDisbursement({
+      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+      companyName: companyName ?? 'Rubro Demo SRL',
+      executionDate: run.payDate,
+      batchReference: run.runNumber,
+      entries: run.lines.map((line) => ({
+        bankName: line.bankName ?? 'Banco Popular',
+        accountNumber: line.bankAccountNumber ?? '000000000',
+        accountType: line.bankAccountType,
+        cedula: line.cedula,
+        employeeName: line.employeeName,
+        amountDop: line.netPayDop,
+        concept: `Nómina ${run.periodLabel}`,
+      })),
+    });
+  }
+
+  exportSuirPlus(runId: string, fileType: 'AM' | 'NM' = 'AM', companyTaxId?: string) {
+    const run = this.getPayrollRun(runId);
+    const periodYYYYMM = run.periodLabel.replace('-', '').slice(0, 6);
+    return generateSuirPlusTssFile({
+      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+      periodYYYYMM,
+      fileType,
+      entries: run.lines.map((line) => ({
+        cedula: line.cedula,
+        nss: line.nss,
+        noveltyCode: '01',
+        contributableSalaryDop: line.grossTotalDop,
+        employeeAfpDop: line.employeeAfpDop,
+        employeeSfsDop: line.employeeSfsDop,
+        employerAfpDop: line.employerAfpDop,
+        employerSfsDop: line.employerSfsDop,
+        employerSrlDop: line.employerSrlDop,
+        employerInfotepDop: line.employerInfotepDop,
+        isrWithheldDop: line.isrWithheldDop,
+      })),
+    });
+  }
+
+  exportDgt3(companyId: string, year: number, companyTaxId?: string, companyName?: string) {
+    const employees = this.listEmployees(companyId).map((e) => ({
+      cedula: e.cedula,
+      fullName: `${e.firstName} ${e.lastName}`,
+      position: e.position,
+      department: e.department,
+      hireDate: e.hireDate,
+      monthlySalaryDop: e.monthlySalaryDop,
+      status: e.status,
+    }));
+
+    return generateDgt3Report({
+      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+      companyName: companyName ?? 'Rubro Demo SRL',
+      year,
+      employees,
+    });
+  }
+
+  exportDgt4(companyId: string, periodYYYYMM: string, companyTaxId?: string, companyName?: string) {
+    const changes = this.store.laborEvents
+      .filter(
+        (ev) =>
+          ev.companyId === companyId &&
+          ev.effectiveDate.slice(0, 7).replace('-', '') === periodYYYYMM,
+      )
+      .map((ev) => ({
+        cedula: ev.cedula,
+        fullName: ev.fullName,
+        eventType: ev.eventType,
+        effectiveDate: ev.effectiveDate,
+        previousSalaryDop: ev.previousSalaryDop,
+        newSalaryDop: ev.newSalaryDop,
+        notes: ev.notes,
+      }));
+
+    return generateDgt4Report({
+      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+      companyName: companyName ?? 'Rubro Demo SRL',
+      periodYYYYMM,
+      changes,
+    });
+  }
+
+  calcChristmasBonus(rawBody: unknown) {
+    const parsed = christmasBonusCalcSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({ title: 'Entrada inválida', issues: parsed.error.issues });
+    }
+    const res = calculateChristmasBonus({
+      totalOrdinaryEarningsInYear: Money.from(parsed.data.totalOrdinaryEarningsInYear, 'DOP'),
+      asOfDate: parsed.data.asOfDate ? new Date(`${parsed.data.asOfDate}T12:00:00Z`) : new Date(),
+    });
+    return {
+      grossAmountDop: res.grossAmount.toFixed(2),
+      taxExemptCapDop: res.taxExemptCap.toFixed(2),
+      taxableExcessDop: res.taxableExcess.toFixed(2),
+    };
+  }
+
+  calcVacation(rawBody: unknown) {
+    const parsed = vacationCalcSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({ title: 'Entrada inválida', issues: parsed.error.issues });
+    }
+    const res = calculateVacationPay({
+      monthlySalary: Money.from(parsed.data.monthlySalaryDop, 'DOP'),
+      yearsOfService: parsed.data.yearsOfService,
+    });
+    return {
+      statutoryDays: res.statutoryDays,
+      dailySalaryDop: res.dailySalary.toFixed(2),
+      vacationPayDop: res.vacationPay.toFixed(2),
+    };
+  }
+
+  calcProfitSharing(rawBody: unknown) {
+    const parsed = profitSharingCalcSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({ title: 'Entrada inválida', issues: parsed.error.issues });
+    }
+    const res = calculateProfitSharingBonus({
+      monthlySalary: Money.from(parsed.data.monthlySalaryDop, 'DOP'),
+      yearsOfService: parsed.data.yearsOfService,
+      companyNetProfitPool: parsed.data.companyNetProfitPoolDop
+        ? Money.from(parsed.data.companyNetProfitPoolDop, 'DOP')
+        : undefined,
+      totalEligiblePayrollWeight: parsed.data.totalEligiblePayrollWeight,
+    });
+    return {
+      maxDays: res.maxDays,
+      grossBonusDop: res.grossBonus.toFixed(2),
+      infotepEmployeeWithholdingDop: res.infotepEmployeeWithholding.toFixed(2),
+      netBonusDop: res.netBonus.toFixed(2),
+    };
+  }
+
+  calcSeverance(rawBody: unknown) {
+    const parsed = severanceCalcSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException({ title: 'Entrada inválida', issues: parsed.error.issues });
+    }
+    const res = this.engine.calculateTermination({
+      monthlySalary: Money.from(parsed.data.monthlySalaryDop, 'DOP'),
+      yearsOfService: parsed.data.yearsOfService,
+      monthsRemainder: parsed.data.monthsRemainder,
+      includeNotice: parsed.data.includeNotice,
+      includeSeverance: parsed.data.includeSeverance,
+      unusedVacationDays: parsed.data.unusedVacationDays,
+      monthsWorkedInCurrentYearForChristmas: parsed.data.monthsWorkedInCurrentYearForChristmas,
+    });
+    return {
+      dailySalaryDop: res.dailySalary.toFixed(2),
+      noticeDays: res.noticeDays,
+      noticeAmountDop: res.noticeAmount.toFixed(2),
+      severanceDays: res.severanceDays,
+      severanceAmountDop: res.severanceAmount.toFixed(2),
+      vacationDays: res.vacationDays,
+      vacationAmountDop: res.vacationAmount.toFixed(2),
+      christmasBonusAmountDop: res.christmasBonusAmount.toFixed(2),
+      totalPayableDop: res.totalPayable.toFixed(2),
+    };
+  }
+}

@@ -8,3 +8,4 @@ export * from './schemas/inventory.js';
 export * from './schemas/supplier.js';
 export * from './schemas/purchasing.js';
 export * from './schemas/payments.js';
+export * from './schemas/payroll.js';

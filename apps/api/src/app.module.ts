@@ -3,6 +3,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { FiscalToolsModule } from './modules/fiscal/fiscal-tools.module';
 import { HealthModule } from './modules/health/health.module';
+import { HrPayrollModule } from './modules/hr-payroll/hr-payroll.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -24,6 +25,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
     SuppliersModule,
     PurchasingModule,
     PaymentsModule,
+    HrPayrollModule,
   ],
 })
 export class AppModule {}

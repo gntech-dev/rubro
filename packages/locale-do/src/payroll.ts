@@ -266,3 +266,67 @@ export class DominicanPayrollEngine implements PayrollComplianceEngine {
     };
   }
 }
+
+export function calculateVacationPay(params: {
+  monthlySalary: Money;
+  yearsOfService: number;
+}): {
+  statutoryDays: number;
+  dailySalary: Money;
+  vacationPay: Money;
+} {
+  const statutoryDays = getStatutoryVacationDays(params.yearsOfService);
+  const dailySalary = params.monthlySalary.divide(DO_MONTHLY_DAILY_DIVISOR).round(2);
+  const vacationPay = dailySalary.multiply(statutoryDays).round(2);
+
+  return {
+    statutoryDays,
+    dailySalary,
+    vacationPay,
+  };
+}
+
+/**
+ * Calcula la Participación en Beneficios / Bonificación anual (Art. 223 Código de Trabajo):
+ * tope legal de 45 días (< 3 años) o 60 días (>= 3 años), y retención de 0.50% INFOTEP
+ * al trabajador sobre bonificaciones extraordinarias (Ley 116-80).
+ */
+export function calculateProfitSharingBonus(params: {
+  monthlySalary: Money;
+  yearsOfService: number;
+  companyNetProfitPool?: Money;
+  totalEligiblePayrollWeight?: number;
+  asOfDate?: Date;
+}): {
+  maxDays: number;
+  grossBonus: Money;
+  infotepEmployeeWithholding: Money;
+  netBonus: Money;
+} {
+  const maxDays = params.yearsOfService >= 3 ? 60 : 45;
+  const dailySalary = params.monthlySalary.divide(DO_MONTHLY_DAILY_DIVISOR).round(2);
+  const legalCap = dailySalary.multiply(maxDays).round(2);
+
+  let grossBonus = legalCap;
+  if (
+    params.companyNetProfitPool &&
+    params.totalEligiblePayrollWeight !== undefined &&
+    params.totalEligiblePayrollWeight > 0
+  ) {
+    const share = params.companyNetProfitPool
+      .multiply(params.monthlySalary.amount)
+      .divide(params.totalEligiblePayrollWeight)
+      .round(2);
+    grossBonus = Money.min(legalCap, share);
+  }
+
+  const infotepEmployeeWithholding = grossBonus.percentage('0.50').round(2);
+  const netBonus = grossBonus.subtract(infotepEmployeeWithholding).round(2);
+
+  return {
+    maxDays,
+    grossBonus,
+    infotepEmployeeWithholding,
+    netBonus,
+  };
+}
