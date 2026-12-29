@@ -2,3 +2,4 @@ export * from './schema/index.js';
 export * from './client.js';
 export * from './seed.js';
 export * from './fiscal-sequence.js';
+export * from './repositories.js';

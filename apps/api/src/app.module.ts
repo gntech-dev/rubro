@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AccountingModule } from './modules/accounting/accounting.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { DatabaseModule } from './modules/database/database.module';
 import { FiscalToolsModule } from './modules/fiscal/fiscal-tools.module';
 import { HealthModule } from './modules/health/health.module';
 import { HrPayrollModule } from './modules/hr-payroll/hr-payroll.module';
@@ -15,6 +16,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
 
 @Module({
   imports: [
+    DatabaseModule,
     Phase1StoreModule,
     HealthModule,
     IdentityModule,
