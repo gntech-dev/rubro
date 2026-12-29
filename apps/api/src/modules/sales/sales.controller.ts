@@ -60,7 +60,7 @@ export class SalesController {
   @Get('invoices/:id/pdf')
   @ApiOperation({ summary: 'Descarga la Representación Impresa (PDF con código QR DGII)' })
   async downloadInvoicePdf(@Param('id') id: string, @Res() reply: FastifyReply) {
-    const invoice = this.salesService.getInvoiceById(id);
+    const invoice = await this.salesService.getInvoiceById(id);
     const pdfBuffer = await this.invoicePdfService.renderInvoicePdf(invoice);
 
     reply
