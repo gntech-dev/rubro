@@ -85,6 +85,17 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflare"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+      - web
+
 volumes:
   rubro_pg_data:
   rubro_redis_data:

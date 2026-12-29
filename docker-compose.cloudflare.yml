@@ -1,0 +1,12 @@
+# Overlay opcional para desplegar Rubro ERP detrás de Cloudflare Tunnel
+# SIN exponer los puertos 3000 ni 3001 en el host (zero-exposed-ports).
+#
+# Uso:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.cloudflare.yml --profile cloudflare up -d --build
+
+services:
+  api:
+    ports: !reset []
+
+  web:
+    ports: !reset []
