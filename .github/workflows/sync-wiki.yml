@@ -1,0 +1,47 @@
+name: Sync Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - '.github/workflows/sync-wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-wiki:
+    name: Sincronizar wiki/ hacia GitHub Wiki
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Publicar páginas en GitHub Wiki
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WIKI_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          rm -rf /tmp/wiki-repo
+          if ! git clone "$WIKI_URL" /tmp/wiki-repo 2>/dev/null; then
+            echo "::warning::El repositorio Wiki aún no está inicializado en GitHub."
+            echo "Acción única requerida: abre https://github.com/${GITHUB_REPOSITORY}/wiki, haz clic en 'Create the first page' y guarda una página vacía. Luego vuelve a ejecutar este workflow."
+            exit 0
+          fi
+
+          rm -f /tmp/wiki-repo/*.md
+          cp wiki/*.md /tmp/wiki-repo/
+
+          git -C /tmp/wiki-repo config user.name "github-actions[bot]"
+          git -C /tmp/wiki-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C /tmp/wiki-repo add -A
+
+          if git -C /tmp/wiki-repo diff --cached --quiet; then
+            echo "El Wiki ya está actualizado."
+          else
+            git -C /tmp/wiki-repo commit -m "docs(wiki): sync from main (${GITHUB_SHA::7})"
+            git -C /tmp/wiki-repo push origin HEAD
+            echo "Wiki sincronizado correctamente."
+          fi

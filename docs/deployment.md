@@ -111,6 +111,30 @@ Luego emite los certificados TLS:
 sudo certbot --nginx -d app.tuempresa.com.do -d api.tuempresa.com.do
 ```
 
+### Opción C: Cloudflare Tunnel (`cloudflared` — Sin abrir puertos)
+
+Ideal si tu servidor está en una oficina local, detrás de **CGNAT** o prefieres no exponer puertos `80`/`443`/`3000`/`3001` a internet.
+
+1. En **Cloudflare Zero Trust → Networks → Tunnels**, crea un nuevo túnel tipo **Cloudflared** (ej. `rubro-erp`).
+2. Copia el token del túnel en tu `.env`:
+   ```env
+   CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...tu-token...
+   NEXT_PUBLIC_API_URL=https://api.tuempresa.com.do
+   ```
+3. En la pestaña **Public Hostnames** del túnel, agrega las dos rutas internas de Docker:
+   - **`app.tuempresa.com.do`** → Tipo `HTTP`, URL `web:3000`
+   - **`api.tuempresa.com.do`** → Tipo `HTTP`, URL `api:3001`
+4. Levanta el stack activando el perfil `cloudflare`:
+   ```bash
+   # Estándar (con puertos locales disponibles para depuración)
+   docker compose -f docker-compose.prod.yml --profile cloudflare up -d --build
+
+   # Zero-exposed-ports (recomendado en producción: sin puertos 3000/3001 en el host)
+   docker compose -f docker-compose.prod.yml -f docker-compose.cloudflare.yml --profile cloudflare up -d --build
+   ```
+
+> **Ventaja:** Cloudflare gestiona automáticamente TLS/HTTPS, protección DDoS y acceso opcional con Cloudflare Access sin modificar reglas de firewall ni router.
+
 ---
 
 ## 4. Despliegue Inicial, Migraciones y Semillas
