@@ -58,6 +58,42 @@ export class SalesService {
     }
 
     const computed = this.computeLines(data.lines, data.currency);
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const existingQuotes = await repos.quotes.listByCompany(companyId);
+      const quoteNumber = `COT-${String(existingQuotes.length + 1).padStart(6, '0')}`;
+      const row = await repos.quotes.createWithLines(
+        {
+          companyId,
+          customerId: data.customerId,
+          quoteNumber,
+          status: 'DRAFT',
+          currency: data.currency,
+          validUntil: data.validUntil,
+          subtotal: Number(computed.subtotal).toFixed(4),
+          discountTotal: Number(computed.discountTotal).toFixed(4),
+          taxTotal: Number(computed.taxTotal).toFixed(4),
+          grandTotal: Number(computed.grandTotal).toFixed(4),
+          notes: data.notes,
+        },
+        computed.lines.map((line) => ({
+          lineNumber: line.lineNumber,
+          itemId: line.itemId ?? null,
+          name: line.name,
+          description: line.description ?? null,
+          itemType: line.itemType,
+          quantity: Number(line.quantity).toFixed(4),
+          unitPrice: Number(line.unitPrice).toFixed(4),
+          discountRatePercent: Number(line.discountRatePercent).toFixed(4),
+          taxCategory: line.taxCategory,
+          taxAmount: Number(line.taxAmount).toFixed(4),
+          lineTotal: Number(line.lineTotal).toFixed(4),
+        })),
+      );
+      return this.mapQuoteRow(row);
+    }
+
     const now = new Date().toISOString();
     const record: QuoteRecord = {
       id: randomUUID(),
@@ -81,7 +117,14 @@ export class SalesService {
     return record;
   }
 
-  listQuotes(companyId?: string): QuoteRecord[] {
+  async listQuotes(companyId?: string): Promise<QuoteRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.quotes.listByCompany(resolvedCompanyId);
+      return rows.map((row) => this.mapQuoteRow(row));
+    }
+
     const all = Array.from(this.store.quotes.values());
     return companyId ? all.filter((q) => q.companyId === companyId) : all;
   }
@@ -90,6 +133,35 @@ export class SalesService {
     quoteId: string,
     documentType: 'E31' | 'E32' | 'B01' | 'B02' | 'B14' | 'B15' = 'E31',
   ): Promise<InvoiceRecord> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const row = await repos.quotes.findById(quoteId);
+      if (!row) {
+        throw new NotFoundException(`Cotización ${quoteId} no encontrada.`);
+      }
+      const quote = this.mapQuoteRow(row);
+      const invoice = await this.createInvoice({
+        companyId: quote.companyId,
+        customerId: quote.customerId,
+        documentType,
+        currency: quote.currency,
+        notes: quote.notes,
+        lines: quote.lines.map((line) => ({
+          itemId: line.itemId,
+          name: line.name,
+          description: line.description,
+          itemType: line.itemType,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          discountRatePercent: line.discountRatePercent,
+          taxCategory: line.taxCategory,
+          priceIncludesTax: false,
+        })),
+      });
+      await repos.quotes.markConverted(quoteId, invoice.id);
+      return invoice;
+    }
+
     const quote = this.store.quotes.get(quoteId);
     if (!quote) {
       throw new NotFoundException(`Cotización ${quoteId} no encontrada.`);
@@ -257,12 +329,58 @@ export class SalesService {
       updatedAt: now,
     };
 
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const created = await repos.invoices.createWithLines(
+        {
+          companyId,
+          customerId: customer?.id ?? null,
+          documentType: data.documentType,
+          eNcf: allocated.formattedNumber,
+          status: record.status,
+          currency: data.currency,
+          exchangeRate: Number(data.exchangeRate).toFixed(4),
+          paymentType: data.paymentType,
+          subtotal: Number(computed.subtotal).toFixed(4),
+          discountTotal: Number(computed.discountTotal).toFixed(4),
+          taxTotal: Number(computed.taxTotal).toFixed(4),
+          grandTotal: Number(computed.grandTotal).toFixed(4),
+          securityCode: securityCode || null,
+          qrUrl: qrUrl || null,
+          issueDate,
+          notes: data.notes ?? null,
+        },
+        computed.lines.map((line) => ({
+          lineNumber: line.lineNumber,
+          itemId: line.itemId ?? null,
+          name: line.name,
+          description: line.description ?? null,
+          itemType: line.itemType,
+          quantity: Number(line.quantity).toFixed(4),
+          unitPrice: Number(line.unitPrice).toFixed(4),
+          discountRatePercent: Number(line.discountRatePercent).toFixed(4),
+          taxCategory: line.taxCategory,
+          taxableAmount: Number(line.taxableAmount).toFixed(4),
+          taxAmount: Number(line.taxAmount).toFixed(4),
+          lineTotal: Number(line.lineTotal).toFixed(4),
+        })),
+      );
+      return {
+        ...record,
+        id: created.id,
+        companyId: created.companyId,
+        createdAt: created.createdAt.toISOString(),
+        updatedAt: created.updatedAt.toISOString(),
+      };
+    }
+
     this.store.invoices.set(record.id, record);
     return record;
   }
 
   async createCreditNote(invoiceId: string, payload: unknown): Promise<InvoiceRecord> {
-    const original = this.getInvoiceById(invoiceId);
+    const original = await this.getInvoiceById(invoiceId);
     const parsed = createCreditNoteSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -406,21 +524,274 @@ export class SalesService {
       updatedAt: now,
     };
 
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(original.companyId);
+      const created = await repos.invoices.createWithLines(
+        {
+          companyId,
+          customerId: original.customerId ?? null,
+          documentType: creditNoteType,
+          eNcf: allocated.formattedNumber,
+          status: record.status,
+          currency: original.currency,
+          exchangeRate: Number(original.exchangeRate).toFixed(4),
+          paymentType: original.paymentType,
+          referenceInvoiceId: original.id,
+          modificationCode: data.modificationCode,
+          modificationReason: data.reason,
+          subtotal: Number(computed.subtotal).toFixed(4),
+          discountTotal: Number(computed.discountTotal).toFixed(4),
+          taxTotal: Number(computed.taxTotal).toFixed(4),
+          grandTotal: Number(computed.grandTotal).toFixed(4),
+          securityCode: securityCode || null,
+          qrUrl: qrUrl || null,
+          issueDate,
+        },
+        computed.lines.map((line) => ({
+          lineNumber: line.lineNumber,
+          itemId: line.itemId ?? null,
+          name: line.name,
+          description: line.description ?? null,
+          itemType: line.itemType,
+          quantity: Number(line.quantity).toFixed(4),
+          unitPrice: Number(line.unitPrice).toFixed(4),
+          discountRatePercent: Number(line.discountRatePercent).toFixed(4),
+          taxCategory: line.taxCategory,
+          taxableAmount: Number(line.taxableAmount).toFixed(4),
+          taxAmount: Number(line.taxAmount).toFixed(4),
+          lineTotal: Number(line.lineTotal).toFixed(4),
+        })),
+      );
+      return {
+        ...record,
+        id: created.id,
+        companyId: created.companyId,
+        createdAt: created.createdAt.toISOString(),
+        updatedAt: created.updatedAt.toISOString(),
+      };
+    }
+
     this.store.invoices.set(record.id, record);
     return record;
   }
 
-  listInvoices(companyId?: string): InvoiceRecord[] {
+  async listInvoices(companyId?: string): Promise<InvoiceRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.invoices.listByCompany(resolvedCompanyId);
+      const results: InvoiceRecord[] = [];
+      for (const row of rows) {
+        results.push(await this.hydrateInvoiceRow(row));
+      }
+      return results;
+    }
+
     const all = Array.from(this.store.invoices.values());
     return companyId ? all.filter((i) => i.companyId === companyId) : all;
   }
 
-  getInvoiceById(id: string): InvoiceRecord {
+  async getInvoiceById(id: string): Promise<InvoiceRecord> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const row = await repos.invoices.findById(id);
+      if (!row) {
+        throw new NotFoundException(`Factura ${id} no encontrada.`);
+      }
+      return this.hydrateInvoiceRow(row);
+    }
+
     const found = this.store.invoices.get(id);
     if (!found) {
       throw new NotFoundException(`Factura ${id} no encontrada.`);
     }
     return found;
+  }
+
+  private mapQuoteRow(row: {
+    id: string;
+    companyId: string;
+    customerId: string;
+    quoteNumber: string;
+    status: QuoteRecord['status'];
+    currency: CurrencyCode;
+    validUntil: string | null;
+    notes: string | null;
+    subtotal: string;
+    discountTotal: string;
+    taxTotal: string;
+    grandTotal: string;
+    convertedInvoiceId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    lines: Array<{
+      lineNumber: number;
+      itemId: string | null;
+      name: string;
+      description: string | null;
+      itemType: 'PRODUCT' | 'SERVICE';
+      quantity: string;
+      unitPrice: string;
+      discountRatePercent: string;
+      taxCategory: ComputedSalesLine['taxCategory'];
+      taxAmount: string;
+      lineTotal: string;
+    }>;
+  }): QuoteRecord {
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      customerId: row.customerId,
+      quoteNumber: row.quoteNumber,
+      status: row.status,
+      currency: row.currency,
+      validUntil: row.validUntil ?? undefined,
+      notes: row.notes ?? undefined,
+      subtotal: Number(row.subtotal).toFixed(2),
+      discountTotal: Number(row.discountTotal).toFixed(2),
+      taxTotal: Number(row.taxTotal).toFixed(2),
+      grandTotal: Number(row.grandTotal).toFixed(2),
+      convertedInvoiceId: row.convertedInvoiceId ?? undefined,
+      lines: row.lines.map((l) => ({
+        lineNumber: l.lineNumber,
+        itemId: l.itemId ?? undefined,
+        name: l.name,
+        description: l.description ?? undefined,
+        itemType: l.itemType,
+        quantity: Number(l.quantity).toFixed(2),
+        unitPrice: Number(l.unitPrice).toFixed(2),
+        discountRatePercent: Number(l.discountRatePercent).toFixed(2),
+        discountAmount: '0.00',
+        taxCategory: l.taxCategory,
+        taxRatePercent:
+          l.taxCategory === 'STANDARD' ? '18.00' : l.taxCategory === 'REDUCED' ? '16.00' : '0.00',
+        taxableAmount: Number(l.lineTotal).toFixed(2),
+        taxAmount: Number(l.taxAmount).toFixed(2),
+        lineTotal: Number(l.lineTotal).toFixed(2),
+      })),
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private async hydrateInvoiceRow(row: {
+    id: string;
+    companyId: string;
+    customerId: string | null;
+    documentType: string;
+    eNcf: string;
+    status: string;
+    currency: CurrencyCode;
+    exchangeRate: string;
+    paymentType: string;
+    referenceInvoiceId: string | null;
+    modificationCode: string | null;
+    modificationReason: string | null;
+    subtotal: string;
+    discountTotal: string;
+    taxTotal: string;
+    grandTotal: string;
+    securityCode: string | null;
+    qrUrl: string | null;
+    issueDate: Date;
+    notes: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    lines: Array<{
+      lineNumber: number;
+      itemId: string | null;
+      name: string;
+      description: string | null;
+      itemType: 'PRODUCT' | 'SERVICE';
+      quantity: string;
+      unitPrice: string;
+      discountRatePercent: string;
+      taxCategory: ComputedSalesLine['taxCategory'];
+      taxableAmount: string;
+      taxAmount: string;
+      lineTotal: string;
+    }>;
+  }): Promise<InvoiceRecord> {
+    const repos = this.database.repositories!;
+    const company = await repos.companies.findById(row.companyId);
+    const customer = row.customerId ? await repos.customers.findByIdAny(row.customerId) : null;
+
+    let taxableBase18 = new Decimal(0);
+    let taxableBase16 = new Decimal(0);
+    let exemptAmount = new Decimal(0);
+    let itbis18 = new Decimal(0);
+    let itbis16 = new Decimal(0);
+
+    const lines: ComputedSalesLine[] = row.lines.map((l) => {
+      const taxable = new Decimal(l.taxableAmount);
+      const tax = new Decimal(l.taxAmount);
+      if (l.taxCategory === 'REDUCED') {
+        taxableBase16 = taxableBase16.add(taxable);
+        itbis16 = itbis16.add(tax);
+      } else if (l.taxCategory === 'ZERO' || l.taxCategory === 'EXEMPT') {
+        exemptAmount = exemptAmount.add(taxable);
+      } else {
+        taxableBase18 = taxableBase18.add(taxable);
+        itbis18 = itbis18.add(tax);
+      }
+      return {
+        lineNumber: l.lineNumber,
+        itemId: l.itemId ?? undefined,
+        name: l.name,
+        description: l.description ?? undefined,
+        itemType: l.itemType,
+        quantity: new Decimal(l.quantity).toFixed(2),
+        unitPrice: new Decimal(l.unitPrice).toFixed(2),
+        discountRatePercent: new Decimal(l.discountRatePercent).toFixed(2),
+        discountAmount: '0.00',
+        taxCategory: l.taxCategory,
+        taxRatePercent:
+          l.taxCategory === 'STANDARD' ? '18.00' : l.taxCategory === 'REDUCED' ? '16.00' : '0.00',
+        taxableAmount: taxable.toFixed(2),
+        taxAmount: tax.toFixed(2),
+        lineTotal: new Decimal(l.lineTotal).toFixed(2),
+      };
+    });
+
+    const docType = row.documentType as InvoiceRecord['documentType'];
+    return {
+      id: row.id,
+      companyId: row.companyId,
+      customerId: row.customerId ?? undefined,
+      documentType: docType,
+      eNcf: row.eNcf,
+      isElectronic: docType.startsWith('E'),
+      status: (row.status as InvoiceRecord['status']) ?? 'ISSUED_PENDING_DGII',
+      currency: row.currency,
+      exchangeRate: new Decimal(row.exchangeRate).toFixed(4),
+      paymentType: (row.paymentType as InvoiceRecord['paymentType']) ?? '1',
+      referenceInvoiceId: row.referenceInvoiceId ?? undefined,
+      modificationCode: (row.modificationCode as InvoiceRecord['modificationCode']) ?? undefined,
+      modificationReason: row.modificationReason ?? undefined,
+      emitterRnc: company?.taxId ?? DEFAULT_EMITTER.taxId,
+      emitterLegalName: company?.legalName ?? DEFAULT_EMITTER.legalName,
+      buyerTaxId: customer?.taxId ?? undefined,
+      buyerLegalName: customer?.legalName ?? 'Consumidor Final',
+      buyerEmail: customer?.email ?? undefined,
+      lines,
+      subtotal: new Decimal(row.subtotal).toFixed(2),
+      discountTotal: new Decimal(row.discountTotal).toFixed(2),
+      taxableBase18: taxableBase18.toFixed(2),
+      taxableBase16: taxableBase16.toFixed(2),
+      exemptAmount: exemptAmount.toFixed(2),
+      itbis18: itbis18.toFixed(2),
+      itbis16: itbis16.toFixed(2),
+      taxTotal: new Decimal(row.taxTotal).toFixed(2),
+      grandTotal: new Decimal(row.grandTotal).toFixed(2),
+      securityCode: row.securityCode ?? '',
+      qrUrl: row.qrUrl ?? '',
+      xml: '',
+      issueDate: row.issueDate.toISOString(),
+      notes: row.notes ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
   }
 
   private computeLines(rawLines: SalesLineInput[], currency: CurrencyCode) {

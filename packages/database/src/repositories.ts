@@ -5,9 +5,14 @@ import {
   chartOfAccounts,
   companies,
   customers,
+  digitalCertificates,
   employees,
   fiscalSequences,
+  invoiceLines,
+  invoices,
   items,
+  quoteLines,
+  quotes,
   suppliers,
 } from './schema/index.js';
 
@@ -160,6 +165,106 @@ export function createRubroRepositories(db: RubroDatabase) {
           .returning();
         return row ?? null;
       },
+    },
+
+    digitalCertificates: {
+      listByCompany: (companyId: string) =>
+        db.select().from(digitalCertificates).where(eq(digitalCertificates.companyId, companyId)),
+      create: async (input: typeof digitalCertificates.$inferInsert) => {
+        const [row] = await db.insert(digitalCertificates).values(input).returning();
+        return row!;
+      },
+    },
+
+    quotes: {
+      listByCompany: async (companyId: string) => {
+        const headers = await db
+          .select()
+          .from(quotes)
+          .where(eq(quotes.companyId, companyId))
+          .orderBy(desc(quotes.createdAt));
+        const results = [];
+        for (const header of headers) {
+          const lines = await db
+            .select()
+            .from(quoteLines)
+            .where(eq(quoteLines.quoteId, header.id));
+          results.push({ ...header, lines });
+        }
+        return results;
+      },
+      findById: async (id: string) => {
+        const [header] = await db.select().from(quotes).where(eq(quotes.id, id)).limit(1);
+        if (!header) return null;
+        const lines = await db.select().from(quoteLines).where(eq(quoteLines.quoteId, header.id));
+        return { ...header, lines };
+      },
+      createWithLines: async (
+        header: typeof quotes.$inferInsert,
+        lines: Array<Omit<typeof quoteLines.$inferInsert, 'quoteId'>>,
+      ) =>
+        db.transaction(async (tx) => {
+          const [created] = await tx.insert(quotes).values(header).returning();
+          const createdLines =
+            lines.length > 0
+              ? await tx
+                  .insert(quoteLines)
+                  .values(lines.map((line) => ({ ...line, quoteId: created!.id })))
+                  .returning()
+              : [];
+          return { ...created!, lines: createdLines };
+        }),
+      markConverted: async (id: string, invoiceId: string) => {
+        const [row] = await db
+          .update(quotes)
+          .set({ status: 'CONVERTED', convertedInvoiceId: invoiceId, updatedAt: new Date() })
+          .where(eq(quotes.id, id))
+          .returning();
+        return row ?? null;
+      },
+    },
+
+    invoices: {
+      listByCompany: async (companyId: string) => {
+        const headers = await db
+          .select()
+          .from(invoices)
+          .where(eq(invoices.companyId, companyId))
+          .orderBy(desc(invoices.issueDate));
+        const results = [];
+        for (const header of headers) {
+          const lines = await db
+            .select()
+            .from(invoiceLines)
+            .where(eq(invoiceLines.invoiceId, header.id));
+          results.push({ ...header, lines });
+        }
+        return results;
+      },
+      findById: async (id: string) => {
+        const [header] = await db.select().from(invoices).where(eq(invoices.id, id)).limit(1);
+        if (!header) return null;
+        const lines = await db
+          .select()
+          .from(invoiceLines)
+          .where(eq(invoiceLines.invoiceId, header.id));
+        return { ...header, lines };
+      },
+      createWithLines: async (
+        header: typeof invoices.$inferInsert,
+        lines: Array<Omit<typeof invoiceLines.$inferInsert, 'invoiceId'>>,
+      ) =>
+        db.transaction(async (tx) => {
+          const [created] = await tx.insert(invoices).values(header).returning();
+          const createdLines =
+            lines.length > 0
+              ? await tx
+                  .insert(invoiceLines)
+                  .values(lines.map((line) => ({ ...line, invoiceId: created!.id })))
+                  .returning()
+              : [];
+          return { ...created!, lines: createdLines };
+        }),
     },
 
     suppliers: {

@@ -51,7 +51,7 @@ export class FiscalComplianceService {
     @Inject(DatabaseService) private readonly database: DatabaseService,
   ) {}
 
-  uploadCertificate(payload: unknown): PublicCertificateView {
+  async uploadCertificate(payload: unknown): Promise<PublicCertificateView> {
     const parsed = uploadCertificateSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -68,6 +68,37 @@ export class FiscalComplianceService {
       Buffer.from(data.passphrase, 'utf8'),
       masterKeyHex,
     );
+
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const row = await repos.digitalCertificates.create({
+        companyId,
+        alias: data.alias,
+        subjectCn: data.subjectCn,
+        encryptedPfx: encryptedPfx.ciphertextBase64,
+        ivHex: encryptedPfx.ivHex,
+        authTagHex: encryptedPfx.authTagHex,
+        encryptedPassphrase: encryptedPassphrase.ciphertextBase64,
+        passphraseIvHex: encryptedPassphrase.ivHex,
+        passphraseAuthTagHex: encryptedPassphrase.authTagHex,
+        fingerprintSha256: encryptedPfx.fingerprintSha256,
+        validFrom: data.validFrom,
+        validTo: data.validTo,
+        isActive: true,
+      });
+      return {
+        id: row.id,
+        companyId: row.companyId,
+        alias: row.alias,
+        subjectCn: row.subjectCn,
+        fingerprintSha256: row.fingerprintSha256,
+        validFrom: row.validFrom,
+        validTo: row.validTo,
+        isActive: row.isActive,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }
 
     const record: StoredCertificateRecord = {
       id: randomUUID(),
@@ -91,7 +122,24 @@ export class FiscalComplianceService {
     return this.toPublicCertificate(record);
   }
 
-  listCertificates(companyId?: string): PublicCertificateView[] {
+  async listCertificates(companyId?: string): Promise<PublicCertificateView[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.digitalCertificates.listByCompany(resolvedCompanyId);
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        alias: row.alias,
+        subjectCn: row.subjectCn,
+        fingerprintSha256: row.fingerprintSha256,
+        validFrom: row.validFrom,
+        validTo: row.validTo,
+        isActive: row.isActive,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    }
+
     const all = Array.from(this.store.certificates.values());
     const filtered = companyId ? all.filter((c) => c.companyId === companyId) : all;
     return filtered.map((c) => this.toPublicCertificate(c));
