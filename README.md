@@ -273,14 +273,14 @@ Rubro está diseñado como un **monolito modular** con 10 dominios de negocio:
 | # | Módulo | Prefijo API | Capacidades clave |
 | :-: | :--- | :--- | :--- |
 | 1 | **`identity`** | `/v1/identity/*` | Multi-empresa (RNC), sucursales, Better Auth, 7 roles RBAC (`RbacGuard`) y bitácora de auditoría. |
-| 2 | **`customers`** | `/v1/customers/*` | Maestro de clientes, validación algorítmica de RNC (Módulo 11) y Cédula (Luhn), límites de crédito. |
+| 2 | **`customers`** | `/v1/customers/*` | Maestro de clientes, filtro por `?taxId=`, validación de RNC/Cédula y autocompletado con padrón DGII. |
 | 3 | **`suppliers`** | `/v1/suppliers/*` | Proveedores formales, informales y del exterior con reglas de retención ITBIS/ISR. |
 | 4 | **`inventory`** | `/v1/inventory/*` | Catálogo, múltiples almacenes, **Kárdex inmutable** (Costo Promedio / FIFO), lotes/vencimientos y alertas. |
 | 5 | **`purchasing`** | `/v1/purchasing/*` | Requisiciones, órdenes de compra, recepciones parciales/totales, cotejo de 3 vías y `E41`/`E43`. |
 | 6 | **`sales`** | `/v1/sales/*` | Cotizaciones, facturas **NCF serie `B`** (`B01`/`B02`/`B14`/`B15`) y **`e-CF`** (`E31`/`E32`), notas de crédito (`B04`/`E34`), PDF/RI y POS ligero. |
 | 7 | **`payments`** | `/v1/payments/*` | CxC/CxP con *aging* en 5 tramos, abonos parciales, multi-moneda `DOP`/`USD`, conciliación CSV/OFX y adaptadores **Azul / CardNET**. |
 | 8 | **`hr-payroll`** | `/v1/hr/*` | Expediente JCE, nómina quincenal/mensual (`AFP`, `SFS`, `SRL`, `INFOTEP`, `ISR 2026`), recibos PDF, ACH, **SUIR+**, **DGT-3/DGT-4** y Ley 16-92. |
-| 9 | **`fiscal-compliance`** | `/v1/fiscal/*` | Custodia cifrada `AES-256-GCM` de `.p12`/`.pfx`, rangos manuales `B`/`E`, XMLDSig, Formatos **`606`–`609`** y borradores **`IT-1`/`IR-17`**. |
+| 9 | **`fiscal-compliance`** | `/v1/fiscal/*` | Custodia cifrada `AES-256-GCM` de `.p12`/`.pfx`, rangos manuales `B`/`E`, XMLDSig, padrón RNC DGII (`TXT`/`CSV`), Formatos **`606`–`609`** y borradores **`IT-1`/`IR-17`**. |
 | 10 | **`accounting-lite`** | `/v1/accounting/*` | Catálogo PyME RD, asientos automáticos de partida doble, Libro Diario, Mayor General, Balance de Comprobación y Estado de Resultados. |
 
 ---

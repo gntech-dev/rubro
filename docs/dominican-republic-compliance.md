@@ -62,9 +62,14 @@ La Ley núm. 32-23 establece la obligatoriedad de emitir **Comprobantes Fiscales
 - **Formato 609**: Pagos al exterior (vinculado a comprobantes `E47` y cálculo de retención 27%).
 - **Borradores Fiscales**: Hojas resumen mensuales listas para cotejar los formularios **IT-1** (ITBIS) e **IR-17** (Retenciones y Retribuciones Complementarias).
 
-### Validación de Identificación Fiscal
-- **RNC (9 dígitos — DGII Módulo 11)**: Se multiplican los primeros 8 dígitos por los pesos `[7, 9, 8, 6, 5, 4, 3, 2]`, se calcula `resto = suma % 11` (si `0` → `2`; si `1` → `1`; en otro caso → `11 - resto`) y se verifica contra el 9.º dígito, más integración opcional con consulta/caché del padrón RNC de la DGII para verificar estado (`ACTIVO`, `SUSPENDIDO`, `DADO DE BAJA`) y régimen (`Ordinario`, `RST`).
+### Validación de Identificación Fiscal y Padrón DGII
+- **RNC (9 dígitos — DGII Módulo 11)**: Se multiplican los primeros 8 dígitos por los pesos `[7, 9, 8, 6, 5, 4, 3, 2]`, se calcula `resto = suma % 11` (si `0` → `2`; si `1` → `1`; en otro caso → `11 - resto`) y se verifica contra el 9.º dígito.
 - **Cédula de Identidad y Electoral (11 dígitos — JCE Luhn Módulo 10)**: Se multiplican los primeros 10 dígitos por pesos alternos `[1, 2, 1, 2, 1, 2, 1, 2, 1, 2]` (restando `9` si el producto supera `9`) y se valida `(10 - (suma % 10)) % 10` contra el 11.º dígito.
+- **Padrón local DGII (`dgii_taxpayers`)**: Caché PostgreSQL sincronizable con el archivo diario de la DGII en formato `TXT` (`|`, `DGII_RNC.TXT`) o `CSV` (`RNC_CONTRIBUYENTES.csv`).
+  - `GET /v1/fiscal/rnc/:rnc`: consulta exacta por RNC/Cédula (`ACTIVO`, `SUSPENDIDO`, `DADO DE BAJA`, régimen y actividad económica).
+  - `GET /v1/fiscal/rnc?q=...`: búsqueda por razón social.
+  - `GET /v1/fiscal/rnc/stats`: total de contribuyentes cargados y modo (`postgresql` / `in-memory`).
+  - `POST /v1/fiscal/rnc/import`: carga/actualización por lotes en JSON (`{ "content": "...", "format": "TXT_PIPE" | "CSV" }`, permiso `fiscal:configure`). *(Nota: hoy la carga del archivo TXT/CSV se hace vía API; la UI web incluye el botón **Buscar DGII** en Clientes para autocompletar.)*
 
 ---
 
