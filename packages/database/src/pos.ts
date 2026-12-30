@@ -2,7 +2,7 @@ import { Money } from '@rubro/core-domain';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
-  inventoryLedger, inventoryLots, items, stockBalances, warehouses,
+  customers, inventoryLedger, inventoryLots, items, stockBalances, warehouses,
   auditLogs, chartOfAccounts, companies, journalEntries, journalEntryLines,
   posCashSessions as sessions, posReceipts as receipts,
 } from './schema/index.js';
@@ -135,7 +135,11 @@ export function posRepository(db: RubroDatabase) {
     },
 
     checkout(sale: Sale, actor: string | undefined, lines: Line[],
-      render: (number: string, company: { legalName: string; taxId: string }) => { ticket58mm: string; ticket80mm: string },
+      render: (
+        number: string,
+        company: { legalName: string; taxId: string },
+        customer?: { legalName: string; taxId: string | null },
+      ) => { ticket58mm: string; ticket80mm: string },
       cart?: CatalogCart) {
       return db.transaction(async tx => {
         const { companyId, sessionId, grandTotal, requestKey } = sale;
@@ -153,6 +157,20 @@ export function posRepository(db: RubroDatabase) {
           }
         }
         if (session.status !== 'OPEN') return 'closed' as const;
+        let customer: { id: string; legalName: string; taxId: string | null } | undefined;
+        if (sale.customerId) {
+          const [found] = await tx.select({
+            id: customers.id,
+            legalName: customers.legalName,
+            taxId: customers.taxId,
+          }).from(customers).where(and(
+            eq(customers.companyId, companyId),
+            eq(customers.id, sale.customerId),
+            eq(customers.isActive, true),
+          )).for('share');
+          if (!found) return 'customer' as const;
+          customer = found;
+        }
         const cost = cart ? await dispatch(tx, sale, cart) : Money.zero();
         if (typeof cost === 'string') return cost;
         const journalTotal = Money.from(grandTotal).add(cost).toFixedInternal();
@@ -174,7 +192,13 @@ export function posRepository(db: RubroDatabase) {
         const journalEntryId = entry!.id;
         await tx.insert(journalEntryLines).values(lines.map(line => ({ ...line, journalEntryId })));
         const [row] = await tx.insert(receipts).values({
-          ...sale, receiptNumber, journalEntryId, ...render(receiptNumber, company!),
+          ...sale,
+          customerId: customer?.id ?? null,
+          customerName: customer?.legalName ?? null,
+          customerTaxId: customer?.taxId ?? null,
+          receiptNumber,
+          journalEntryId,
+          ...render(receiptNumber, company!, customer),
         }).returning();
         if (sale.paymentMethod === 'CASH') {
           await tx.update(sessions).set({
@@ -184,7 +208,15 @@ export function posRepository(db: RubroDatabase) {
         }
         await tx.insert(auditLogs).values({
           companyId, actorUserId: actor, module: 'pos', entityType: 'pos_receipt', entityId: sale.id,
-          action: 'CREATE', metadata: { sessionId, receiptNumber, journalEntryId, grandTotal },
+          action: 'CREATE',
+          metadata: {
+            sessionId,
+            receiptNumber,
+            journalEntryId,
+            grandTotal,
+            customerId: customer?.id ?? null,
+            customerName: customer?.legalName ?? null,
+          },
         });
         return ticket(row!);
       });

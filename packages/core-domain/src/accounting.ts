@@ -394,6 +394,8 @@ export interface ThermalTicketInput {
   rnc: string;
   receiptNumber: string;
   date: string;
+  customerName?: string;
+  customerTaxId?: string;
   items: ThermalTicketItem[];
   subtotal: string;
   taxTotal: string;
@@ -417,11 +419,14 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
     return `${left}${' '.repeat(space)}${right}`.slice(0, cols);
   };
 
+  const customerLabel = (input.customerName?.trim() || 'CONSUMIDOR FINAL').slice(0, cols - 9);
   const lines = [
     center(input.companyName.toUpperCase()),
     center(`RNC: ${input.rnc}`),
     sep,
     lr(`TICKET: ${input.receiptNumber}`, input.date.slice(0, 10)),
+    `CLIENTE: ${customerLabel}`,
+    ...(input.customerTaxId?.trim() ? [`RNC/CED: ${input.customerTaxId.trim()}`.slice(0, cols)] : []),
     sep,
   ];
 

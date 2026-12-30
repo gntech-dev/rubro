@@ -27,6 +27,7 @@ import {
 import Decimal from 'decimal.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
+import { Phase1StoreService } from '../store/phase1-store.service';
 import {
   Phase5StoreService,
   type PosCashSessionRecord,
@@ -40,6 +41,8 @@ export class AccountingService {
   constructor(
     @Inject(Phase5StoreService)
     private readonly store: Phase5StoreService,
+    @Inject(Phase1StoreService)
+    private readonly phase1Store: Phase1StoreService,
     @Inject(DatabaseService)
     private readonly database: DatabaseService,
   ) {}
@@ -483,11 +486,25 @@ export class AccountingService {
     if (d.paymentMethod !== 'CASH') {
       lines[0] = { ...lines[0]!, accountCode: '1102', description: 'Cobro electrónico POS' };
     }
-    const render = (receiptNumber: string, company?: { legalName: string; taxId: string }) => {
+    const render = (
+      receiptNumber: string,
+      company?: { legalName: string; taxId: string },
+      customer?: { legalName: string; taxId?: string | null },
+    ) => {
       const base = {
-        paymentMethod: d.paymentMethod, companyName: company?.legalName ?? d.companyName, rnc: company?.taxId ?? d.rnc, receiptNumber, date: now, items: computedItems,
-        subtotal: subtotal.toFixed(2), taxTotal: taxTotal.toFixed(2), grandTotal: grandTotal.toFixed(2),
-        tendered: tendered.toFixed(2), change: change.toFixed(2),
+        paymentMethod: d.paymentMethod,
+        companyName: company?.legalName ?? d.companyName,
+        rnc: company?.taxId ?? d.rnc,
+        receiptNumber,
+        date: now,
+        customerName: customer?.legalName,
+        customerTaxId: customer?.taxId ?? undefined,
+        items: computedItems,
+        subtotal: subtotal.toFixed(2),
+        taxTotal: taxTotal.toFixed(2),
+        grandTotal: grandTotal.toFixed(2),
+        tendered: tendered.toFixed(2),
+        change: change.toFixed(2),
       };
       return {
         ticket58mm: formatThermalTicket({ ...base, width: '58mm' }),
@@ -496,6 +513,7 @@ export class AccountingService {
     };
     const sale = {
       id: randomUUID(), sessionId: d.sessionId, paymentMethod: d.paymentMethod,
+      customerId: d.customerId ?? null,
       subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), grandTotal: grandTotal.toFixed(4),
       amountTendered: tendered.toFixed(4), changeAmount: change.toFixed(4),
     };
@@ -511,6 +529,7 @@ export class AccountingService {
       })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined);
       if (result === 'catalog') throw new ConflictException('El catálogo cambió. Actualiza la lista y revisa los precios.');
       if (result === 'stock') throw new ConflictException('Existencias insuficientes o almacén no disponible.');
+      if (result === 'customer') throw new BadRequestException('El cliente seleccionado no existe o está inactivo.');
       if (result === 'missing') throw new NotFoundException('Turno no encontrado.');
       if (result === 'closed') throw new BadRequestException('El turno está cerrado.');
       if (result === 'conflict') throw new ConflictException('La clave ya corresponde a otra venta.');
@@ -522,6 +541,14 @@ export class AccountingService {
     }
     if (session.status !== 'OPEN') {
       throw new BadRequestException('La sesión de caja POS ya está cerrada.');
+    }
+    let customer: { id: string; legalName: string; taxId?: string | null } | undefined;
+    if (d.customerId) {
+      const found = this.phase1Store.customers.get(d.customerId);
+      if (!found || found.companyId !== d.companyId || !found.isActive) {
+        throw new BadRequestException('El cliente seleccionado no existe o está inactivo.');
+      }
+      customer = { id: found.id, legalName: found.legalName, taxId: found.taxId ?? null };
     }
 
     const receiptNumber = this.store.nextReceiptNumber();
@@ -537,8 +564,16 @@ export class AccountingService {
     }
 
     const receipt: PosReceiptRecord = {
-      ...sale, companyId: d.companyId, receiptNumber, items: computedItems,
-      ...render(receiptNumber), journalEntryId: journalEntry.id, createdAt: now,
+      ...sale,
+      customerId: customer?.id ?? null,
+      customerName: customer?.legalName ?? null,
+      customerTaxId: customer?.taxId ?? null,
+      companyId: d.companyId,
+      receiptNumber,
+      items: computedItems,
+      ...render(receiptNumber, undefined, customer),
+      journalEntryId: journalEntry.id,
+      createdAt: now,
     };
     this.store.posReceipts.set(receipt.id, receipt);
     return receipt;

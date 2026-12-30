@@ -38,6 +38,9 @@ export interface PosReceiptRecord {
   id: string;
   companyId: string;
   sessionId: string;
+  customerId?: string | null;
+  customerName?: string | null;
+  customerTaxId?: string | null;
   receiptNumber: string;
   paymentMethod: 'CASH' | 'CARD' | 'TRANSFER';
   subtotal: string;

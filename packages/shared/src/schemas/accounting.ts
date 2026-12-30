@@ -99,6 +99,7 @@ export const posCheckoutLineSchema = z.object({
 
 export const posCheckoutSchema = z.object({
   warehouseId: z.string().uuid().optional(),
+  customerId: z.string().uuid().nullable().optional(),
   companyId: z.string().min(1),
   sessionId: z.string().min(1),
   paymentMethod: z.enum(['CASH', 'CARD', 'TRANSFER']).default('CASH'),

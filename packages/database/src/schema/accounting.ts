@@ -19,6 +19,7 @@ import {
   journalSourceTypeEnum,
   normalBalanceEnum,
 } from './enums.js';
+import { customers } from './customers.js';
 import { companies } from './identity.js';
 
 export const chartOfAccounts = pgTable(
@@ -118,6 +119,9 @@ export const posReceipts = pgTable(
       .notNull()
       .references(() => posCashSessions.id, { onDelete: 'restrict' }),
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
+    customerName: varchar('customer_name', { length: 160 }),
+    customerTaxId: varchar('customer_tax_id', { length: 20 }),
     requestKey: varchar('request_key', { length: 128 }),
     requestHash: varchar('request_hash', { length: 64 }),
     receiptNumber: varchar('receipt_number', { length: 32 }).notNull(),
@@ -135,5 +139,6 @@ export const posReceipts = pgTable(
   (table) => [
     uniqueIndex('pos_receipts_company_num_uq').on(table.companyId, table.receiptNumber),
     uniqueIndex('pos_receipts_request_uq').on(table.companyId, table.requestKey),
+    index('pos_receipts_company_customer_idx').on(table.companyId, table.customerId),
   ],
 );
