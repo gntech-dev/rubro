@@ -125,6 +125,12 @@ describe('POS-03 Authorized discounts', () => {
       taxTotal: '31.4500',
       grandTotal: '206.1900',
     });
+    expect(okRes.json().items.map((line: { lineTax: string }) => line.lineTax)).toEqual(['16.20', '15.25']);
+    const denied = await app.inject({
+      method: 'POST', url: '/v1/accounting/pos/receipts/' + receipt.receiptNumber + '/return-preview',
+      headers: { 'x-rubro-role': 'CASHIER' }, payload: { lineIndex: 0, quantity: 1 },
+    });
+    expect(denied.statusCode).toBe(403);
     expect(receipt.ticket58mm).toContain('DESCUENTO');
     expect(receipt.ticket80mm).toContain('Promoción apertura');
     expect(receipt.ticket80mm).toContain('ADMIN');

@@ -196,6 +196,18 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     await request(turn + '/close', { countedCashDop: '6222' });
     await app.close();
     app = await start();
+    const preview = pos + 'receipts/' + product.receiptNumber + '/return-preview';
+    const one = { lineIndex: 0, quantity: 1 };
+    expect(await request(preview, one)).toMatchObject({
+      preview: true, subtotal: '100.00', taxTotal: '18.00', grandTotal: '118.00',
+    });
+    await request(preview, { ...one, quantity: 3 }, undefined, 400);
+    await request(preview, { ...one, lineIndex: 1 }, undefined, 400);
+    token = other.token;
+    await request(preview, one, undefined, 404);
+    token = cashier.token;
+    expect(await request(pos + 'receipts/' + product.receiptNumber)).toEqual(product);
+    expect(await request('accounting/journal-entries?companyId=default-company')).toHaveLength(journals.length);
     expect((await request('inventory/balances' + filter))[0].quantityOnHand).toBe('1.0000');
     const ledger = await request('inventory/kardex' + filter);
     expect(ledger.filter((m: { movementType: string }) => m.movementType === 'SALE_DISPATCH')).toHaveLength(1);

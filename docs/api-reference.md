@@ -156,3 +156,11 @@ Bajo `/v1/accounting/pos/` se requiere PostgreSQL, usuario autenticado y permiso
 En `POST /v1/accounting/pos/checkout`, envíe `Idempotency-Key` y, en cada línea, `itemId`, `sku`, `name`, `quantity`, `unitPrice`, `priceIncludesTax` y `taxRatePercent`. Para productos incluya también `warehouseId` en el cuerpo de la venta. Agrupe cada artículo en una sola línea. Se requiere PostgreSQL.
 
 La API valida los datos contra el catálogo activo y rechaza precios desactualizados o existencias insuficientes con HTTP 409. La misma transacción registra ticket, asiento, salida a costo promedio, lotes y arqueo. Los lotes con fecha de vencimiento más próxima se consumen primero. Los servicios no generan salidas. El flujo anterior de líneas libres sin identificadores sigue disponible para compatibilidad y no modifica inventario.
+
+### Vista previa de devolución POS
+
+Envía `POST /v1/accounting/pos/receipts/:number/return-preview` con `{"lineIndex":0,"quantity":1}`. Requiere usuario autenticado OWNER o ADMIN con permiso de caja. Solo se consultan tickets propios, incluso de turnos cerrados. El índice comienza en cero y la cantidad es entera positiva.
+
+Responde 201 con `preview: true`, número de ticket, índice, cantidad y los importes decimales `subtotal`, `taxTotal`, `grandTotal` y `discount`. El subtotal ya incluye el descuento. Se prorratean los importes originales, sin consultar precios actuales. La consulta no registra devoluciones ni modifica saldos.
+
+Una cantidad superior a la vendida o línea inexistente devuelve 400. Un rol sin autorización devuelve 403 y un ticket ajeno o inexistente devuelve 404. Los tickets sin `items[].lineTax` o con cantidades fraccionarias devuelven 409 al consultar esa línea.

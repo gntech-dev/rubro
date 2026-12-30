@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- POS-06 en curso. Los tickets nuevos conservan el ITBIS por línea para consultar devoluciones por API. La consulta no devuelve dinero.
 - POS-05 permite suspender y retomar ventas por cajero, revisar precios e impuestos actualizados y comprobar existencias antes de cobrar. Requiere la migración 0011.
 
 Selección de cambios posteriores a la primera versión. Consulta la [comparación completa](https://github.com/gntech-dev/rubro/compare/v0.1.0...main).

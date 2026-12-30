@@ -111,6 +111,8 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] Carrito, cantidades, ITBIS, apertura, cobro por efectivo, tarjeta o transferencia, devuelta y arqueo.
 - [x] Tickets de 58 y 80 mm, reimpresión desde el navegador y recuperación de cobros pendientes.
 - [x] Fotos, categorías, selección de cliente, descuentos autorizados, ventas suspendidas y pagos mixtos.
+- [x] Vista previa por API del importe a devolver por línea en tickets nuevos con cantidades enteras.
+- [ ] Confirmar devoluciones y anulaciones con reversión de pagos, asiento e inventario.
 - [ ] NCF y e-CF desde la caja, impresión directa ESC/POS y conciliación por método de pago.
 
 ### 3. Operación sin conexión
