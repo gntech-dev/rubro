@@ -23,6 +23,9 @@ type Ticket = {
   customerId?: string | null;
   customerName?: string | null;
   customerTaxId?: string | null;
+  discountTotal?: string;
+  discountReason?: string | null;
+  discountAuthorizedByName?: string | null;
 };
 type Pending = { key: string; body: Record<string, unknown> };
 type Panel = 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
@@ -30,21 +33,24 @@ const base = '/v1/accounting/pos/';
 const payments = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia' };
 const format = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (cents: number) => 'RD$' + format.format(cents / 100);
-const cents = (value: string) => Math.round(Number(value) * 100);
+const cents = (value: string) => Math.round(Number(value || 0) * 100);
 const rate = (item: Item) => ({ STANDARD: 18, REDUCED: 16, EXEMPT: 0, ZERO: 0 })[item.taxCategory];
 const tidy = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-function price(item: Item, qty: number) {
-  const amount = Math.round(Math.round(Number(item.unitPrice) * 10000) * qty / 100);
+function price(item: Item, qty: number, discountCents = 0) {
+  const gross = Math.round(Math.round(Number(item.unitPrice) * 10000) * qty / 100);
+  const appliedDiscount = Math.min(Math.max(0, discountCents), gross);
+  const amount = gross - appliedDiscount;
   const net = item.priceIncludesTax ? Math.round(amount * 100 / (100 + rate(item))) : amount;
   const tax = item.priceIncludesTax ? amount - net : Math.round(net * rate(item) / 100);
-  return { net, tax, total: net + tax };
+  return { gross, discount: appliedDiscount, net, tax, total: net + tax };
 }
 
 export default function PointOfSale() {
   const { session, companyId } = useAuthSession();
   const allowed = ['OWNER', 'ADMIN', 'CASHIER'].includes(session?.role ?? '');
   const canCreateCustomer = ['OWNER', 'ADMIN', 'SALES'].includes(session?.role ?? '');
+  const canAuthorizeDiscount = ['OWNER', 'ADMIN'].includes(session?.role ?? '');
   const storage = 'rubro.pos.' + companyId + '.' + session?.user.id;
   const [register, setRegister] = useState('CAJA-01');
   const [shift, setShift] = useState<Shift | null>(null);
@@ -55,6 +61,8 @@ export default function PointOfSale() {
   const [customerId, setCustomerId] = useState('');
   const [balances, setBalances] = useState<Balance[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [discounts, setDiscounts] = useState<Record<string, string>>({});
+  const [discountReason, setDiscountReason] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
   const [method, setMethod] = useState<keyof typeof payments>('CASH');
@@ -76,9 +84,12 @@ export default function PointOfSale() {
   const available = (item: Item) => item.itemType === 'SERVICE' ? Infinity : stock.get(item.id) ?? 0;
   const lines = items.filter(i => cart[i.id]).map(item => {
     const qty = cart[item.id]!;
-    return { item, qty, ...price(item, qty) };
+    const rawDiscount = canAuthorizeDiscount ? (discounts[item.id] ?? '') : '';
+    const discountCents = rawDiscount && !Number.isNaN(Number(rawDiscount)) ? cents(rawDiscount) : 0;
+    return { item, qty, rawDiscount, ...price(item, qty, discountCents) };
   });
   const count = lines.reduce((n, l) => n + l.qty, 0);
+  const discountTotal = lines.reduce((n, l) => n + l.discount, 0);
   const total = lines.reduce((n, l) => n + l.total, 0);
   const tax = lines.reduce((n, l) => n + l.tax, 0);
   const commercialCategories = Array.from(
@@ -183,7 +194,7 @@ export default function PointOfSale() {
       throw e;
     }
     localStorage.removeItem(storage + '.pending');
-    setPending(null); setReceipt(ticket); setNumber(ticket.receiptNumber); setCart({}); setCustomerId('');
+    setPending(null); setReceipt(ticket); setNumber(ticket.receiptNumber); setCart({}); setDiscounts({}); setDiscountReason(''); setCustomerId('');
     setPanel('ticket');
     await reload(shift?.registerCode ?? register);
   }
@@ -199,14 +210,20 @@ export default function PointOfSale() {
       }));
       setPanel(null); setNotice(active ? 'Turno recuperado.' : 'Caja abierta.');
     } else if (panel === 'pay' && shift && !pending) {
+      if (discountTotal > 0 && discountReason.trim().length < 3) {
+        throw new Error('Indica un motivo de al menos 3 caracteres para aplicar el descuento.');
+      }
       const body = {
         companyId, sessionId: shift.id, warehouseId: warehouse || undefined,
         customerId: customerId || undefined,
         paymentMethod: method,
         amountTendered: method === 'CASH' ? amount : (total / 100).toFixed(2),
-        items: lines.map(({ item: i, qty }) => ({
+        ...(discountTotal > 0 ? { discountReason: discountReason.trim() } : {}),
+        items: lines.map(({ item: i, qty, discount }) => ({
           itemId: i.id, sku: i.sku, name: i.name, quantity: String(qty),
-          unitPrice: i.unitPrice, taxRatePercent: String(rate(i)), priceIncludesTax: i.priceIncludesTax,
+          unitPrice: i.unitPrice,
+          ...(discount > 0 ? { discountAmount: (discount / 100).toFixed(2) } : {}),
+          taxRatePercent: String(rate(i)), priceIncludesTax: i.priceIncludesTax,
         })),
       };
       const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
@@ -284,7 +301,8 @@ export default function PointOfSale() {
       </section>
       <aside className="pos-cart">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-          <h2>Venta actual · {count}</h2><button disabled={!count || !!pending} onClick={() => setCart({})}>Vaciar</button>
+          <h2>Venta actual · {count}</h2>
+          <button disabled={!count || !!pending} onClick={() => { setCart({}); setDiscounts({}); setDiscountReason(''); }}>Vaciar</button>
         </div>
         <div className="border-b border-slate-100 py-3">
           <div className="mb-1 flex items-center justify-between gap-2">
@@ -312,19 +330,57 @@ export default function PointOfSale() {
         {!lines.length && <div className="py-12 text-center text-slate-500">
           <svg className="mx-auto mb-3 text-slate-400" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
           {shift ? 'Selecciona o escanea un artículo.' : 'Abre una caja para empezar a vender.'}</div>}
-        {lines.map(({item:i,qty,total:t}) => <div key={i.id} className="border-b border-slate-100 py-4">
+        {lines.map(({item:i,qty,rawDiscount,gross,discount,total:t}) => <div key={i.id} className="border-b border-slate-100 py-4">
           <div className="flex justify-between gap-2 font-semibold"><span className="min-w-0 break-words">{i.name}</span>{money(t)}</div>
           <div className="mt-2 flex items-center gap-3"><button aria-label={'Restar ' + i.name} disabled={!!pending} onClick={() => change(i,-1)}>−</button>
             {qty}<button aria-label={'Sumar ' + i.name} disabled={!!pending || qty >= available(i)} onClick={() => change(i,1)}>+</button>
             <span className="ml-auto text-xs text-slate-500">{rate(i)}% ITBIS</span></div>
+          {canAuthorizeDiscount ? (
+            <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+              <label htmlFor={'desc-' + i.id} className="whitespace-nowrap">Desc. RD$</label>
+              <input
+                id={'desc-' + i.id}
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                max={(gross / 100).toFixed(2)}
+                disabled={!!pending}
+                placeholder="0.00"
+                value={rawDiscount}
+                onChange={e => setDiscounts(prev => ({ ...prev, [i.id]: e.target.value }))}
+                className="w-24 rounded border border-slate-300 px-2 py-0.5 text-right text-xs"
+              />
+              {discount > 0 && <span className="text-[11px] font-medium text-amber-700">−{money(discount)}</span>}
+            </div>
+          ) : null}
         </div>)}
+        {discountTotal > 0 && (
+          <div className="mt-3">
+            <label htmlFor="pos-discount-reason" className="block text-xs font-semibold text-slate-600">Motivo del descuento *</label>
+            <input
+              id="pos-discount-reason"
+              required
+              minLength={3}
+              maxLength={240}
+              disabled={!!pending}
+              placeholder="Ej. Promoción o cliente frecuente"
+              value={discountReason}
+              onChange={e => setDiscountReason(e.target.value)}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+            />
+          </div>
+        )}
         <div className="mt-5 space-y-2 text-slate-600">
+          {discountTotal > 0 && (
+            <div className="flex justify-between text-amber-800">Descuento<span>−{money(discountTotal)}</span></div>
+          )}
           <div className="flex justify-between">Subtotal<span>{money(total-tax)}</span></div>
           <div className="flex justify-between">ITBIS<span>{money(tax)}</span></div>
           <div className="flex justify-between py-2 text-xl font-bold text-slate-950">Total<span>{money(total)}</span></div>
         </div>
         <button className="primary w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>Cobrar</button>
-        <p className="mt-3 text-center text-xs text-slate-500">Ticket interno · Sin valor fiscal</p>
+        <p className="mt-3 text-center text-xs text-slate-500">Ticket interno · Sin valor fiscal{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
       </aside>
     </div>
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>
@@ -338,6 +394,12 @@ export default function PointOfSale() {
           <p className="text-xs text-slate-600">
             Cliente: <strong>{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'}</strong>
           </p>
+          {discountTotal > 0 && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Descuento autorizado: <strong>−{money(discountTotal)}</strong>
+              {discountReason.trim() ? ` · ${discountReason.trim()}` : ''}
+            </p>
+          )}
           <div className="flex flex-wrap gap-1">{(Object.keys(payments) as Array<keyof typeof payments>).map(m =>
             <button key={m} type="button" aria-pressed={method===m} onClick={() => setMethod(m)}>{payments[m]}</button>)}</div>
           {method !== 'CASH' && <p>Confirma el pago en tu banco o terminal antes de registrarlo aquí.</p>}
@@ -354,6 +416,13 @@ export default function PointOfSale() {
             Cliente: <strong>{receipt.customerName || 'Consumidor final'}</strong>
             {receipt.customerTaxId ? ` · RNC/Cédula: ${receipt.customerTaxId}` : ''}
           </p>
+          {Number(receipt.discountTotal ?? 0) > 0 && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Descuento: <strong>−{money(cents(receipt.discountTotal!))}</strong>
+              {receipt.discountReason ? ` · ${receipt.discountReason}` : ''}
+              {receipt.discountAuthorizedByName ? ` · Aut.: ${receipt.discountAuthorizedByName}` : ''}
+            </p>
+          )}
           <div className="flex gap-2">{[false,true].map(w => <button key={String(w)} type="button" aria-pressed={w===wide} onClick={() => setWide(w)}>{w?'80':'58'} mm</button>)}</div>
           <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}SIN VALOR FISCAL</pre>
           <button type="button" onClick={() => window.print()}>Imprimir</button>

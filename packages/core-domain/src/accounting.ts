@@ -396,6 +396,9 @@ export interface ThermalTicketInput {
   date: string;
   customerName?: string;
   customerTaxId?: string;
+  discountTotal?: string;
+  discountReason?: string;
+  discountAuthorizedByName?: string;
   items: ThermalTicketItem[];
   subtotal: string;
   taxTotal: string;
@@ -436,8 +439,18 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
     lines.push(lr(qtyLabel, priceLabel));
   }
 
+  const discountAmount = Number(input.discountTotal ?? 0);
+  lines.push(sep);
+  if (discountAmount > 0) {
+    lines.push(lr('DESCUENTO', `-RD$${discountAmount.toFixed(2)}`));
+    if (input.discountReason?.trim()) {
+      lines.push(`MOTIVO: ${input.discountReason.trim()}`.slice(0, cols));
+    }
+    if (input.discountAuthorizedByName?.trim()) {
+      lines.push(`AUT: ${input.discountAuthorizedByName.trim()}`.slice(0, cols));
+    }
+  }
   lines.push(
-    sep,
     lr('SUBTOTAL', `RD$${Number(input.subtotal).toFixed(2)}`),
     lr('ITBIS', `RD$${Number(input.taxTotal).toFixed(2)}`),
     lr('TOTAL', `RD$${Number(input.grandTotal).toFixed(2)}`),

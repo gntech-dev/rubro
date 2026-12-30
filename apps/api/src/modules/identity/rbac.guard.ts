@@ -32,7 +32,12 @@ export class RbacGuard implements CanActivate {
 
     const request = context
       .switchToHttp()
-      .getRequest<{ actorUserId?: string; headers?: Record<string, string | string[] | undefined> }>();
+      .getRequest<{
+        actorUserId?: string;
+        actorRole?: CompanyRole;
+        actorUserName?: string;
+        headers?: Record<string, string | string[] | undefined>;
+      }>();
 
     const enforceAuth = process.env.RUBRO_ENFORCE_AUTH === 'true';
 
@@ -47,6 +52,8 @@ export class RbacGuard implements CanActivate {
           );
         }
         request.actorUserId = session.user.id;
+        request.actorRole = session.role;
+        request.actorUserName = session.user.name;
         return true;
       }
     }
@@ -76,6 +83,8 @@ export class RbacGuard implements CanActivate {
       );
     }
 
+    request.actorRole = normalizedRole;
+    request.actorUserName = normalizedRole;
     return true;
   }
 }

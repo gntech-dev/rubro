@@ -94,6 +94,7 @@ export const posCheckoutLineSchema = z.object({
   name: z.string().trim().min(1).max(160),
   quantity: z.string().regex(/^\d+(\.\d{1,4})?$/).default('1'),
   unitPrice: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  discountAmount: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
   taxRatePercent: z.string().regex(/^\d+(\.\d{1,4})?$/).default('18'),
 });
 
@@ -104,6 +105,7 @@ export const posCheckoutSchema = z.object({
   sessionId: z.string().min(1),
   paymentMethod: z.enum(['CASH', 'CARD', 'TRANSFER']).default('CASH'),
   amountTendered: z.string().regex(/^\d+(\.\d{1,4})?$/),
+  discountReason: z.string().trim().max(240).optional(),
   companyName: z.string().trim().max(120).default('Rubro Demo SRL'),
   rnc: z.string().trim().max(20).default('130123456'),
   items: z.array(posCheckoutLineSchema).min(1),

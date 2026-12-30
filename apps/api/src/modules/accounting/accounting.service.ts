@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   DO_STANDARD_CHART_OF_ACCOUNTS,
   buildPaymentJournalLines,
@@ -424,7 +424,7 @@ export class AccountingService {
     return session;
   }
 
-  async posCheckout(rawBody: unknown, actor?: string, key?: string) {
+  async posCheckout(rawBody: unknown, actor?: string, key?: string, actorRole?: string, actorUserName?: string) {
     const parsed = posCheckoutSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Checkout POS inválido', issues: parsed.error.issues });
@@ -443,28 +443,56 @@ export class AccountingService {
     }
     let subtotal = new Decimal(0);
     let taxTotal = new Decimal(0);
+    let discountTotal = new Decimal(0);
     const computedItems = d.items.map((item) => {
       const qty = new Decimal(item.quantity);
       if (qty.lte(0)) throw new BadRequestException('Cantidad inválida.');
       const price = new Decimal(item.unitPrice);
       const amount = qty.times(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      const rawDiscount = item.discountAmount ? new Decimal(item.discountAmount) : new Decimal(0);
+      const lineDiscount = rawDiscount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      if (lineDiscount.lt(0) || lineDiscount.gt(amount)) {
+        throw new BadRequestException(
+          `El descuento de "${item.name}" (${lineDiscount.toFixed(2)}) no puede superar el importe de la línea (${amount.toFixed(2)}).`,
+        );
+      }
+      const discountedAmount = amount.minus(lineDiscount);
       const lineSub = item.priceIncludesTax
-        ? amount.times(100).dividedBy(new Decimal(item.taxRatePercent).plus(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-        : amount;
-      const lineTax = item.priceIncludesTax ? amount.minus(lineSub)
+        ? discountedAmount.times(100).dividedBy(new Decimal(item.taxRatePercent).plus(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : discountedAmount;
+      const lineTax = item.priceIncludesTax ? discountedAmount.minus(lineSub)
         : lineSub.times(item.taxRatePercent).dividedBy(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
       subtotal = subtotal.plus(lineSub);
       taxTotal = taxTotal.plus(lineTax);
+      discountTotal = discountTotal.plus(lineDiscount);
       return {
         ...(item.itemId ? { itemId: item.itemId, warehouseId: d.warehouseId, priceIncludesTax: !!item.priceIncludesTax } : {}),
         sku: item.sku,
         name: item.name,
         quantity: qty.toString(),
         unitPrice: price.toFixed(2),
+        ...(lineDiscount.gt(0) ? { discountAmount: lineDiscount.toFixed(2) } : {}),
         taxRatePercent: item.taxRatePercent,
         lineTotal: lineSub.toFixed(2),
       };
     });
+
+    const hasDiscount = discountTotal.gt(0);
+    const discountReason = d.discountReason?.trim() || undefined;
+    if (hasDiscount) {
+      if (!actorRole || !['OWNER', 'ADMIN'].includes(actorRole)) {
+        throw new ForbiddenException(
+          'Los descuentos requieren autorización de un administrador o propietario.',
+        );
+      }
+      if (!discountReason || discountReason.length < 3) {
+        throw new BadRequestException(
+          'Indica un motivo de al menos 3 caracteres para aplicar el descuento.',
+        );
+      }
+    }
+    const discountAuthorizedBy = hasDiscount ? (actor ?? null) : null;
+    const discountAuthorizedByName = hasDiscount ? (actorUserName?.trim() || actorRole || 'ADMIN') : null;
 
     const grandTotal = subtotal.plus(taxTotal);
     const tendered = new Decimal(d.amountTendered);
@@ -499,6 +527,9 @@ export class AccountingService {
         date: now,
         customerName: customer?.legalName,
         customerTaxId: customer?.taxId ?? undefined,
+        discountTotal: discountTotal.toFixed(2),
+        discountReason: hasDiscount ? discountReason : undefined,
+        discountAuthorizedByName: discountAuthorizedByName ?? undefined,
         items: computedItems,
         subtotal: subtotal.toFixed(2),
         taxTotal: taxTotal.toFixed(2),
@@ -514,6 +545,10 @@ export class AccountingService {
     const sale = {
       id: randomUUID(), sessionId: d.sessionId, paymentMethod: d.paymentMethod,
       customerId: d.customerId ?? null,
+      discountTotal: discountTotal.toFixed(4),
+      discountReason: hasDiscount ? discountReason ?? null : null,
+      discountAuthorizedBy,
+      discountAuthorizedByName,
       subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), grandTotal: grandTotal.toFixed(4),
       amountTendered: tendered.toFixed(4), changeAmount: change.toFixed(4),
     };

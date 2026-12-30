@@ -216,6 +216,9 @@ export function posRepository(db: RubroDatabase) {
             grandTotal,
             customerId: customer?.id ?? null,
             customerName: customer?.legalName ?? null,
+            discountTotal: sale.discountTotal ?? '0.0000',
+            discountReason: sale.discountReason ?? null,
+            discountAuthorizedBy: sale.discountAuthorizedBy ?? null,
           },
         });
         return ticket(row!);
