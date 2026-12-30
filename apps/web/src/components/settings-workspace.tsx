@@ -1,10 +1,12 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
+import { QueryTabSync } from './query-tab-sync';
 
 type SettingsTab = 'company' | 'branches' | 'members' | 'certificates';
+const VALID_SETTINGS_TABS: readonly SettingsTab[] = ['company', 'branches', 'members', 'certificates'];
 
 interface CompanyView {
   electronicInvoicingEnabled: boolean;
@@ -213,6 +215,9 @@ export function SettingsWorkspace() {
       title="Configuración de la Empresa"
       subtitle="Datos fiscales, sucursales, usuarios con acceso y certificado digital DGII (.p12)."
     >
+      <Suspense fallback={null}>
+        <QueryTabSync validTabs={VALID_SETTINGS_TABS} onSelectTab={setTab} />
+      </Suspense>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
           {(

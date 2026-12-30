@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Reorganizado el menú lateral (`AppShell`) en los 6 grupos funcionales (`Ventas`, `Inventario`, `Compras`, `Finanzas`, `Fiscal y DGII` y `Configuración`) más `Principal` (`Resumen`), con soporte `?tab=` (`QueryTabSync`) para abrir directamente cada pestaña real y resaltado activo exacto. No requiere migración de base de datos.
 - Eliminado el NCF/`e-NCF` duplicado en el pie del ticket térmico (`/pos`) y en el PDF tamaño Carta (`invoice-pdf.service.ts`); el PDF tamaño Carta también adopta fecha `DD-MM-YYYY`, condición de venta, tabla `CÓDIGO`/`DESCRIPCIÓN`/`CANT.`/`PRECIO`/`ITBIS`/`TOTAL`, totales `SUB-TOTAL`/`DESCUENTO`/`ITBIS`/`A PAGAR` y pie `Gracias por Preferirnos`. No requiere migración de base de datos.
 - Formato de ticket térmico `58mm`/`80mm` actualizado según factura de referencia comercial RD (encabezado centrado con dirección/teléfono/`RNC-`, tipo y condición de venta, `No.:` y `NCF:`/`e-NCF:`, hora y fecha `DD-MM-YYYY`, `VENDED.:`/`CAJA`, tabla de 2 líneas `CODIGO`/`CANT.`/`PRECIO`/`TOTAL`, totales alineados a la derecha `SUB-TOTAL`, `DESCUENTO`, `ITBIS`, `A PAGAR`, métodos, `DEVUELTA` y pie centrado). No requiere migración de base de datos.
 - `POS-07` completa la firma XMLDSig (RSA-SHA256) y transmisión e-CF (`POST /v1/fiscal/invoices/:id/transmit`, `GET /v1/fiscal/invoices/:id/submissions`, `GET /v1/fiscal/submissions`) reutilizando la factura existente sin reservar otra secuencia, preservando `ISSUED_PENDING_DGII` ante fallos o `En Proceso`. No requiere migración de base de datos adicional.
