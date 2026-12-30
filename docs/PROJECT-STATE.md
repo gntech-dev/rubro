@@ -9,13 +9,14 @@ Corte funcional del 30 de diciembre de 2026, hasta [PR #41](https://github.com/g
 | Compras | [#38](https://github.com/gntech-dev/rubro/pull/38) y [#39](https://github.com/gntech-dev/rubro/pull/39). Órdenes, aprobación, recepciones, costos, facturas, auditoría, cuentas por pagar y lectura desde 606. [Prueba PostgreSQL](../apps/api/test/purchasing-postgres.test.ts). |
 | Caja | [#40](https://github.com/gntech-dev/rubro/pull/40). Turnos, tickets, asiento, cierre, aislamiento por cajero y reintentos con clave. [Repositorio POS](../packages/database/src/pos.ts). |
 | Mostrador | [#41](https://github.com/gntech-dev/rubro/pull/41). [Pantalla /pos](../apps/web/src/app/pos/page.tsx), catálogo, carrito, salida de inventario y reimpresión. [Prueba PostgreSQL](../apps/api/test/pos-postgres.test.ts). |
-| Catálogo POS (POS-01) | Rama `feat/pos-01-catalogo`. Categorías comerciales (`category`) separadas de `taxCategory`, URLs seguras de imagen (`imageUrl`) con alternativa visual, edición en Ventas → Catálogo y filtros dinámicos en `/pos`. [Migración 0007](../packages/database/drizzle/0007_young_shinobi_shaw.sql). |
+| Catálogo POS (POS-01) | Rama `feat/pos-01-catalogo` ([#43](https://github.com/gntech-dev/rubro/pull/43)). Categorías comerciales (`category`) separadas de `taxCategory`, URLs seguras de imagen (`imageUrl`) con alternativa visual, edición en Ventas → Catálogo y filtros dinámicos en `/pos`. [Migración 0007](../packages/database/drizzle/0007_young_shinobi_shaw.sql). |
+| Cliente en POS (POS-02) | Rama `feat/pos-02-cliente`. Selector de cliente existente o **Consumidor final** en `/pos`, enlace condicional a `/ventas` según permiso `customers:write`, validación en API/PostgreSQL, snapshot `customer_id`/`customer_name`/`customer_tax_id` en `pos_receipts` e impresión en tickets `58mm`/`80mm` y reimpresión. [Migración 0008](../packages/database/drizzle/0008_absent_romulus.sql). |
 
 [CI del PR #41](https://github.com/gntech-dev/rubro/actions/runs/52677565630) pasó con Node 22 y PostgreSQL 16. Se ejecutaron 101 pruebas generales y dos de PostgreSQL por separado. En Chromium se probó efectivo, recuperación de un cobro cuya respuesta se perdió y salida PDF de 58 y 80 mm. No se validó hardware físico ni se certificó el cumplimiento fiscal.
 
 ## Límites del corte
 
-- La última migración revisada es [0007](../packages/database/drizzle/0007_young_shinobi_shaw.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
+- La última migración revisada es [0008](../packages/database/drizzle/0008_absent_romulus.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
 - El despliegue usado para las pruebas fue temporal. No dependas de sus procesos, credenciales, archivos ni datos. No hay evidencia aquí de un despliegue de producción.
 - La cobertura anterior se limita a los flujos indicados. Revisa los [pendientes](KNOWN-ISSUES.md) antes de ampliar el alcance.
 

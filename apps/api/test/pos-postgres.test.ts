@@ -69,6 +69,13 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     await request(checkout, { ...sale, paymentMethod: 'CARD', amountTendered: '811' }, randomUUID(), 400);
     const card = await request(checkout, { ...sale, paymentMethod: 'CARD', amountTendered: '812' }, randomUUID());
     expect(card.receiptNumber).not.toBe(a.receiptNumber);
+    const customer = await request('customers', { companyId, legalName: 'Cliente POS SRL', taxId: '101001577' });
+    await request(checkout, { ...sale, customerId: randomUUID() }, randomUUID(), 400);
+    const linkedKey = randomUUID();
+    const linked = await request(checkout, { ...sale, customerId: customer.id, paymentMethod: 'CARD', amountTendered: '812' }, linkedKey);
+    expect(linked).toMatchObject({ customerId: customer.id, customerName: 'Cliente POS SRL', customerTaxId: '101001577' });
+    expect(linked.ticket80mm).toContain('Cliente POS SRL');
+    expect(await request(pos + 'receipts/' + linked.receiptNumber)).toEqual(linked);
     expect(await request(pos + 'sessions/active?registerCode=caja-01')).toMatchObject({
       id: session.id, cashSalesDop: '812.0000', expectedCashDop: '5812.0000',
     });

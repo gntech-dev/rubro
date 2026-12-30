@@ -12,9 +12,18 @@ type Item = {
   priceIncludesTax: boolean; isActive: boolean;
 };
 type Warehouse = { id: string; name: string; isActive: boolean; isDefault: boolean };
+type Customer = { id: string; legalName: string; taxId?: string | null; isActive: boolean };
 type Balance = { itemId: string; warehouseId: string; quantityOnHand: string };
 type Shift = { id: string; registerCode: string; expectedCashDop: string; differenceDop?: string };
-type Ticket = { receiptNumber: string; ticket58mm: string; ticket80mm: string; changeAmount: string };
+type Ticket = {
+  receiptNumber: string;
+  ticket58mm: string;
+  ticket80mm: string;
+  changeAmount: string;
+  customerId?: string | null;
+  customerName?: string | null;
+  customerTaxId?: string | null;
+};
 type Pending = { key: string; body: Record<string, unknown> };
 type Panel = 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
 const base = '/v1/accounting/pos/';
@@ -35,12 +44,15 @@ function price(item: Item, qty: number) {
 export default function PointOfSale() {
   const { session, companyId } = useAuthSession();
   const allowed = ['OWNER', 'ADMIN', 'CASHIER'].includes(session?.role ?? '');
+  const canCreateCustomer = ['OWNER', 'ADMIN', 'SALES'].includes(session?.role ?? '');
   const storage = 'rubro.pos.' + companyId + '.' + session?.user.id;
   const [register, setRegister] = useState('CAJA-01');
   const [shift, setShift] = useState<Shift | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouse, setWarehouse] = useState('');
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customerId, setCustomerId] = useState('');
   const [balances, setBalances] = useState<Balance[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
@@ -98,18 +110,23 @@ export default function PointOfSale() {
 
   async function reload(code: string) {
     const suffix = '?companyId=' + encodeURIComponent(companyId);
-    const [products, locations, quantities, active] = await Promise.all([
+    const [products, locations, quantities, active, directory] = await Promise.all([
       apiGet<Item[]>('/v1/items' + suffix),
       apiGet<Warehouse[]>('/v1/inventory/warehouses' + suffix),
       apiGet<Balance[]>('/v1/inventory/balances' + suffix),
       apiGet<Shift>(base + 'sessions/active?registerCode=' + encodeURIComponent(code))
         .catch(e => { if (e instanceof ApiRequestError && e.status === 404) return null; throw e; }),
+      apiGet<Customer[]>('/v1/customers' + suffix)
+        .catch(e => { if (e instanceof ApiRequestError && e.status === 403) return []; throw e; }),
     ]);
     setItems(products.filter(i => i.isActive));
     const activeWh = locations.filter(w => w.isActive);
     setWarehouses(activeWh);
     setWarehouse(old => activeWh.some(w => w.id === old) ? old :
       (activeWh.find(w => w.isDefault) ?? activeWh[0])?.id ?? '');
+    const activeCustomers = directory.filter(c => c.isActive);
+    setCustomers(activeCustomers);
+    setCustomerId(old => old && activeCustomers.some(c => c.id === old) ? old : '');
     setBalances(quantities);
     setShift(active);
     return active;
@@ -166,7 +183,7 @@ export default function PointOfSale() {
       throw e;
     }
     localStorage.removeItem(storage + '.pending');
-    setPending(null); setReceipt(ticket); setNumber(ticket.receiptNumber); setCart({});
+    setPending(null); setReceipt(ticket); setNumber(ticket.receiptNumber); setCart({}); setCustomerId('');
     setPanel('ticket');
     await reload(shift?.registerCode ?? register);
   }
@@ -183,7 +200,9 @@ export default function PointOfSale() {
       setPanel(null); setNotice(active ? 'Turno recuperado.' : 'Caja abierta.');
     } else if (panel === 'pay' && shift && !pending) {
       const body = {
-        companyId, sessionId: shift.id, warehouseId: warehouse || undefined, paymentMethod: method,
+        companyId, sessionId: shift.id, warehouseId: warehouse || undefined,
+        customerId: customerId || undefined,
+        paymentMethod: method,
         amountTendered: method === 'CASH' ? amount : (total / 100).toFixed(2),
         items: lines.map(({ item: i, qty }) => ({
           itemId: i.id, sku: i.sku, name: i.name, quantity: String(qty),
@@ -267,6 +286,29 @@ export default function PointOfSale() {
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <h2>Venta actual · {count}</h2><button disabled={!count || !!pending} onClick={() => setCart({})}>Vaciar</button>
         </div>
+        <div className="border-b border-slate-100 py-3">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label htmlFor="pos-customer" className="text-xs font-semibold text-slate-600">Cliente</label>
+            {canCreateCustomer && (
+              <a href="/ventas" className="text-[11px] font-medium text-emerald-700 hover:underline">Gestionar clientes</a>
+            )}
+          </div>
+          <select
+            id="pos-customer"
+            aria-label="Cliente"
+            className="w-full"
+            disabled={busy || !!pending}
+            value={customerId}
+            onChange={e => setCustomerId(e.target.value)}
+          >
+            <option value="">Consumidor final</option>
+            {customers.map(c => (
+              <option key={c.id} value={c.id}>
+                {c.legalName}{c.taxId ? ' · ' + c.taxId : ''}
+              </option>
+            ))}
+          </select>
+        </div>
         {!lines.length && <div className="py-12 text-center text-slate-500">
           <svg className="mx-auto mb-3 text-slate-400" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
           {shift ? 'Selecciona o escanea un artículo.' : 'Abre una caja para empezar a vender.'}</div>}
@@ -293,6 +335,9 @@ export default function PointOfSale() {
         {panel === 'reprint' && <label>Número de ticket<input required placeholder="POS-000001" value={number} onChange={e => setNumber(e.target.value)}/></label>}
         {panel === 'pay' && <>
           <div className="text-3xl font-bold">{money(total)}</div>
+          <p className="text-xs text-slate-600">
+            Cliente: <strong>{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'}</strong>
+          </p>
           <div className="flex flex-wrap gap-1">{(Object.keys(payments) as Array<keyof typeof payments>).map(m =>
             <button key={m} type="button" aria-pressed={method===m} onClick={() => setMethod(m)}>{payments[m]}</button>)}</div>
           {method !== 'CASH' && <p>Confirma el pago en tu banco o terminal antes de registrarlo aquí.</p>}
@@ -305,6 +350,10 @@ export default function PointOfSale() {
           {panel !== 'open' && amount && <p className="text-lg font-semibold">{panel === 'close' ? 'Diferencia' : difference < 0 ? 'Falta' : 'Devuelta'} · {money(panel === 'close' ? difference : Math.abs(difference))}</p>}
         </>}
         {panel === 'ticket' && receipt && <>
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            Cliente: <strong>{receipt.customerName || 'Consumidor final'}</strong>
+            {receipt.customerTaxId ? ` · RNC/Cédula: ${receipt.customerTaxId}` : ''}
+          </p>
           <div className="flex gap-2">{[false,true].map(w => <button key={String(w)} type="button" aria-pressed={w===wide} onClick={() => setWide(w)}>{w?'80':'58'} mm</button>)}</div>
           <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}SIN VALOR FISCAL</pre>
           <button type="button" onClick={() => window.print()}>Imprimir</button>
