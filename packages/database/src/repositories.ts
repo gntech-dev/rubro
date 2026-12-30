@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
   accounts,
@@ -7,6 +7,7 @@ import {
   chartOfAccounts,
   companies,
   customers,
+  dgiiTaxpayers,
   digitalCertificates,
   employees,
   fiscalSequences,
@@ -651,6 +652,57 @@ export function createRubroRepositories(db: RubroDatabase) {
           }
           return { ...created!, allocations: createdAllocs };
         }),
+    },
+
+    dgiiTaxpayers: {
+      findByTaxId: async (taxId: string) => {
+        const clean = taxId.replace(/\D+/g, '');
+        const [row] = await db
+          .select()
+          .from(dgiiTaxpayers)
+          .where(eq(dgiiTaxpayers.taxId, clean))
+          .limit(1);
+        return row ?? null;
+      },
+      searchByName: async (query: string, limit = 20) => {
+        const trimmed = query.trim();
+        if (!trimmed) return [];
+        return db
+          .select()
+          .from(dgiiTaxpayers)
+          .where(ilike(dgiiTaxpayers.legalName, `%${trimmed}%`))
+          .limit(limit);
+      },
+      count: async () => {
+        const [row] = await db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(dgiiTaxpayers);
+        return row?.count ?? 0;
+      },
+      upsertBatch: async (records: Array<typeof dgiiTaxpayers.$inferInsert>, batchSize = 500) => {
+        let upserted = 0;
+        const now = new Date();
+        for (let i = 0; i < records.length; i += batchSize) {
+          const chunk = records.slice(i, i + batchSize).map((r) => ({ ...r, syncedAt: now }));
+          await db
+            .insert(dgiiTaxpayers)
+            .values(chunk)
+            .onConflictDoUpdate({
+              target: dgiiTaxpayers.taxId,
+              set: {
+                legalName: sql`excluded.legal_name`,
+                commercialName: sql`excluded.commercial_name`,
+                economicActivity: sql`excluded.economic_activity`,
+                registrationDate: sql`excluded.registration_date`,
+                status: sql`excluded.status`,
+                paymentRegime: sql`excluded.payment_regime`,
+                syncedAt: now,
+              },
+            });
+          upserted += chunk.length;
+        }
+        return upserted;
+      },
     },
 
     auditLogs: {

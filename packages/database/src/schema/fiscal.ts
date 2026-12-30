@@ -89,3 +89,23 @@ export const ecfSubmissions = pgTable(
     uniqueIndex('ecf_submissions_company_encf_uq').on(table.companyId, table.eNcf),
   ],
 );
+
+/**
+ * Caché local del padrón diario de contribuyentes de la DGII (RNC / Cédula).
+ * Permite búsquedas instantáneas y validación de estado fiscal sin depender de llamadas externas.
+ */
+export const dgiiTaxpayers = pgTable(
+  'dgii_taxpayers',
+  {
+    taxId: varchar('tax_id', { length: 11 }).primaryKey(),
+    legalName: varchar('legal_name', { length: 240 }).notNull(),
+    commercialName: varchar('commercial_name', { length: 240 }),
+    economicActivity: text('economic_activity'),
+    registrationDate: varchar('registration_date', { length: 32 }),
+    status: varchar('status', { length: 32 }).notNull().default('ACTIVO'),
+    paymentRegime: varchar('payment_regime', { length: 64 }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('dgii_taxpayers_legal_name_idx').on(table.legalName)],
+);
+

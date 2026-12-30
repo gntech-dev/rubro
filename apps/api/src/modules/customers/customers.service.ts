@@ -94,16 +94,23 @@ export class CustomersService {
     return record;
   }
 
-  async list(companyId?: string): Promise<CustomerRecord[]> {
+  async list(companyId?: string, taxId?: string): Promise<CustomerRecord[]> {
+    const cleanTaxId = taxId ? taxId.replace(/\D+/g, '') : undefined;
     const repos = this.database.repositories;
+    let records: CustomerRecord[];
     if (repos) {
       const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
       const rows = await repos.customers.listByCompany(resolvedCompanyId);
-      return rows.map((row) => this.mapRow(row));
+      records = rows.map((row) => this.mapRow(row));
+    } else {
+      const all = Array.from(this.store.customers.values());
+      records = companyId ? all.filter((c) => c.companyId === companyId) : all;
     }
 
-    const all = Array.from(this.store.customers.values());
-    return companyId ? all.filter((c) => c.companyId === companyId) : all;
+    if (cleanTaxId) {
+      return records.filter((c) => c.taxId?.replace(/\D+/g, '').includes(cleanTaxId));
+    }
+    return records;
   }
 
   async getById(id: string): Promise<CustomerRecord> {
