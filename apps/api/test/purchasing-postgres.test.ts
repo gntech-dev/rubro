@@ -15,7 +15,7 @@ async function start() {
 }
 
 // Only run against a disposable, freshly migrated database.
-it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('keeps approved orders and audit events after restart', async () => {
+it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('persists orders, receipts, inventory, bills and audit events across restarts', async () => {
   expect(process.env.DATABASE_URL).toBeTruthy();
   expect(process.env.RUBRO_ENFORCE_AUTH).toBe('true');
   let app = await start();
@@ -57,10 +57,44 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('keeps approved orders and 
     for (const action of ['CREATE', 'APPROVE']) {
       expect(events).toContainEqual(expect.objectContaining({ entityId: order.id, actorUserId: session.user.id, action }));
     }
-    await request(path + '/receive', { lines: [{ lineNumber: 1, quantityReceived: '5' }] });
+    await request(path + '/receive', { lines: [{ lineNumber: 1, quantityReceived: '5', lotCode: 'QA' }] });
     await app.close();
     app = await start();
     expect((await request(path)).lines[0].quantityReceived).toBe('5.0000');
+    const query = '?warehouseId=' + warehouse.id + '&itemId=' + item.id;
+    const balances = 'inventory/balances' + query;
+    expect((await request(balances))[0].quantityOnHand).toBe('5.0000');
+    // Two terminals try to receive the last five units. Only one can succeed.
+    const receive = () => app.inject({
+      method: 'POST', url: '/v1/' + path + '/receive', headers: { authorization: 'Bearer ' + token },
+      payload: { lines: [{ lineNumber: 1, quantityReceived: '5', unitCost: '500', lotCode: 'QA' }] },
+    });
+    const attempts = await Promise.all([receive(), receive()]);
+    const codes = attempts.map(result => result.statusCode).sort();
+    expect(codes[0]).toBe(201);
+    expect([400, 409]).toContain(codes[1]);
+    const invoice = {
+      companyId, supplierId: supplier.id, purchaseOrderId: order.id, vendorFiscalSequence: 'E310000000501',
+      lines: [{ poLineNumber: 1, itemId: item.id, name: item.name, quantity: '10', unitPrice: '400.00', taxCategory: 'STANDARD' }],
+    };
+    const bill = await request('purchasing/bills', invoice);
+    expect(bill.status).toBe('APPROVED_FOR_PAYMENT');
+    await app.close();
+    app = await start();
+    expect((await request(balances))[0]).toMatchObject({
+      quantityOnHand: '10.0000', averageUnitCost: '450.0000',
+    });
+    expect(await request('inventory/kardex' + query)).toHaveLength(2);
+    const bills = await request('purchasing/bills?companyId=default-company');
+    expect(bills[0]).toMatchObject({ id: bill.id, netPayable: '4720.00' });
+    expect(bills[0].lines[0].itemId).toBe(item.id);
+    const duplicate = await app.inject({
+      method: 'POST', url: '/v1/purchasing/bills', headers: { authorization: 'Bearer ' + token }, payload: invoice,
+    });
+    expect(duplicate.statusCode).toBe(409);
+    expect((await request('payments/aging/payables?companyId=default-company')).totalOpenDop).toBe('4720.0000');
+    const period = bill.issueDate.slice(0, 7).replace('-', '');
+    expect((await request('fiscal/reports/606?companyId=default-company&period=' + period)).recordCount).toBe(1);
     const next = await request('purchasing/orders', payload);
     expect(next.poNumber).not.toBe(order.poNumber);
   } finally {

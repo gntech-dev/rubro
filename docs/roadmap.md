@@ -42,7 +42,9 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
   - Soporte opcional de lotes y fechas de vencimiento.
 - [x] Módulo `suppliers`: Maestro de proveedores formales e informales (reglas de retención).
 - [x] Órdenes de compra en PostgreSQL con líneas, aprobación, recepciones y bitácora por usuario.
-- [ ] Persistir facturas de proveedor y movimientos de inventario en la misma transacción que su operación de origen.
+- [x] Guardar recepción, líneas de orden, existencias, costo promedio, lotes, Kárdex y auditoría en una transacción PostgreSQL.
+- [x] Persistir facturas de proveedor y sus líneas. Recuperarlas en Compras, Cuentas por Pagar y el reporte 606 tras reiniciar.
+- [ ] Completar transferencias entre almacenes y conciliación de existencias históricas.
 - [ ] Completar el módulo `purchasing`:
   - Requisiciones y Órdenes de Compra (OC) con flujo de aprobación.
   - Recepciones parciales y totales que alimentan el Kárdex automáticamente.

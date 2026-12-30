@@ -216,6 +216,9 @@ export class PurchasingService {
     for (const lineInput of data.lines) {
       const poLine = po.lines.find((l) => l.lineNumber === lineInput.lineNumber)!;
       const qtyToReceive = new Decimal(lineInput.quantityReceived);
+      if (this.database.repositories && po.currency !== 'DOP' && lineInput.unitCost === undefined) {
+        throw new BadRequestException('Indique el costo unitario en DOP para recibir una compra en moneda extranjera.');
+      }
       const unitCost = lineInput.unitCost ?? poLine.unitCost;
 
       poLine.quantityReceived = new Decimal(poLine.quantityReceived).plus(qtyToReceive).toFixed(4);
@@ -253,7 +256,7 @@ export class PurchasingService {
         po, previous, updatedAt, actorUserId, header,
       );
       if (!changed?.receiptNumber) throw new ConflictException('Orden modificada. Actualice la página.');
-      receipt.receiptNumber = changed.receiptNumber;
+      return { ...receipt, receiptNumber: changed.receiptNumber };
     }
     for (const line of receiptLines) {
       this.inventoryService.recordPurchaseReceiptMovement({
@@ -267,7 +270,7 @@ export class PurchasingService {
     return receipt;
   }
 
-  async createSupplierBill(payload: unknown): Promise<SupplierBillRecord> {
+  async createSupplierBill(payload: unknown, actorUserId?: string): Promise<SupplierBillRecord> {
     const parsed = createSupplierBillSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -277,7 +280,12 @@ export class PurchasingService {
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    const companyId = repos ? await this.database.resolveCompanyId() : data.companyId;
     const supplier = await this.suppliersService.getById(data.supplierId);
+    if ((data.companyId !== 'default-company' && data.companyId !== companyId) || supplier.companyId !== companyId) {
+      throw new BadRequestException('El proveedor no pertenece a la empresa.');
+    }
     const po = data.purchaseOrderId ? await this.getPurchaseOrderById(data.purchaseOrderId) : undefined;
 
     let subtotal = Money.zero(data.currency);
@@ -285,6 +293,10 @@ export class PurchasingService {
     let grandTotal = Money.zero(data.currency);
     const matchIssues: string[] = [];
     let matchStatus: ThreeWayMatchStatus | undefined = po ? 'MATCHED' : undefined;
+
+    if (po && (po.supplierId !== supplier.id || po.currency !== data.currency || po.companyId !== companyId)) {
+      throw new BadRequestException('La empresa, el proveedor y la moneda deben coincidir con la orden.');
+    }
 
     const billLines: SupplierBillRecord['lines'] = data.lines.map((line, index) => {
       const calc = this.taxCalculator.calculateLine({
@@ -353,7 +365,7 @@ export class PurchasingService {
       companyId: data.companyId,
       supplierId: data.supplierId,
       purchaseOrderId: po?.id,
-      vendorFiscalSequence: data.vendorFiscalSequence,
+      vendorFiscalSequence: data.vendorFiscalSequence?.toUpperCase() || undefined,
       status,
       matchStatus,
       matchIssues,
@@ -369,12 +381,20 @@ export class PurchasingService {
       createdAt: now,
     };
 
+    if (repos) {
+      const { lines, createdAt, issueDate, ...header } = bill;
+      const result = await repos.supplierBills.create({
+        ...header, companyId, createdAt: new Date(createdAt), issueDate: new Date(issueDate),
+      }, lines, actorUserId);
+      if (result === 'duplicate') throw new ConflictException('Comprobante ya registrado para este proveedor.');
+      if (result !== 'created') throw new BadRequestException('Proveedor o artículo inválido.');
+      return { ...bill, companyId };
+    }
     this.store.supplierBills.set(bill.id, bill);
     return bill;
   }
 
-  listSupplierBills(companyId?: string): SupplierBillRecord[] {
-    const all = Array.from(this.store.supplierBills.values());
-    return companyId ? all.filter((b) => b.companyId === companyId) : all;
+  async listSupplierBills(companyId?: string): Promise<SupplierBillRecord[]> {
+    return (await this.store.readBills(companyId)).map(row => row.bill);
   }
 }
