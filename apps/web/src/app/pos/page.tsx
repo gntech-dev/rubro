@@ -12,7 +12,21 @@ type Item = {
   priceIncludesTax: boolean; isActive: boolean;
 };
 type Warehouse = { id: string; name: string; isActive: boolean; isDefault: boolean };
-type Customer = { id: string; legalName: string; taxId?: string | null; isActive: boolean };
+type Customer = {
+  id: string;
+  legalName: string;
+  taxId?: string | null;
+  fiscalClassification?: string;
+  isActive: boolean;
+};
+type FiscalSequence = {
+  documentType: string;
+  isActive: boolean;
+  expiresAt?: string;
+  remainingCount: number;
+  isLowStock: boolean;
+  nextFormatted: string | null;
+};
 type Balance = { itemId: string; warehouseId: string; quantityOnHand: string };
 type Shift = {
   id: string;
@@ -86,7 +100,10 @@ export default function PointOfSale() {
   const [label, setLabel] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
-  const [fiscalKind, setFiscalKind] = useState('');
+  const [fiscalKind, setFiscalKind] = useState('CONSUMPTION');
+  const [sequences, setSequences] = useState<FiscalSequence[]>([]);
+  const [sequencesLoaded, setSequencesLoaded] = useState(false);
+  const [electronicMode, setElectronicMode] = useState<boolean>(false);
   const [method, setMethod] = useState<keyof typeof payments>('CASH');
   const [mixedAmounts, setMixedAmounts] = useState({ CASH: '', CARD: '', TRANSFER: '' });
   const [amount, setAmount] = useState('');
@@ -137,6 +154,38 @@ export default function PointOfSale() {
   const mixedSum = mixedCash + mixedElectronic;
   const mixedDiff = mixedSum - total;
 
+  const defaultKindForCustomer = (c?: Customer | null) => {
+    switch (c?.fiscalClassification) {
+      case 'CREDITO_FISCAL': return 'CREDIT';
+      case 'REGIMEN_ESPECIAL': return 'SPECIAL';
+      case 'GUBERNAMENTAL': return 'GOVERNMENT';
+      default: return 'CONSUMPTION';
+    }
+  };
+  const docCodeForKind = (kind: string, electronic: boolean) => {
+    const map: Record<string, readonly [string, string]> = {
+      CONSUMPTION: ['B02', 'E32'],
+      CREDIT: ['B01', 'E31'],
+      SPECIAL: ['B14', 'E44'],
+      GOVERNMENT: ['B15', 'E45'],
+    };
+    return map[kind]?.[electronic ? 1 : 0] ?? '';
+  };
+  const selectedCustomer = customers.find(c => c.id === customerId) ?? null;
+  const activeDocType = fiscalKind ? docCodeForKind(fiscalKind, electronicMode) : '';
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const matchingSequences = activeDocType
+    ? sequences.filter(
+        s => s.documentType === activeDocType && s.isActive && s.remainingCount > 0 && (!s.expiresAt || s.expiresAt >= todayIso),
+      )
+    : [];
+  const totalRemaining = matchingSequences.reduce((sum, s) => sum + s.remainingCount, 0);
+  const activeSequence = matchingSequences[0] ?? null;
+  const sequenceMissing = Boolean(fiscalKind && sequencesLoaded && !activeSequence);
+  const sequenceLow = Boolean(
+    fiscalKind && sequencesLoaded && activeSequence && (activeSequence.isLowStock || totalRemaining <= 20),
+  );
+
   async function run(task: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -150,7 +199,7 @@ export default function PointOfSale() {
 
   async function reload(code: string) {
     const suffix = '?companyId=' + encodeURIComponent(companyId);
-    const [products, locations, quantities, active, directory] = await Promise.all([
+    const [products, locations, quantities, active, directory, seqs, companyCfg] = await Promise.all([
       apiGet<Item[]>('/v1/items' + suffix),
       apiGet<Warehouse[]>('/v1/inventory/warehouses' + suffix),
       apiGet<Balance[]>('/v1/inventory/balances' + suffix),
@@ -158,6 +207,11 @@ export default function PointOfSale() {
         .catch(e => { if (e instanceof ApiRequestError && e.status === 404) return null; throw e; }),
       apiGet<Customer[]>('/v1/customers' + suffix)
         .catch(e => { if (e instanceof ApiRequestError && e.status === 403) return []; throw e; }),
+      apiGet<FiscalSequence[]>('/v1/fiscal/sequences' + suffix)
+        .then(data => ({ ok: true as const, data }))
+        .catch(e => { if (e instanceof ApiRequestError && e.status === 403) return { ok: false as const, data: [] }; throw e; }),
+      apiGet<{ electronicInvoicingEnabled?: boolean }>('/v1/identity/company')
+        .catch(() => null),
     ]);
     setItems(products.filter(i => i.isActive));
     const activeWh = locations.filter(w => w.isActive);
@@ -167,6 +221,11 @@ export default function PointOfSale() {
     const activeCustomers = directory.filter(c => c.isActive);
     setCustomers(activeCustomers);
     setCustomerId(old => old && activeCustomers.some(c => c.id === old) ? old : '');
+    setSequences(seqs.data);
+    setSequencesLoaded(seqs.ok);
+    if (companyCfg && typeof companyCfg.electronicInvoicingEnabled === 'boolean') {
+      setElectronicMode(companyCfg.electronicInvoicingEnabled);
+    }
     setBalances(quantities);
     setShift(active);
     return active;
@@ -190,7 +249,8 @@ export default function PointOfSale() {
   }, [panel]);
 
   function show(next: Panel | null) {
-    setFiscalKind(''); setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setMixedAmounts({ CASH: '', CARD: '', TRANSFER: '' }); setPanel(next);
+    setFiscalKind(defaultKindForCustomer(selectedCustomer));
+    setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setMixedAmounts({ CASH: '', CARD: '', TRANSFER: '' }); setPanel(next);
   }
   function change(item: Item, delta: number) {
     if (!shift || pending || busy) return;
@@ -490,7 +550,7 @@ export default function PointOfSale() {
           <div className="flex justify-between py-2 text-xl font-bold text-slate-950">Total<span>{money(total)}</span></div>
         </div>
         <button className="primary w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>Cobrar</button>
-        <p className="mt-3 text-center text-xs text-slate-500">Elige el comprobante al cobrar{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
+        <p className="mt-3 text-center text-xs text-slate-500">Comprobante predeterminado: <strong>{docCodeForKind(defaultKindForCustomer(selectedCustomer), electronicMode)}</strong>{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
       </aside>
     </div>
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>
@@ -527,14 +587,36 @@ export default function PointOfSale() {
         {panel === 'pay' && <>
           <label>Comprobante
             <select className="w-full" disabled={busy} value={fiscalKind} onChange={e => setFiscalKind(e.target.value)}>
-              <option value="">Ticket interno sin valor fiscal</option>
-              <option value="CONSUMPTION">Consumo</option>
-              <option value="CREDIT">Crédito fiscal</option>
-              <option value="SPECIAL">Régimen especial</option>
-              <option value="GOVERNMENT">Gubernamental</option>
+              <option value="CONSUMPTION">Factura de consumo ({docCodeForKind('CONSUMPTION', electronicMode)})</option>
+              <option value="CREDIT">Crédito fiscal ({docCodeForKind('CREDIT', electronicMode)})</option>
+              <option value="SPECIAL">Régimen especial ({docCodeForKind('SPECIAL', electronicMode)})</option>
+              <option value="GOVERNMENT">Gubernamental ({docCodeForKind('GOVERNMENT', electronicMode)})</option>
+              <option value="">Modo pruebas · Ticket interno (sin valor fiscal)</option>
             </select>
           </label>
-          {fiscalKind && <p className="text-sm">Se usará la serie de la empresa. Los e-CF quedan pendientes de firma y envío.</p>}
+          {fiscalKind && sequenceMissing && (
+            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              No hay secuencia fiscal activa y vigente para <strong>{activeDocType}</strong>. Configura un rango en{' '}
+              <a href="/fiscal" className="font-semibold underline">Fiscal y DGII</a> antes de facturar.
+            </p>
+          )}
+          {fiscalKind && sequenceLow && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Quedan pocas secuencias para <strong>{activeDocType}</strong>: <strong>{totalRemaining}</strong> disponibles.
+              {activeSequence?.nextFormatted ? ` Siguiente: ${activeSequence.nextFormatted}.` : ''}
+            </p>
+          )}
+          {fiscalKind && !sequenceMissing && !sequenceLow && activeSequence && (
+            <p className="text-xs text-emerald-800">
+              Siguiente <strong>{activeDocType}</strong>: <span className="font-mono">{activeSequence.nextFormatted}</span> · {totalRemaining} disponibles
+              {electronicMode ? ' · Pendiente de firma y envío DGII' : ''}
+            </p>
+          )}
+          {!fiscalKind && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Modo pruebas: este ticket interno no genera NCF ni valor fiscal.
+            </p>
+          )}
           <div className="text-3xl font-bold">{money(total)}</div>
           <p className="text-xs text-slate-600">
             Cliente: <strong>{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'}</strong>
@@ -614,7 +696,7 @@ export default function PointOfSale() {
           <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
         </>}
         {error && <p role="alert">{error}</p>}
-        {panel && panel !== 'ticket' && panel !== 'held' && !(panel === 'lookup' && match && !match.customer && !canCreateCustomer) && <button type="submit" disabled={busy || !!pending && panel === 'pay'} className="primary w-full">
+        {panel && panel !== 'ticket' && panel !== 'held' && !(panel === 'lookup' && match && !match.customer && !canCreateCustomer) && <button type="submit" disabled={busy || ((Boolean(pending) || sequenceMissing) && panel === 'pay')} className="primary w-full">
           {busy ? 'Procesando…' : ({lookup:!match ? 'Buscar' : match.customer ? 'Seleccionar cliente' : 'Registrar y seleccionar',hold:'Guardar carrito',open:'Abrir o recuperar turno',pay:'Confirmar cobro',close:'Confirmar cierre',reprint:'Buscar ticket'})[panel]}</button>}
       </form>
     </dialog>

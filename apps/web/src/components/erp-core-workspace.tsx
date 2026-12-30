@@ -92,7 +92,7 @@ export function ErpCoreWorkspace() {
 
   // Form Facturación
   const [invCustomerId, setInvCustomerId] = useState('');
-  const [invDocType, setInvDocType] = useState('B01');
+  const [invDocType, setInvDocType] = useState('B02');
   const [invItemId, setInvItemId] = useState('');
   const [invQty, setInvQty] = useState('1');
   const [invLineName, setInvLineName] = useState('Servicio de consultoría');
@@ -714,7 +714,26 @@ export function ErpCoreWorkspace() {
               <label className="block text-xs font-medium text-slate-700">Cliente</label>
               <select
                 value={invCustomerId}
-                onChange={(e) => setInvCustomerId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setInvCustomerId(nextId);
+                  const cust = customers.find((c) => c.id === nextId);
+                  const isElectronic = invDocType.startsWith('E');
+                  const map: Record<string, string> = isElectronic
+                    ? {
+                        CREDITO_FISCAL: 'E31',
+                        REGIMEN_ESPECIAL: 'E44',
+                        GUBERNAMENTAL: 'E45',
+                        FINAL_CONSUMER: 'E32',
+                      }
+                    : {
+                        CREDITO_FISCAL: 'B01',
+                        REGIMEN_ESPECIAL: 'B14',
+                        GUBERNAMENTAL: 'B15',
+                        FINAL_CONSUMER: 'B02',
+                      };
+                  setInvDocType(map[cust?.fiscalClassification ?? 'FINAL_CONSUMER'] ?? (isElectronic ? 'E32' : 'B02'));
+                }}
                 className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
               >
                 <option value="">Consumidor final (sin cliente)</option>

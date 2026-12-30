@@ -49,6 +49,10 @@ En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta 
 
 `ADMIN` ahora posee `company:manage` junto a `OWNER`. [`/configuracion`](../apps/web/src/components/settings-workspace.tsx) muestra errores de carga explícitos, incluye dirección fiscal, teléfono, correo, logotipo con URL segura, validación del RNC contra el padrón DGII local y tabla de comprobantes predeterminados según modalidad (`B`/`E`). [Migración 0013](../packages/database/drizzle/0013_overjoyed_jetstream.sql).
 
+## FIS-01 · Factura de consumo predeterminada y validación de secuencias
+
+[`defaultFiscalKindForClassification`](../packages/locale-do/src/index.ts) y [pruebas](../packages/locale-do/test/pos-fiscal.test.ts). `/pos` y `/ventas` ahora seleccionan `B02`/`E32` por defecto y cambian automáticamente según la clasificación del cliente (`CREDITO_FISCAL` → `B01`/`E31`, `REGIMEN_ESPECIAL` → `B14`/`E44`, `GUBERNAMENTAL` → `B15`/`E45`). `/pos` consulta `/v1/fiscal/sequences` (`CASHIER` ahora posee `fiscal:read`), advierte secuencias bajas, bloquea el cobro sin secuencia válida y etiqueta el ticket interno como **Modo pruebas**. Sin cambios de esquema ni migraciones.
+
 ## Límites del corte
 
 - La última migración revisada es [0013](../packages/database/drizzle/0013_overjoyed_jetstream.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

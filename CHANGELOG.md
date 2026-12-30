@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- `FIS-01` establece **Factura de consumo (`B02`/`E32`)** como comprobante predeterminado en `/pos` y `/ventas`, cambia automáticamente según la clasificación del cliente (`B01/E31`, `B14/E44`, `B15/E45`), otorga `fiscal:read` a `CASHIER`, advierte por secuencias bajas, bloquea cobros sin secuencia válida e identifica el ticket interno como **Modo pruebas**. No requiere migración de base de datos.
 - `CFG-01` otorga `company:manage` al rol `ADMIN`, muestra errores de carga en `/configuracion`, añade dirección fiscal, teléfono, correo, logotipo seguro, validación contra el padrón DGII local y tabla de comprobantes predeterminados (`B`/`E`). Requiere la [migración 0013](packages/database/drizzle/0013_overjoyed_jetstream.sql).
 - POS-07 requiere la migración 0012. El POS guarda factura, emisor, secuencia y cobro juntos. Los documentos electrónicos quedan pendientes de firma y envío.
 - El POS permite buscar clientes por RNC o cédula en el padrón descargado, confirmar su registro con permisos y verificar el cliente antes del cobro.

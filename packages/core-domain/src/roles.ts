@@ -109,7 +109,16 @@ export const ROLE_PERMISSIONS: Record<CompanyRole, readonly Permission[]> = {
     'sales:read',
   ],
   HR: ['hr:read', 'hr:write', 'payroll:run', 'audit:read'],
-  CASHIER: ['customers:read', 'inventory:read', 'sales:read', 'sales:write', 'pos:operate', 'payments:read', 'payments:write'],
+  CASHIER: [
+    'customers:read',
+    'inventory:read',
+    'sales:read',
+    'sales:write',
+    'pos:operate',
+    'payments:read',
+    'payments:write',
+    'fiscal:read',
+  ],
 };
 
 export function hasPermission(role: CompanyRole, permission: Permission): boolean {
