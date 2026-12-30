@@ -1,20 +1,14 @@
 # Relevo de desarrollo
 
-Siguiente tarea: POS-07
+Siguiente tarea: POS-06
 
-POS-06 en curso. La API calcula una vista previa por línea en tickets nuevos. Falta registrar y autorizar el movimiento efectivo, incluir los pagos y exponerlo en caja. Revisa origin/main y los PR abiertos antes de continuar.
+`CFG-01` (permisos `ADMIN`, errores visibles y campos fiscales de empresa, migración `0013`), `FIS-01` (factura de consumo `B02`/`E32` predeterminada y validación de secuencias) y `POS-07` (firma XMLDSig y transmisión e-CF sin reservar otra secuencia, sin migración adicional) quedaron integradas en `main`. Este relevo continúa con `POS-06` (registro transaccional y UI de devoluciones/anulaciones) o con el rediseño del menú de navegación según prioridad del usuario. Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
 
-OPS-02 añade [actualización con un comando](deployment.md). Antes de actualizar una VM consulta `./scripts/update.sh --check`.
+## Próximos pasos sugeridos
 
-RNC-01 corrige la espera infinita al cerrar un ZIP. Verifica una nueva importación después de actualizar la API de la VM.
-
-CAT-01 corrige la edición de productos entre puertos distintos. Actualizar la API y verificar el guardado desde la VM.
-
-## Primeros pasos para POS-07
-
-1. La migración 0012 y la asignación de número en caja ya están implementadas. Revisa [POS](../packages/database/src/pos.ts) y [Ventas](../apps/api/src/modules/sales/sales.service.ts).
-2. Continúa con firma y envío electrónico a partir de la factura existente, sin reservar otra secuencia. Conserva los datos históricos y revisa descuentos y precios con impuestos incluidos.
-3. Prueba aceptación, rechazo y recuperación tras reinicio con certificados sintéticos. No marques un documento pendiente como aceptado.
+1. **`POS-06`**: completar el registro transaccional y la UI de devoluciones y anulaciones (ver sección **Continuidad de POS-06** abajo).
+2. **Navegación**: reorganizar el menú lateral en **Ventas**, **Inventario**, **Compras**, **Finanzas**, **Fiscal y DGII** y **Configuración**.
+3. **Certificación DGII en vivo**: cuando el usuario cuente con certificado `.p12` real y credenciales DGII precert, probar `POST /v1/fiscal/invoices/:id/transmit` contra `testecf`.
 
 ## Continuidad de POS-06
 

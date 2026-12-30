@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { DgiiEnvironment } from '@rubro/locale-do';
 import { RequirePermission } from '../identity/rbac.decorator';
 import { RbacGuard } from '../identity/rbac.guard';
+import { EcfTransmissionService } from './ecf-transmission.service';
 import { FiscalComplianceService } from './fiscal-compliance.service';
 
 @ApiTags('fiscal-do')
@@ -11,6 +13,8 @@ export class FiscalComplianceController {
   constructor(
     @Inject(FiscalComplianceService)
     private readonly fiscalCompliance: FiscalComplianceService,
+    @Inject(EcfTransmissionService)
+    private readonly ecfTransmission: EcfTransmissionService,
   ) {}
 
   @Post('certificates')
@@ -53,5 +57,47 @@ export class FiscalComplianceController {
   @ApiOperation({ summary: 'Asigna el siguiente número secuencial de una secuencia fiscal' })
   allocate(@Param('id') id: string) {
     return this.fiscalCompliance.allocateNextById(id);
+  }
+
+  @Post('invoices/:id/transmit')
+  @RequirePermission('fiscal:emit')
+  @ApiOperation({ summary: 'Firma (XMLDSig) y transmite un e-CF existente a DGII sin reservar otra secuencia' })
+  transmitInvoice(
+    @Param('id') id: string,
+    @Req() req: { actorUserId?: string },
+    @Body()
+    body?: {
+      companyId?: string;
+      environment?: DgiiEnvironment;
+      dryRun?: boolean;
+      privateKeyPem?: string;
+      certificatePem?: string;
+    },
+  ) {
+    return this.ecfTransmission.transmitInvoice(id, {
+      companyId: body?.companyId,
+      environment: body?.environment,
+      dryRun: body?.dryRun,
+      privateKeyPem: body?.privateKeyPem,
+      certificatePem: body?.certificatePem,
+      actorUserId: req.actorUserId,
+    });
+  }
+
+  @Get('invoices/:id/submissions')
+  @RequirePermission('fiscal:read')
+  @ApiOperation({ summary: 'Consulta el historial de envíos e-CF de una factura' })
+  listInvoiceSubmissions(
+    @Param('id') id: string,
+    @Query('companyId') companyId?: string,
+  ) {
+    return this.ecfTransmission.listSubmissions(companyId, id);
+  }
+
+  @Get('submissions')
+  @RequirePermission('fiscal:read')
+  @ApiOperation({ summary: 'Lista los envíos electrónicos e-CF de la empresa' })
+  listSubmissions(@Query('companyId') companyId?: string) {
+    return this.ecfTransmission.listSubmissions(companyId);
   }
 }

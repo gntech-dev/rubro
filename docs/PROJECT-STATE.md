@@ -41,9 +41,9 @@ La [API](api-reference.md) calcula importes por línea sin modificar caja, inven
 
 En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta y selección posterior sin duplicados con datos sintéticos en memoria. La [prueba de API](../apps/api/test/pos02-customer.test.ts) incluye consulta como cajero.
 
-## POS-07 · Numeración y emisor
+## POS-07 · Numeración, firma XMLDSig y transmisión e-CF
 
-[Prueba PostgreSQL](../apps/api/test/pos-postgres.test.ts) con reintento concurrente, ausencia de secuencia, reversión de stock, competencia con Ventas, cambio de emisor y reinicio. Chromium verificó B02 a 1440 × 940 y E32 pendiente a 390 × 844. Falta el ciclo electrónico de firma, transmisión y respuesta DGII.
+[Prueba PostgreSQL](../apps/api/test/pos-postgres.test.ts) con reintento concurrente, ausencia de secuencia, reversión de stock, competencia con Ventas, cambio de emisor y reinicio. Chromium verificó B02 a 1440 × 940 y E32 pendiente a 390 × 844. Se añadieron [`ecfRepository`](../packages/database/src/ecf.ts) y [`EcfTransmissionService`](../apps/api/src/modules/fiscal/ecf-transmission.service.ts) (`POST /v1/fiscal/invoices/:id/transmit`, `GET /v1/fiscal/invoices/:id/submissions`, `GET /v1/fiscal/submissions`) sin reservar otra secuencia, con [prueba de firma RSA-2048 y estados DGII](../apps/api/test/pos07-ecf-transmission.test.ts) (aceptado, rechazado, en proceso sin marcar aceptado y recuperación tras fallo de red). La certificación en vivo contra `testecf` queda pendiente de certificado real. Sin cambios de esquema ni migraciones adicionales.
 
 ## CFG-01 · Configuración de empresa y permisos
 

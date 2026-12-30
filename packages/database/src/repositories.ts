@@ -1,3 +1,4 @@
+import { ecfRepository } from './ecf.js';
 import { allocateNextFiscalSequence } from './fiscal-sequence.js';
 import { heldCartRepository } from './held-carts.js';
 import { posRepository } from './pos.js';
@@ -770,6 +771,7 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
     },
 
+    ecf: ecfRepository(db),
     heldCarts: heldCartRepository(db),
     pos: posRepository(db),
     purchaseOrders: purchaseOrderRepository(db),
