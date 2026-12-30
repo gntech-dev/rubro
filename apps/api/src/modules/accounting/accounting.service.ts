@@ -469,7 +469,7 @@ export class AccountingService {
         typeof body.quantity !== 'number' || !Number.isSafeInteger(body.quantity) || body.quantity <= 0) {
       throw new BadRequestException('Indica una línea y una cantidad entera positiva.');
     }
-    const receipt = await this.posReceipt(number, actor);
+    const receipt = await this.posReceipt(number, actor, role);
     const line: Record<string, unknown> | undefined = receipt.items[body.lineIndex];
     if (!line) throw new BadRequestException('Línea inexistente.');
     const { quantity, lineTotal, lineTax, discountAmount } = line;
@@ -477,17 +477,121 @@ export class AccountingService {
         typeof lineTax !== 'string' || (discountAmount !== undefined && typeof discountAmount !== 'string')) {
       throw new ConflictException('El ticket no tiene un desglose compatible.');
     }
-    if (BigInt(body.quantity) > BigInt(quantity)) throw new BadRequestException('La cantidad supera lo vendido.');
+    const returnedMap =
+      'returnedByLine' in receipt && receipt.returnedByLine && typeof receipt.returnedByLine === 'object'
+        ? (receipt.returnedByLine as Record<number, number>)
+        : {};
+    const alreadyReturned = returnedMap[body.lineIndex] ?? 0;
+    const remainingBefore = BigInt(quantity) - BigInt(alreadyReturned);
+    if (BigInt(body.quantity) > remainingBefore) {
+      throw new BadRequestException(
+        alreadyReturned > 0
+          ? `La cantidad supera el saldo disponible (${remainingBefore.toString()}). Ya se devolvieron ${alreadyReturned}.`
+          : 'La cantidad supera lo vendido.',
+      );
+    }
     return {
-      preview: true, receiptNumber: number, lineIndex: body.lineIndex, quantity: body.quantity,
-      ...returnShare({ quantity, lineTotal, lineTax, discountAmount }, body.quantity),
+      preview: true,
+      receiptNumber: number,
+      lineIndex: body.lineIndex,
+      quantity: body.quantity,
+      alreadyReturned,
+      remainingQuantity: Number(remainingBefore - BigInt(body.quantity)),
+      ...returnShare({ quantity, lineTotal, lineTax, discountAmount }, body.quantity, alreadyReturned),
     };
   }
 
-  async posReceipt(number: string, actor?: string) {
+  async listPosReturns(receiptNumber?: string, role?: string) {
+    if (!['ADMIN', 'OWNER', 'ACCOUNTANT', 'CASHIER'].includes(role ?? '')) {
+      throw new ForbiddenException('Sin permisos para consultar devoluciones POS.');
+    }
     const repo = this.database.repositories?.pos;
-    const row = repo ? await repo.receipt(await this.posCompany(), actor, number)
-      : [...this.store.posReceipts.values()].find(r => r.receiptNumber === number && this.store.posOwners.get(r.sessionId) === actor);
+    if (!repo) return [];
+    const companyId = await this.posCompany();
+    return repo.listReturns(companyId, receiptNumber);
+  }
+
+  async createPosReturn(
+    number: string,
+    rawBody: unknown,
+    actor?: string,
+    role?: string,
+    actorUserName?: string,
+    idempotencyKey?: string,
+  ) {
+    if (!actor || !['ADMIN', 'OWNER'].includes(role ?? '')) {
+      throw new ForbiddenException('Solo un propietario o administrador puede registrar devoluciones o anulaciones.');
+    }
+    if (!rawBody || typeof rawBody !== 'object') {
+      throw new BadRequestException('Cuerpo de devolución inválido.');
+    }
+    const body = rawBody as Record<string, unknown>;
+    const returnType = body.returnType === 'VOID' ? 'VOID' : 'PARTIAL';
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 3) {
+      throw new BadRequestException('Debes indicar un motivo de al menos 3 caracteres.');
+    }
+    const refundSessionId =
+      typeof body.refundSessionId === 'string' && body.refundSessionId.trim().length > 0
+        ? body.refundSessionId.trim()
+        : undefined;
+
+    let lines: Array<{ lineIndex: number; quantity: number }> | undefined;
+    if (returnType === 'PARTIAL') {
+      if (!Array.isArray(body.lines) || body.lines.length === 0) {
+        throw new BadRequestException('Debes indicar al menos una línea para devolver.');
+      }
+      lines = [];
+      for (const l of body.lines) {
+        if (!l || typeof l !== 'object') throw new BadRequestException('Línea de devolución inválida.');
+        const item = l as Record<string, unknown>;
+        if (typeof item.lineIndex !== 'number' || !Number.isSafeInteger(item.lineIndex) || item.lineIndex < 0 ||
+            typeof item.quantity !== 'number' || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+          throw new BadRequestException('Cada línea requiere lineIndex >= 0 y quantity entero positivo.');
+        }
+        lines.push({ lineIndex: item.lineIndex, quantity: item.quantity });
+      }
+    }
+
+    const repo = this.database.repositories?.pos;
+    if (!repo) {
+      throw new ConflictException('Las devoluciones transaccionales requieren base de datos PostgreSQL.');
+    }
+    const companyId = await this.posCompany();
+    const requestKey = idempotencyKey?.trim() || undefined;
+    if (requestKey && requestKey.length > 128) {
+      throw new BadRequestException('Idempotency-Key demasiado larga.');
+    }
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify({ number, returnType, reason, lines: lines ?? null, refundSessionId: refundSessionId ?? null }))
+      .digest('hex');
+
+    const result = await repo.createReturn({
+      companyId,
+      receiptNumber: number,
+      returnType,
+      reason,
+      lines,
+      refundSessionId,
+      authorizedBy: actor,
+      authorizedByName: actorUserName?.trim() || role || 'Supervisor',
+      requestKey,
+      requestHash,
+    });
+
+    if (result === 'missing') throw new NotFoundException('Ticket no encontrado.');
+    if (result === 'conflict') throw new ConflictException('La Idempotency-Key ya fue usada con otro payload.');
+    if (result === 'alreadyReturned') throw new ConflictException('El ticket ya fue devuelto o anulado en su totalidad.');
+    if (result === 'exceedsBalance') throw new BadRequestException('La cantidad supera el saldo pendiente de devolución.');
+    if (result === 'invalidLine') throw new BadRequestException('Línea o cantidad de devolución inválida.');
+    if (result === 'incompatible') throw new ConflictException('El ticket no tiene un desglose compatible para devolución.');
+    return result;
+  }
+
+  async posReceipt(number: string, actor?: string, _role?: string, anyCashier = false) {
+    const repo = this.database.repositories?.pos;
+    const row = repo ? await repo.receipt(await this.posCompany(), actor, number, anyCashier)
+      : [...this.store.posReceipts.values()].find(r => r.receiptNumber === number && (anyCashier || this.store.posOwners.get(r.sessionId) === actor));
     if (!row) throw new NotFoundException('Ticket no encontrado.');
     return row;
   }

@@ -1,22 +1,20 @@
 # Relevo de desarrollo
 
-Siguiente tarea: POS-06
+Siguiente tarea: OPS-01
 
-`CFG-01` (permisos `ADMIN`, errores visibles y campos fiscales de empresa, migración `0013`), `FIS-01` (factura de consumo `B02`/`E32` predeterminada y validación de secuencias) y `POS-07` (firma XMLDSig y transmisión e-CF sin reservar otra secuencia, sin migración adicional) quedaron integradas en `main`. Este relevo continúa con `POS-06` (registro transaccional y UI de devoluciones/anulaciones) o con el rediseño del menú de navegación según prioridad del usuario. Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
+`CFG-01` (migración `0013`), `FIS-01`, `POS-07` (firma XMLDSig y transmisión e-CF), reorganización del menú lateral en 6 grupos ERP (PR #61) y `POS-06` (devoluciones y anulaciones transaccionales en POS con tabla `pos_returns`, migración `0014`, vista previa descontando devoluciones previas, reversa de inventario/pagos/asiento y panel `PosReturnPanel` en `/pos`) quedaron completadas. Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
 
 ## Próximos pasos sugeridos
 
-1. **`POS-06`**: completar el registro transaccional y la UI de devoluciones y anulaciones (ver sección **Continuidad de POS-06** abajo).
-2. **Navegación**: reorganizar el menú lateral en **Ventas**, **Inventario**, **Compras**, **Finanzas**, **Fiscal y DGII** y **Configuración**.
-3. **Certificación DGII en vivo**: cuando el usuario cuente con certificado `.p12` real y credenciales DGII precert, probar `POST /v1/fiscal/invoices/:id/transmit` contra `testecf`.
+1. **`OPS-01` (P0)**: validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos.
+2. **`INV-01` (P0)**: persistir transferencias entre almacenes en PostgreSQL de forma atómica.
+3. **`QA-02` (P1)**: unificar cálculo y redondeo del POS con las reglas monetarias y de localización.
+4. **Certificación DGII en vivo**: cuando el usuario cuente con certificado `.p12` real y credenciales DGII precert, probar `POST /v1/fiscal/invoices/:id/transmit` contra `testecf`.
 
-## Continuidad de POS-06
+## Notas de POS-06 (turnos cerrados)
 
-1. Revisa [AGENTS.md](../AGENTS.md), el [estado](PROJECT-STATE.md), el [backlog](BACKLOG.md) y los [riesgos](KNOWN-ISSUES.md). Ejecuta la preparación de [DEVELOPMENT.md](DEVELOPMENT.md).
-2. Examina [pos.ts](../packages/database/src/pos.ts), [pos_receipts](../packages/database/src/schema/accounting.ts), [accounting.service.ts](../apps/api/src/modules/accounting/accounting.service.ts) y [POS](../apps/web/src/app/pos/page.tsx).
-3. Usa [returnShare](../packages/core-domain/src/pos-return.ts) con la cantidad ya devuelta obtenida bajo bloqueo del ticket. Actualiza también la vista previa para descontar devoluciones previas. Implementa devoluciones parciales y anulación del saldo con autorización y motivo. Conserva el ticket original. Comprueba que dos solicitudes concurrentes y los reintentos no reviertan dos veces inventario, pagos ni asiento. Prueba cantidades superiores al saldo, descuentos, ITBIS, pagos mixtos y permisos.
-4. Trabaja en `feat/pos-06-registro`. Documenta el tratamiento de turnos cerrados y verifica persistencia tras reiniciar la API con PostgreSQL. Prueba la interfaz en escritorio y móvil.
-5. Actualiza los documentos afectados, ejecuta `node scripts/check-continuity.mjs` y abre el PR con evidencia.
+- Si el turno original del ticket está **OPEN**, el efectivo neto devuelto se descuenta de `cash_sales_dop` y `expected_cash_dop` de ese turno.
+- Si el turno original está **CLOSED**, **no** se altera el historial de ese turno cerrado; si el supervisor tiene otro turno **OPEN** y se envía `refundSessionId`, el descuento de efectivo se aplica al turno activo.
 
 ## Para dejar otro relevo
 

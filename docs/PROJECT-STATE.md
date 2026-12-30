@@ -21,9 +21,9 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 [Persistencia por cajero](../packages/database/src/held-carts.ts) y [prueba de integración](../apps/api/test/pos-postgres.test.ts). Se comprobó recuperación tras reinicio, aislamiento, cambio de precio, falta de stock y reintento de cobro. En Chromium a 1440 × 940 y 390 × 844 se suspendió y reanudó tras recargar. El cierre tras el cobro móvil dio RD$0.00 de diferencia.
 
-## POS-06 en curso
+## Devoluciones y anulaciones POS (POS-06)
 
-La [API](api-reference.md) calcula importes por línea sin modificar caja, inventario ni asientos. Los tickets anteriores sin impuesto desglosado quedan fuera. Faltan el registro transaccional y la interfaz.
+Tabla inmutable `pos_returns` ([migración 0014](../packages/database/drizzle/0014_awesome_warstar.sql)), endpoints `GET /v1/accounting/pos/returns` y `POST /v1/accounting/pos/receipts/:number/returns`, vista previa actualizada para descontar devoluciones previas (`returnShare`), reversa atómica de inventario (`RETURN_IN`), pagos (incluyendo `MIXED`) y asiento contable (`4101`/`2102`/`1101`/`1102`/`1104`/`5101`), preservando el ticket original y los turnos cerrados. Interfaz [`PosReturnPanel`](../apps/web/src/components/pos-return-panel.tsx) integrada en el modal de ticket de `/pos`. Prueba unitaria: [pos06-returns.test.ts](../apps/api/test/pos06-returns.test.ts). Pendiente de prueba interactiva en navegador con PostgreSQL en vivo y concurrencia real.
 
 ## Actualizador OPS-02
 
