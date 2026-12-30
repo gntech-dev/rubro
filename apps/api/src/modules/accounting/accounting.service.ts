@@ -469,7 +469,7 @@ export class AccountingService {
         typeof body.quantity !== 'number' || !Number.isSafeInteger(body.quantity) || body.quantity <= 0) {
       throw new BadRequestException('Indica una línea y una cantidad entera positiva.');
     }
-    const receipt = await this.posReceipt(number, actor, role);
+    const receipt = await this.posReceipt(number, actor, role, true);
     const line: Record<string, unknown> | undefined = receipt.items[body.lineIndex];
     if (!line) throw new BadRequestException('Línea inexistente.');
     const { quantity, lineTotal, lineTax, discountAmount } = line;
@@ -588,9 +588,8 @@ export class AccountingService {
     return result;
   }
 
-  async posReceipt(number: string, actor?: string, role?: string) {
+  async posReceipt(number: string, actor?: string, _role?: string, anyCashier = false) {
     const repo = this.database.repositories?.pos;
-    const anyCashier = ['ADMIN', 'OWNER', 'ACCOUNTANT'].includes(role ?? '');
     const row = repo ? await repo.receipt(await this.posCompany(), actor, number, anyCashier)
       : [...this.store.posReceipts.values()].find(r => r.receiptNumber === number && (anyCashier || this.store.posOwners.get(r.sessionId) === actor));
     if (!row) throw new NotFoundException('Ticket no encontrado.');
