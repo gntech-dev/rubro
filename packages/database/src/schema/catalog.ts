@@ -23,6 +23,8 @@ export const items = pgTable(
     barcode: varchar('barcode', { length: 64 }),
     name: varchar('name', { length: 160 }).notNull(),
     description: text('description'),
+    category: varchar('category', { length: 80 }),
+    imageUrl: text('image_url'),
     itemType: itemTypeEnum('item_type').notNull().default('PRODUCT'),
     unitOfMeasure: varchar('unit_of_measure', { length: 24 }).notNull().default('UND'),
     unitPrice: numeric('unit_price', { precision: 18, scale: 4 }).notNull(),
@@ -38,5 +40,6 @@ export const items = pgTable(
   (table) => [
     uniqueIndex('items_company_sku_uq').on(table.companyId, table.sku),
     index('items_company_name_idx').on(table.companyId, table.name),
+    index('items_company_category_idx').on(table.companyId, table.category),
   ],
 );

@@ -9,6 +9,7 @@ Selección de cambios posteriores a la primera versión. Consulta la [comparaci�
 - [#40](https://github.com/gntech-dev/rubro/pull/40) incorporó turnos y tickets persistentes. Antes de actualizar, concilia los turnos en memoria y aplica la [migración 0006](packages/database/drizzle/0006_pos_sessions.sql).
 - [#41](https://github.com/gntech-dev/rubro/pull/41) añadió la caja web en `/pos`, cobros de catálogo con inventario y reimpresión.
 - Se incorporaron [instrucciones para agentes](AGENTS.md), relevo, backlog y validación de continuidad.
+- `POS-01` añadió categorías comerciales (`category`) y fotos seguras (`imageUrl`) al catálogo con edición en Ventas → Catálogo y filtros dinámicos/alternativa sin imagen en `/pos`. Requiere aplicar la [migración 0007](packages/database/drizzle/0007_young_shinobi_shaw.sql).
 
 ## [0.1.0] — 2026-12-29
 

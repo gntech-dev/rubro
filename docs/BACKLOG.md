@@ -4,7 +4,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 
 | ID | Prioridad | Estado | Alcance y criterio de aceptación |
 | --- | --- | --- | --- |
-| POS-01 | P1 | Pendiente | Fotos y categorías comerciales. Crear y editar artículos, conservar los antiguos, filtrar por categoría y mostrar alternativa sin imagen. Verificar tras reinicio, en móvil y escritorio. |
+| POS-01 | P1 | Hecha | Fotos y categorías comerciales. Crear y editar artículos, conservar los antiguos, filtrar por categoría y mostrar alternativa sin imagen. Verificar tras reinicio, en móvil y escritorio. |
 | POS-02 | P1 | Pendiente | Seleccionar cliente o consumidor final. Reutilizar el catálogo de clientes y respetar permisos de alta. Recuperar el vínculo al reimprimir sin duplicar clientes. |
 | POS-03 | P1 | Pendiente | Descuentos autorizados. Registrar responsable, importe y motivo. Probar límites, autorización denegada y redondeo por línea. |
 | POS-04 | P1 | Pendiente | Pagos mixtos. Comprobar suma, devuelta y arqueo por método. Un reintento conserva el mismo asiento y ticket. |

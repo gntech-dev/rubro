@@ -34,6 +34,8 @@ export interface ItemRecord {
   barcode?: string;
   name: string;
   description?: string;
+  category?: string;
+  imageUrl?: string;
   itemType: 'PRODUCT' | 'SERVICE';
   unitOfMeasure: string;
   unitPrice: string;

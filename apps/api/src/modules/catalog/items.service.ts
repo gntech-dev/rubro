@@ -27,6 +27,8 @@ export class ItemsService {
     }
 
     const data = parsed.data;
+    const category = data.category && data.category.length > 0 ? data.category : undefined;
+    const imageUrl = data.imageUrl && data.imageUrl.length > 0 ? data.imageUrl : undefined;
     const repos = this.database.repositories;
 
     if (repos) {
@@ -41,6 +43,8 @@ export class ItemsService {
         barcode: data.barcode,
         name: data.name,
         description: data.description,
+        category: category ?? null,
+        imageUrl: imageUrl ?? null,
         itemType: data.itemType,
         unitOfMeasure: data.unitOfMeasure,
         unitPrice: Number(data.unitPrice).toFixed(4),
@@ -65,6 +69,8 @@ export class ItemsService {
       barcode: data.barcode,
       name: data.name,
       description: data.description,
+      category,
+      imageUrl,
       itemType: data.itemType,
       unitOfMeasure: data.unitOfMeasure,
       unitPrice: Number(data.unitPrice).toFixed(4),
@@ -80,16 +86,25 @@ export class ItemsService {
     return record;
   }
 
-  async list(companyId?: string): Promise<ItemRecord[]> {
+  async list(companyId?: string, category?: string): Promise<ItemRecord[]> {
+    const normalizedCategory = category?.trim().toLowerCase();
     const repos = this.database.repositories;
+    let items: ItemRecord[];
     if (repos) {
       const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
       const rows = await repos.items.listByCompany(resolvedCompanyId);
-      return rows.map((row) => this.mapRow(row));
+      items = rows.map((row) => this.mapRow(row));
+    } else {
+      const all = Array.from(this.store.items.values());
+      items = companyId ? all.filter((i) => i.companyId === companyId) : all;
     }
 
-    const all = Array.from(this.store.items.values());
-    return companyId ? all.filter((i) => i.companyId === companyId) : all;
+    if (normalizedCategory) {
+      return items.filter(
+        (item) => (item.category ?? '').trim().toLowerCase() === normalizedCategory,
+      );
+    }
+    return items;
   }
 
   async getById(id: string): Promise<ItemRecord> {
@@ -127,6 +142,8 @@ export class ItemsService {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.barcode !== undefined ? { barcode: data.barcode } : {}),
+        ...(data.category !== undefined ? { category: data.category || null } : {}),
+        ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl || null } : {}),
         ...(data.unitOfMeasure !== undefined ? { unitOfMeasure: data.unitOfMeasure } : {}),
         ...(data.unitPrice !== undefined ? { unitPrice: Number(data.unitPrice).toFixed(4) } : {}),
         ...(data.referenceCost !== undefined
@@ -147,6 +164,8 @@ export class ItemsService {
       ...(data.name !== undefined ? { name: data.name } : {}),
       ...(data.description !== undefined ? { description: data.description } : {}),
       ...(data.barcode !== undefined ? { barcode: data.barcode } : {}),
+      ...(data.category !== undefined ? { category: data.category || undefined } : {}),
+      ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl || undefined } : {}),
       ...(data.unitOfMeasure !== undefined ? { unitOfMeasure: data.unitOfMeasure } : {}),
       ...(data.unitPrice !== undefined ? { unitPrice: Number(data.unitPrice).toFixed(4) } : {}),
       ...(data.referenceCost !== undefined
@@ -169,6 +188,8 @@ export class ItemsService {
     barcode: string | null;
     name: string;
     description: string | null;
+    category: string | null;
+    imageUrl: string | null;
     itemType: 'PRODUCT' | 'SERVICE';
     unitOfMeasure: string;
     unitPrice: string;
@@ -186,6 +207,8 @@ export class ItemsService {
       barcode: row.barcode ?? undefined,
       name: row.name,
       description: row.description ?? undefined,
+      category: row.category ?? undefined,
+      imageUrl: row.imageUrl ?? undefined,
       itemType: row.itemType,
       unitOfMeasure: row.unitOfMeasure,
       unitPrice: row.unitPrice,
