@@ -265,14 +265,13 @@ export class FiscalReportsService {
     return record;
   }
 
-  getReport606(companyId: string, period: string, companyTaxId?: string) {
+  async getReport606(companyId: string, period: string, companyTaxId?: string) {
     this.validateReportQuery(companyId, period);
     const rnc = this.resolveCompanyTaxId(companyTaxId);
 
-    const billRecords: Format606Record[] = Array.from(this.phase2Store.supplierBills.values())
-      .filter((b) => b.companyId === companyId && b.status !== 'CANCELLED' && matchesPeriod(b.issueDate, period))
-      .map((bill) => {
-        const supplier = this.phase2Store.suppliers.get(bill.supplierId);
+    const billRecords: Format606Record[] = (await this.phase2Store.readBills(companyId))
+      .filter(({ bill: b }) => b.status !== 'CANCELLED' && matchesPeriod(b.issueDate, period))
+      .map(({ bill, supplier }) => {
         return {
           supplierTaxId: supplier?.taxId,
           expenseType: '09',
@@ -378,7 +377,7 @@ export class FiscalReportsService {
     });
   }
 
-  getTaxDrafts(companyId: string, period: string) {
+  async getTaxDrafts(companyId: string, period: string) {
     this.validateReportQuery(companyId, period);
 
     let taxable18 = new Decimal(0);
@@ -398,7 +397,7 @@ export class FiscalReportsService {
       itbisCollected = itbisCollected.plus(new Decimal(inv.taxTotal).times(rate).times(sign));
     }
 
-    const r606 = this.getReport606(companyId, period);
+    const r606 = await this.getReport606(companyId, period);
     const r609 = this.getReport609(companyId, period);
 
     const it1 = buildIt1DraftSummary({

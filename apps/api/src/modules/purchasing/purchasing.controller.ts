@@ -47,8 +47,8 @@ export class PurchasingController {
   @RequirePermission('purchasing:write')
   @Post('bills')
   @ApiOperation({ summary: 'Registra factura de proveedor con retenciones RD y cotejo de 3 vías' })
-  createBill(@Body() body: unknown) {
-    return this.purchasingService.createSupplierBill(body);
+  createBill(@Req() request: { actorUserId?: string }, @Body() body: unknown) {
+    return this.purchasingService.createSupplierBill(body, request.actorUserId);
   }
 
   @Get('bills')

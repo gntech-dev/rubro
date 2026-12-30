@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import Decimal from 'decimal.js';
+import { DatabaseService } from '../database/database.service';
+import { Inject, Injectable } from '@nestjs/common';
 import type { CurrencyCode, InventoryMovementType, ThreeWayMatchStatus } from '@rubro/core-domain';
 import type { TaxRateCategory } from '@rubro/fiscal-engine';
 
@@ -170,6 +172,37 @@ export interface SupplierBillRecord {
  */
 @Injectable()
 export class Phase2StoreService {
+  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+
+  async readBills(companyId?: string, id?: string) {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return [...this.supplierBills.values()]
+        .filter(b => (!companyId || b.companyId === companyId) && (!id || b.id === id))
+        .map(bill => ({ bill, supplier: this.suppliers.get(bill.supplierId) }));
+    }
+    const tenant = await this.database.resolveCompanyId();
+    if (companyId && companyId !== 'default-company' && companyId !== tenant) return [];
+    const rows = await repos.supplierBills.list(tenant, id);
+    const amount = (value: string) => new Decimal(value).toFixed(2);
+    return rows.map(({ bill: row, lines, taxId, paymentTermsDays }) => {
+      const bill: SupplierBillRecord = {
+        ...row, purchaseOrderId: row.purchaseOrderId ?? undefined,
+        vendorFiscalSequence: row.vendorFiscalSequence ?? undefined,
+        matchStatus: row.matchStatus ?? undefined,
+        issueDate: row.issueDate.toISOString(), createdAt: row.createdAt.toISOString(),
+        subtotal: amount(row.subtotal), taxTotal: amount(row.taxTotal),
+        grandTotal: amount(row.grandTotal), netPayable: amount(row.netPayable),
+        itbisRetained: amount(row.itbisRetained), isrRetained: amount(row.isrRetained),
+        lines: lines.map(({ billId, id: lineId, ...line }) => ({
+          ...line, poLineNumber: line.poLineNumber ?? undefined, itemId: line.itemId ?? undefined,
+          taxAmount: amount(line.taxAmount), lineTotal: amount(line.lineTotal),
+        })),
+      };
+      return { bill, supplier: { taxId: taxId ?? undefined, paymentTermsDays } };
+    });
+  }
+
   readonly warehouses = new Map<string, WarehouseRecord>();
   readonly stockBalances = new Map<string, StockBalanceRecord>(); // key: `${warehouseId}:${itemId}`
   readonly lots = new Map<string, InventoryLotRecord>(); // key: `${warehouseId}:${itemId}:${lotCode}`

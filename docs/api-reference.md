@@ -107,3 +107,14 @@ curl -X POST http://localhost:3001/v1/fiscal/sequences \
 - `POST /v1/accounting/auto-post/sale | purchase | payment | payroll`.
 - `GET /v1/accounting/reports/general-ledger | trial-balance | income-statement`.
 - `POST /v1/accounting/pos/sessions/open`, `POST /v1/accounting/pos/checkout`, `POST /v1/accounting/pos/sessions/:id/close`.
+
+
+### Recepciones y facturas con PostgreSQL
+
+En `POST /v1/purchasing/orders/:id/receive`, cada línea admite `unitCost` en DOP. Para órdenes en otra moneda, indique el costo convertido a DOP en cada línea. La API no aplica una tasa de cambio implícita. En órdenes DOP se usa el costo de la orden si se omite el valor.
+
+La recepción actualiza el costo promedio ponderado, las existencias, los lotes y el Kárdex dentro de la transacción de la orden. Si otra terminal modificó la orden, consulte las cantidades pendientes antes de volver a enviar la recepción.
+
+En `POST /v1/purchasing/bills`, un comprobante fiscal repetido para el mismo proveedor y empresa devuelve HTTP 409. Las facturas sin número fiscal requieren control manual de duplicados.
+
+La actualización registra operaciones nuevas. No reconstruye movimientos históricos que existían solamente en memoria. Concilie las existencias anteriores antes de operar.

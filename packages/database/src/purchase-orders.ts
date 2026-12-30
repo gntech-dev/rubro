@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
+  inventoryLedger, inventoryLots, stockBalances,
   auditLogs, companies, goodsReceiptLines, goodsReceipts, items,
   purchaseOrderLines as lines, purchaseOrders as orders, suppliers, warehouses,
 } from './schema/index.js';
@@ -82,7 +83,43 @@ export function purchaseOrderRepository(db: RubroDatabase) {
           receiptNumber = 'REC-' + receipt.id.replaceAll('-', '').slice(0, 24);
           await tx.insert(goodsReceipts).values({ ...header, receiptNumber });
           await tx.insert(goodsReceiptLines).values(received.map(line => ({ ...line, receiptId: receipt.id })));
-          for (const line of received) {
+          // Acquire balance locks in the same item order across concurrent receipts.
+          for (const line of [...received].sort((a, b) => a.itemId.localeCompare(b.itemId))) {
+            const { itemId, quantityReceived: qty, unitCost, lotCode, expirationDate } = line;
+            const { warehouseId } = receipt;
+            const key = { companyId, warehouseId, itemId };
+            const [balance] = await tx.insert(stockBalances).values({
+              ...key, quantityOnHand: qty, averageUnitCost: unitCost,
+            }).onConflictDoUpdate({
+              target: [stockBalances.warehouseId, stockBalances.itemId],
+              set: {
+                quantityOnHand: sql`${stockBalances.quantityOnHand} + excluded.quantity_on_hand`,
+                averageUnitCost: sql`(
+                  ${stockBalances.quantityOnHand} * ${stockBalances.averageUnitCost}
+                  + excluded.quantity_on_hand * excluded.average_unit_cost
+                ) / (${stockBalances.quantityOnHand} + excluded.quantity_on_hand)`,
+                updatedAt: new Date(),
+              },
+            }).returning();
+            if (!balance) throw new Error('No se pudo actualizar la existencia.');
+            if (lotCode) {
+              await tx.insert(inventoryLots).values({
+                ...key, lotCode, expirationDate, remainingQuantity: qty, unitCost,
+              }).onConflictDoUpdate({
+                target: [inventoryLots.warehouseId, inventoryLots.itemId, inventoryLots.lotCode],
+                set: {
+                  remainingQuantity: sql`${inventoryLots.remainingQuantity} + excluded.remaining_quantity`,
+                  unitCost: sql`(${inventoryLots.remainingQuantity} * ${inventoryLots.unitCost}
+                    + excluded.remaining_quantity * excluded.unit_cost)
+                    / (${inventoryLots.remainingQuantity} + excluded.remaining_quantity)`,
+                },
+              });
+            }
+            await tx.insert(inventoryLedger).values({
+              ...key, movementType: 'PURCHASE_RECEIPT', quantityDelta: qty, unitCostApplied: unitCost,
+              balanceQuantityAfter: balance.quantityOnHand, averageUnitCostAfter: balance.averageUnitCost,
+              lotCode, referenceType: 'GOODS_RECEIPT', referenceId: receipt.id, notes: receipt.notes,
+            });
             await tx.update(lines).set({
               quantityReceived: sql`${lines.quantityReceived} + ${line.quantityReceived}`,
             }).where(and(eq(lines.purchaseOrderId, id), eq(lines.lineNumber, line.poLineNumber)));

@@ -202,6 +202,9 @@ export class PaymentsService {
     let totalFxDiffDop = new Decimal(0);
     const allocationRecords: PaymentAllocationRecord[] = [];
 
+    if (repos && data.allocations.some(a => a.documentType === 'SUPPLIER_BILL')) {
+      await this.listPayments(companyId);
+    }
     for (const alloc of data.allocations) {
       const applied = new Decimal(alloc.amountApplied);
       if (applied.lessThanOrEqualTo(0)) {
@@ -243,8 +246,8 @@ export class PaymentsService {
         if (data.direction !== 'OUTGOING') {
           throw new BadRequestException('Las facturas de proveedor solo aceptan pagos OUTGOING.');
         }
-        const bill = this.phase2Store.supplierBills.get(alloc.documentId);
-        if (!bill || bill.companyId !== data.companyId) {
+        const bill = (await this.phase2Store.readBills(companyId, alloc.documentId))[0]?.bill;
+        if (!bill || bill.companyId !== companyId) {
           throw new NotFoundException(`Factura de proveedor ${alloc.documentId} no encontrada.`);
         }
         if (bill.status === 'MISMATCH_BLOCKED') {
@@ -428,13 +431,13 @@ export class PaymentsService {
     return computeAgingReport(items, asOfDate);
   }
 
-  getPayablesAging(companyId: string, asOfDateStr?: string) {
+  async getPayablesAging(companyId: string, asOfDateStr?: string) {
     const asOfDate = asOfDateStr ? new Date(`${asOfDateStr.slice(0, 10)}T00:00:00Z`) : new Date();
-    const items = Array.from(this.phase2Store.supplierBills.values())
-      .filter((bill) => bill.companyId === companyId && bill.status !== 'CANCELLED' && bill.status !== 'PAID')
-      .map((bill) => {
+    if (this.database.repositories) await this.listPayments(companyId);
+    const items = (await this.phase2Store.readBills(companyId))
+      .filter(({ bill }) => bill.status !== 'CANCELLED' && bill.status !== 'PAID')
+      .map(({ bill, supplier }) => {
         const open = this.getBillOpenBalance(bill.id, bill.netPayable);
-        const supplier = this.phase2Store.suppliers.get(bill.supplierId);
         const termsDays = supplier?.paymentTermsDays ?? 30;
         const issueDate = new Date(bill.issueDate);
         const dueDate = new Date(issueDate.getTime() + termsDays * 86_400_000);
