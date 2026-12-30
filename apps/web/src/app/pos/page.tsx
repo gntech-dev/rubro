@@ -402,8 +402,19 @@ export default function PointOfSale() {
   if (!allowed) return <p>Tu rol no tiene permiso para operar la caja.</p>;
   return <div ref={screen} className="pos">
     <header className="flex flex-wrap items-center gap-2">
-      <div className="mr-auto"><h1 className="text-xl font-bold tracking-tight">Punto de venta</h1>
-        <p className="text-xs text-slate-500">{session?.user.name} · {shift ? shift.registerCode + ' · Turno abierto' : 'Sin turno abierto'}</p>
+      <div className="mr-auto">
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-bold tracking-tight text-slate-900">Punto de venta</h1>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              shift ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${shift ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+            {shift ? `${shift.registerCode} · Abierta` : 'Sin turno'}
+          </span>
+        </div>
+        <p className="text-[11px] text-slate-500">{session?.user.name}</p>
       </div>
       <button disabled={busy || !shift || !!pending || !!count} onClick={() => void run(async () => {
         setHeld(await apiGet<Held[]>(base + 'held-carts')); show('held');
@@ -415,18 +426,18 @@ export default function PointOfSale() {
         if (document.fullscreenElement) await document.exitFullscreen(); else await screen.current?.requestFullscreen();
       })}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 3H3v5m9-5h5v5M3 12v5h5m9-5v5h-5"/></svg></button>
     </header>
-    {notice && <p role="status" className="mt-3 text-emerald-800">{notice}</p>}
+    {notice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">{notice}</p>}
     {!panel && error && <p role="alert">{error}</p>}
-    {pending && <div className="my-4 rounded-xl bg-amber-50 p-4">Hay un cobro sin confirmar. Recupera el resultado antes de continuar. <button disabled={busy} onClick={() => void run(() => charge(pending))}>Recuperar cobro</button></div>}
+    {pending && <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950"><span>Hay un cobro sin confirmar. Recupera el resultado antes de continuar.</span> <button disabled={busy} onClick={() => void run(() => charge(pending))}>Recuperar cobro</button></div>}
     <div className="pos-layout">
       <section className="min-w-0">
         <div className="flex gap-2">
-          <input type="search" ref={search} placeholder="Artículo, SKU o código" aria-label="Buscar artículo"
+          <input type="search" ref={search} placeholder="Buscar artículo, SKU o escanear código…" aria-label="Buscar artículo"
             value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') scan(); }}/>
           <button disabled={busy || !!pending} onClick={() => void run(async () => { await reload(shift?.registerCode ?? register); })}>Actualizar</button>
         </div>
-        <div className="my-4 flex flex-wrap items-center gap-1.5">
-          {categoryOptions.map(c => <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
+        <div className="my-3.5 flex flex-wrap items-center gap-1.5">
+          {categoryOptions.map(c => <button key={c} className="pos-chip" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
           <select aria-label="Almacén" className="ml-auto max-w-full" disabled={!!count || busy || !!pending} value={warehouse} onChange={e => setWarehouse(e.target.value)}>
             {!warehouses.length && <option value="">Sin almacén</option>}
             {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -438,8 +449,8 @@ export default function PointOfSale() {
             const showImage = Boolean(i.imageUrl && !brokenImages[i.id]);
             const initials = i.name.trim().slice(0, 2).toUpperCase();
             return <button className="product" key={i.id} disabled={busy || !!pending || !shift || left < 1} onClick={() => change(i, 1)}>
-              <span className="flex w-full items-center justify-between gap-2 text-xs font-normal text-slate-500"><span className="truncate">{i.sku}</span>
-                <span className={left < 1 ? 'text-amber-700' : 'text-emerald-700'}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? 'Agotado' : left + ' disp.'}</span>
+              <span className="flex w-full items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500"><span className="truncate font-mono">{i.sku}</span>
+                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${i.itemType === 'SERVICE' ? 'bg-sky-50 text-sky-700' : left < 1 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? 'Agotado' : left + ' disp.'}</span>
               </span>
               {showImage ? (
                 <img
@@ -451,28 +462,30 @@ export default function PointOfSale() {
               ) : (
                 <span
                   aria-hidden="true"
-                  className="my-2 flex h-24 w-full items-center justify-center rounded-lg border border-slate-100 bg-slate-50 text-xl font-bold tracking-wider text-slate-400"
+                  className="my-2 flex h-24 w-full items-center justify-center rounded-lg border border-slate-100 bg-gradient-to-br from-slate-50 to-slate-100 text-xl font-bold tracking-wider text-slate-400"
                 >
                   {initials}
                 </span>
               )}
-              <strong className="mb-1 break-words text-sm leading-snug">{i.name}</strong>
+              <strong className="mb-0.5 break-words text-sm leading-snug text-slate-900">{i.name}</strong>
               {i.category && <span className="mb-2 text-[11px] font-normal text-slate-500">{i.category}</span>}
-              <span className="mt-auto flex w-full items-center justify-between text-base">{money(price(i, 1).total)}<span className="plus">+</span></span>
+              <span className="mt-auto flex w-full items-center justify-between pt-1 text-base font-bold text-slate-900">{money(price(i, 1).total)}<span className="plus">+</span></span>
             </button>;
           })}
         </div>
-        {!visible.length && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">{busy ? 'Cargando catálogo…' : items.length ? 'No hay coincidencias.' : <>Crea artículos en <a href="/productos" className="font-semibold text-emerald-700 underline">Productos</a> para empezar.</>}</p>}
+        {!visible.length && <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">{busy ? 'Cargando catálogo…' : items.length ? 'No hay coincidencias.' : <>Crea artículos en <a href="/productos" className="font-semibold text-emerald-700 underline">Productos</a> para empezar.</>}</p>}
       </section>
       <aside className="pos-cart">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <h2>Venta actual · {count}</h2>
-          <button disabled={busy || !count || !!pending} onClick={() => {
-            setLabel(resumed?.label ?? ''); show('hold');
-          }}>Suspender</button>
-          <button disabled={busy || !count || !!pending} onClick={clearCart}>Vaciar</button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h2>Venta actual <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{count}</span></h2>
+          <div className="flex gap-1.5">
+            <button disabled={busy || !count || !!pending} onClick={() => {
+              setLabel(resumed?.label ?? ''); show('hold');
+            }}>Suspender</button>
+            <button disabled={busy || !count || !!pending} onClick={clearCart}>Vaciar</button>
+          </div>
         </div>
-        {resumed && <div className="break-words rounded-lg bg-amber-50 p-3 text-sm">
+        {resumed && <div className="mt-2 break-words rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-950">
           <strong>{resumed.label}</strong> · Vaciar conserva la copia guardada.
           {!!resumed.changed.length && <p role="status">Cambió el precio o el impuesto de {resumed.changed.join(', ')}. Revisa el total.</p>}
         </div>}
@@ -480,7 +493,7 @@ export default function PointOfSale() {
           <div className="mb-1 flex items-center justify-between gap-2">
             <label htmlFor="pos-customer" className="text-xs font-semibold text-slate-600">Cliente</label>
             {canCreateCustomer && (
-              <a href="/ventas" className="text-[11px] font-medium text-emerald-700 hover:underline">Gestionar clientes</a>
+              <a href="/ventas?tab=customers" className="text-[11px] font-medium text-emerald-700 hover:underline">Gestionar clientes</a>
             )}
           </div>
           <select
@@ -502,34 +515,38 @@ export default function PointOfSale() {
             setTaxQuery(''); setMatch(null); show('lookup');
           }}>Buscar por RNC o cédula</button>
         </div>
-        {!lines.length && <div className="py-12 text-center text-slate-500">
-          <svg className="mx-auto mb-3 text-slate-400" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
+        {!lines.length && <div className="py-10 text-center text-xs text-slate-500">
+          <svg className="mx-auto mb-2.5 text-slate-300" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
           {shift ? 'Selecciona o escanea un artículo.' : 'Abre una caja para empezar a vender.'}</div>}
-        {lines.map(({item:i,qty,rawDiscount,gross,discount,total:t}) => <div key={i.id} className="border-b border-slate-100 py-4">
-          <div className="flex justify-between gap-2 font-semibold"><span className="min-w-0 break-words">{i.name}</span>{money(t)}</div>
-          <div className="mt-2 flex items-center gap-3"><button aria-label={'Restar ' + i.name} disabled={!!pending} onClick={() => change(i,-1)}>−</button>
-            {qty}<button aria-label={'Sumar ' + i.name} disabled={!!pending || qty >= available(i)} onClick={() => change(i,1)}>+</button>
-            <span className="ml-auto text-xs text-slate-500">{rate(i)}% ITBIS</span></div>
-          {canAuthorizeDiscount ? (
-            <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-              <label htmlFor={'desc-' + i.id} className="whitespace-nowrap">Desc. RD$</label>
-              <input
-                id={'desc-' + i.id}
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                max={(gross / 100).toFixed(2)}
-                disabled={!!pending}
-                placeholder="0.00"
-                value={rawDiscount}
-                onChange={e => setDiscounts(prev => ({ ...prev, [i.id]: e.target.value }))}
-                className="w-24 rounded border border-slate-300 px-2 py-0.5 text-right text-xs"
-              />
-              {discount > 0 && <span className="text-[11px] font-medium text-amber-700">−{money(discount)}</span>}
-            </div>
-          ) : null}
-        </div>)}
+        {!!lines.length && (
+          <div className="pos-cart-lines divide-y divide-slate-100">
+            {lines.map(({item:i,qty,rawDiscount,gross,discount,total:t}) => <div key={i.id} className="py-3">
+              <div className="flex justify-between gap-2 text-sm font-semibold text-slate-900"><span className="min-w-0 break-words">{i.name}</span><span className="shrink-0 font-mono">{money(t)}</span></div>
+              <div className="mt-2 flex items-center gap-2"><button className="pos-step" aria-label={'Restar ' + i.name} disabled={!!pending} onClick={() => change(i,-1)}>−</button>
+                <span className="min-w-[20px] text-center font-mono text-sm font-bold">{qty}</span><button className="pos-step" aria-label={'Sumar ' + i.name} disabled={!!pending || qty >= available(i)} onClick={() => change(i,1)}>+</button>
+                <span className="ml-auto rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">{rate(i)}% ITBIS</span></div>
+              {canAuthorizeDiscount ? (
+                <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                  <label htmlFor={'desc-' + i.id} className="whitespace-nowrap text-[11px]">Desc. RD$</label>
+                  <input
+                    id={'desc-' + i.id}
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    max={(gross / 100).toFixed(2)}
+                    disabled={!!pending}
+                    placeholder="0.00"
+                    value={rawDiscount}
+                    onChange={e => setDiscounts(prev => ({ ...prev, [i.id]: e.target.value }))}
+                    className="min-h-0 w-24 rounded border border-slate-300 px-2 py-1 text-right text-xs"
+                  />
+                  {discount > 0 && <span className="text-[11px] font-semibold text-amber-700">−{money(discount)}</span>}
+                </div>
+              ) : null}
+            </div>)}
+          </div>
+        )}
         {discountTotal > 0 && (
           <div className="mt-3">
             <label htmlFor="pos-discount-reason" className="block text-xs font-semibold text-slate-600">Motivo del descuento *</label>
@@ -546,16 +563,16 @@ export default function PointOfSale() {
             />
           </div>
         )}
-        <div className="mt-5 space-y-2 text-slate-600">
+        <div className="mt-4 space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-xs text-slate-600">
           {discountTotal > 0 && (
-            <div className="flex justify-between text-amber-800">Descuento<span>−{money(discountTotal)}</span></div>
+            <div className="flex justify-between font-medium text-amber-800">Descuento<span>−{money(discountTotal)}</span></div>
           )}
-          <div className="flex justify-between">Subtotal<span>{money(total-tax)}</span></div>
-          <div className="flex justify-between">ITBIS<span>{money(tax)}</span></div>
-          <div className="flex justify-between py-2 text-xl font-bold text-slate-950">Total<span>{money(total)}</span></div>
+          <div className="flex justify-between">Subtotal<span className="font-mono font-medium">{money(total-tax)}</span></div>
+          <div className="flex justify-between">ITBIS<span className="font-mono font-medium">{money(tax)}</span></div>
+          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-slate-950">Total<span className="font-mono">{money(total)}</span></div>
         </div>
-        <button className="primary w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>Cobrar</button>
-        <p className="mt-3 text-center text-xs text-slate-500">Comprobante predeterminado: <strong>{docCodeForKind(defaultKindForCustomer(selectedCustomer), electronicMode)}</strong>{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
+        <button className="primary mt-3 w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>{total > 0 ? `Cobrar · ${money(total)}` : 'Cobrar'}</button>
+        <p className="mt-2.5 text-center text-[11px] text-slate-500">Comprobante: <strong>{docCodeForKind(defaultKindForCustomer(selectedCustomer), electronicMode)}</strong>{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
       </aside>
     </div>
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>

@@ -1,40 +1,50 @@
-.pos { color:#10233b; font-size:14px; font-variant-numeric:tabular-nums }
-.pos:fullscreen { padding:24px; overflow:auto; background:#f8fafc }
-.pos h2 { font-size:17px; font-weight:700; letter-spacing:-.025em }
-.pos button,.pos select,.pos input { min-height:42px; border:1px solid #dbe3eb; background:white; border-radius:10px; padding:8px 12px; font-size:13px; font-weight:600 }
+.pos { color:#0f172a; font-size:14px; font-variant-numeric:tabular-nums }
+.pos:fullscreen { padding:24px; overflow:auto; background:#f1f5f9 }
+.pos > header { background:white; border:1px solid #e2e8f0; border-radius:16px; padding:12px 16px; box-shadow:0 1px 3px rgba(15,23,42,.04) }
+.pos h2 { font-size:16px; font-weight:700; letter-spacing:-.02em; color:#0f172a }
+.pos button,.pos select,.pos input { min-height:40px; border:1px solid #d5dde7; background:white; border-radius:10px; padding:7px 12px; font-size:13px; font-weight:600; transition:all .15s ease }
 .pos button,.pos select { cursor:pointer }
-.pos button:hover:enabled { border-color:#059669; color:#047857 }
-.pos button:disabled { cursor:not-allowed; opacity:.53 }
-.pos button:focus-visible,.pos select:focus-visible,.pos input:focus { outline:3px solid #a7f3d0; outline-offset:1px }
-.pos button[aria-pressed=true] { background:#10233b; color:white; border-color:#10233b }
-.pos button.primary { background:#047857; border-color:#047857; color:white; font-size:15px; min-height:46px }
-.pos button.primary:hover:enabled { background:#065f46; color:white }
-.pos input { width:100%; min-width:0; font-weight:400; font-size:16px }
+.pos button:hover:enabled { border-color:#059669; color:#047857; background:#f0fdf4 }
+.pos button:disabled { cursor:not-allowed; opacity:.5 }
+.pos button:focus-visible,.pos select:focus-visible,.pos input:focus { outline:3px solid #a7f3d0; outline-offset:1px; border-color:#059669 }
+.pos button[aria-pressed=true] { background:#0f172a; color:white; border-color:#0f172a }
+.pos button.pos-chip { min-height:34px; border-radius:9999px; padding:5px 13px; font-size:12px }
+.pos button.pos-chip[aria-pressed=true] { background:#047857; border-color:#047857; color:white; box-shadow:0 1px 4px rgba(4,120,87,.25) }
+.pos button.pos-step { min-height:32px; min-width:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; font-size:16px; line-height:1 }
+.pos button.primary { background:linear-gradient(135deg,#059669,#047857); border-color:#047857; color:white; font-size:15px; font-weight:700; min-height:46px; box-shadow:0 2px 8px rgba(4,120,87,.22) }
+.pos button.primary:hover:enabled { background:linear-gradient(135deg,#047857,#065f46); color:white; transform:translateY(-1px); box-shadow:0 4px 12px rgba(4,120,87,.28) }
+.pos input { width:100%; min-width:0; font-weight:400; font-size:14px }
+.pos input[type=search] { font-size:15px; padding-left:14px; border-radius:12px; background:white; box-shadow:0 1px 2px rgba(15,23,42,.03) }
 .pos label { display:block; font-weight:600 }
 .pos label input { display:block; margin-top:6px }
-.pos [role=alert] { margin-top:10px; padding:12px; border-radius:8px; background:#fff1f2; color:#9f1239 }
-.pos-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(305px,34%); gap:22px; margin-top:24px; align-items:start }
-.pos-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(174px,100%),1fr)); gap:12px }
-.pos .product { display:flex; flex-direction:column; align-items:start; min-height:150px; padding:16px; text-align:left; min-width:0; overflow-wrap:anywhere; border-radius:14px; box-shadow:0 2px 4px #0e293605 }
-.pos .product:hover:enabled { box-shadow:0 3px 10px #04785715 }
-.pos .plus { background:#e1f6ee; color:#047857; border-radius:9px; width:32px; line-height:32px; text-align:center; font-size:21px }
-.pos-cart { background:white; padding:18px; border:1px solid #dbe3eb; border-radius:16px; position:sticky; top:76px; box-shadow:0 5px 18px #10233b06 }
-.pos dialog { width:min(440px,94vw); max-height:92dvh; margin:auto; border:0; border-radius:20px; padding:24px; color:#10233b; background:white; box-shadow:0 12px 60px #0f172a30 }
-.pos dialog::backdrop { background:#0f172a70; backdrop-filter:blur(3px) }
-.pos-ticket { background:#f8fafc; overflow-x:auto; font-size:12px; padding:12px }
+.pos [role=alert] { margin-top:10px; padding:11px 14px; border:1px solid #fecdd3; border-radius:10px; background:#fff1f2; color:#9f1239; font-weight:500 }
+.pos-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,35%); gap:20px; margin-top:16px; align-items:start }
+.pos-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(176px,100%),1fr)); gap:12px }
+.pos .product { display:flex; flex-direction:column; align-items:start; min-height:164px; padding:12px; text-align:left; min-width:0; overflow-wrap:anywhere; border-radius:14px; border:1px solid #e2e8f0; background:white; box-shadow:0 1px 3px rgba(15,23,42,.04); transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease }
+.pos .product:hover:enabled { background:white; border-color:#10b981; transform:translateY(-2px); box-shadow:0 6px 16px rgba(4,120,87,.1) }
+.pos .product:active:enabled { transform:translateY(0) }
+.pos .plus { display:inline-flex; align-items:center; justify-content:center; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:9999px; width:30px; height:30px; font-size:19px; font-weight:700; transition:all .15s ease }
+.pos .product:hover:enabled .plus { background:#047857; color:white; border-color:#047857 }
+.pos-cart { background:white; padding:18px; border:1px solid #e2e8f0; border-radius:16px; position:sticky; top:72px; box-shadow:0 4px 16px rgba(15,23,42,.05) }
+.pos-cart-lines { max-height:38dvh; overflow-y:auto; padding-right:2px }
+.pos dialog { width:min(460px,94vw); max-height:92dvh; margin:auto; border:1px solid #e2e8f0; border-radius:20px; padding:22px; color:#0f172a; background:white; box-shadow:0 20px 60px rgba(15,23,42,.28) }
+.pos dialog::backdrop { background:rgba(15,23,42,.48); backdrop-filter:blur(4px) }
+.pos dialog > form > header { border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:2px }
+.pos-ticket { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; overflow-x:auto; font-size:12px; padding:12px }
 @media(max-width:900px) {
- .pos-layout { grid-template-columns:1fr }
+ .pos-layout { grid-template-columns:1fr; gap:14px }
  .pos > header > div { width:100% }
  .pos-cart { position:static }
- .pos-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-height:46dvh; overflow:auto }
- .pos .product { padding:10px; min-height:126px }
- .pos .product span { font-size:12px }
+ .pos-cart-lines { max-height:none }
+ .pos-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-height:46dvh; overflow:auto; padding-bottom:4px }
+ .pos .product { padding:10px; min-height:136px }
+ .pos .product span { font-size:11px }
 }
 @media print {
  body:has(.pos dialog[open] .pos-ticket) :not(:has(.pos-ticket)):not(.pos-ticket) { display:none!important }
  body:has(.pos dialog[open] .pos-ticket) :has(.pos-ticket) { display:block; margin:0; padding:0; min-height:0; height:auto; overflow:visible }
  .pos dialog[open]:has(.pos-ticket) { position:static; inset:auto; margin:0; width:100%; height:auto; max-height:none; padding:0; overflow:visible; border:none; box-shadow:none }
  .pos dialog[open]::backdrop { background:none }
- .pos .pos-ticket { position:static; font:8pt monospace; color:black; background:white; padding:0; width:54mm; overflow:visible }
+ .pos .pos-ticket { position:static; font:8pt monospace; color:black; background:white; border:none; padding:0; width:54mm; overflow:visible }
  .pos .pos-ticket[data-wide=true] { width:76mm }
 }
