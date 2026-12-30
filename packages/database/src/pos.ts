@@ -180,8 +180,9 @@ export function posRepository(db: RubroDatabase) {
     checkout(sale: Sale, actor: string | undefined, lines: Line[],
       render: (
         number: string,
-        company: { legalName: string; taxId: string },
+        company: { legalName: string; taxId: string; address?: string | null; phone?: string | null },
         customer?: { legalName: string; taxId: string | null },
+        meta?: { cashierName?: string; registerCode?: string; fiscalNumber?: string | null },
       ) => { ticket58mm: string; ticket80mm: string },
       cart?: CatalogCart, heldCartId?: string, fiscal?: {
         kind: Parameters<typeof posDocumentType>[0];
@@ -280,7 +281,11 @@ export function posRepository(db: RubroDatabase) {
           customerTaxId: customer?.taxId ?? null,
           receiptNumber,
           journalEntryId,
-          ...render(receiptNumber, company!, customer),
+          ...render(receiptNumber, company!, customer, {
+            cashierName: session.cashierName,
+            registerCode: session.registerCode,
+            fiscalNumber: sale.fiscalNumber ?? null,
+          }),
         }).returning();
         let cashDelta = Money.zero();
         if (sale.paymentMethod === 'CASH') {

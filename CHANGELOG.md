@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Formato de ticket térmico `58mm`/`80mm` actualizado según factura de referencia comercial RD (encabezado centrado con dirección/teléfono/`RNC-`, tipo y condición de venta, `No.:` y `NCF:`/`e-NCF:`, hora y fecha `DD-MM-YYYY`, `VENDED.:`/`CAJA`, tabla de 2 líneas `CODIGO`/`CANT.`/`PRECIO`/`TOTAL`, totales alineados a la derecha `SUB-TOTAL`, `DESCUENTO`, `ITBIS`, `A PAGAR`, métodos, `DEVUELTA` y pie centrado). No requiere migración de base de datos.
 - `POS-07` completa la firma XMLDSig (RSA-SHA256) y transmisión e-CF (`POST /v1/fiscal/invoices/:id/transmit`, `GET /v1/fiscal/invoices/:id/submissions`, `GET /v1/fiscal/submissions`) reutilizando la factura existente sin reservar otra secuencia, preservando `ISSUED_PENDING_DGII` ante fallos o `En Proceso`. No requiere migración de base de datos adicional.
 - `FIS-01` establece **Factura de consumo (`B02`/`E32`)** como comprobante predeterminado en `/pos` y `/ventas`, cambia automáticamente según la clasificación del cliente (`B01/E31`, `B14/E44`, `B15/E45`), otorga `fiscal:read` a `CASHIER`, advierte por secuencias bajas, bloquea cobros sin secuencia válida e identifica el ticket interno como **Modo pruebas**. No requiere migración de base de datos.
 - `CFG-01` otorga `company:manage` al rol `ADMIN`, muestra errores de carga en `/configuracion`, añade dirección fiscal, teléfono, correo, logotipo seguro, validación contra el padrón DGII local y tabla de comprobantes predeterminados (`B`/`E`). Requiere la [migración 0013](packages/database/drizzle/0013_overjoyed_jetstream.sql).

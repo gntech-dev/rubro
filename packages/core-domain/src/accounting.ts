@@ -384,16 +384,25 @@ export function computeIncomeStatement(
 }
 
 export interface ThermalTicketItem {
+  sku?: string;
   name: string;
   quantity: string | number;
+  unitPrice?: string | number;
   lineTotal: string;
 }
 
 export interface ThermalTicketInput {
   companyName: string;
+  companyAddress?: string;
+  companyPhone?: string;
   rnc: string;
+  fiscalNumber?: string;
+  fiscalLabel?: string;
+  saleCondition?: string;
   receiptNumber: string;
   date: string;
+  cashierName?: string;
+  registerCode?: string;
   customerName?: string;
   customerTaxId?: string;
   discountTotal?: string;
@@ -410,34 +419,115 @@ export interface ThermalTicketInput {
   width?: '58mm' | '80mm';
 }
 
+function formatDrDateParts(iso: string): { date: string; time: string } {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return { date: iso.slice(0, 10), time: '' };
+  }
+  const dd = String(parsed.getDate()).padStart(2, '0');
+  const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+  const yyyy = parsed.getFullYear();
+  const hh = String(parsed.getHours()).padStart(2, '0');
+  const mi = String(parsed.getMinutes()).padStart(2, '0');
+  const ss = String(parsed.getSeconds()).padStart(2, '0');
+  return { date: `${dd}-${mm}-${yyyy}`, time: `${hh}:${mi}:${ss}` };
+}
+
+function inferFiscalLabel(fiscalNumber?: string): string {
+  if (!fiscalNumber) return 'CONSUMIDOR FINAL';
+  if (fiscalNumber.startsWith('B01') || fiscalNumber.startsWith('E31')) return 'CREDITO FISCAL';
+  if (fiscalNumber.startsWith('B14') || fiscalNumber.startsWith('E44')) return 'REGIMEN ESPECIAL';
+  if (fiscalNumber.startsWith('B15') || fiscalNumber.startsWith('E45')) return 'GUBERNAMENTAL';
+  return 'CONSUMIDOR FINAL';
+}
+
 export function formatThermalTicket(input: ThermalTicketInput): string {
-  const cols = input.width === '58mm' ? 32 : 48;
+  const is58 = input.width === '58mm';
+  const cols = is58 ? 32 : 48;
   const sep = '-'.repeat(cols);
   const center = (txt: string) => {
     const trimmed = txt.slice(0, cols);
     const pad = Math.max(0, Math.floor((cols - trimmed.length) / 2));
     return `${' '.repeat(pad)}${trimmed}`;
   };
-  const lr = (left: string, right: string) => {
-    const space = Math.max(1, cols - left.length - right.length);
-    return `${left}${' '.repeat(space)}${right}`.slice(0, cols);
+  const right = (txt: string) => {
+    const trimmed = txt.slice(0, cols);
+    const pad = Math.max(0, cols - trimmed.length);
+    return `${' '.repeat(pad)}${trimmed}`;
   };
-
+  const lr = (left: string, rightTxt: string) => {
+    const space = Math.max(1, cols - left.length - rightTxt.length);
+    return `${left}${' '.repeat(space)}${rightTxt}`.slice(0, cols);
+  };
+  const totalRow = (label: string, value: number, prefix = '') => {
+    const valStr = `${prefix}${value.toFixed(2)}`;
+    const labelWidth = is58 ? 17 : 29;
+    const paddedLabel = label.padStart(labelWidth, ' ');
+    return lr(paddedLabel, valStr);
+  };
+  const { date: drDate, time: drTime } = formatDrDateParts(input.date);
+  const fiscalLabel = input.fiscalLabel?.trim() || inferFiscalLabel(input.fiscalNumber);
+  const saleCondition = input.saleCondition?.trim() || 'FACTURA CONTADO';
   const customerLabel = (input.customerName?.trim() || 'CONSUMIDOR FINAL').slice(0, cols - 9);
-  const lines = [
+  const taxIdLabel = input.customerTaxId?.trim() || '';
+
+  const lines: string[] = [
     center(input.companyName.toUpperCase()),
-    center(`RNC: ${input.rnc}`),
-    sep,
-    lr(`TICKET: ${input.receiptNumber}`, input.date.slice(0, 10)),
-    `CLIENTE: ${customerLabel}`,
-    ...(input.customerTaxId?.trim() ? [`RNC/CED: ${input.customerTaxId.trim()}`.slice(0, cols)] : []),
-    sep,
   ];
+  if (input.companyAddress?.trim()) {
+    lines.push(center(input.companyAddress.trim()));
+  }
+  if (input.companyPhone?.trim()) {
+    lines.push(center(`Tel. ${input.companyPhone.trim()}`));
+  }
+  lines.push(
+    center(`RNC-${input.rnc}`),
+    center(fiscalLabel.toUpperCase()),
+    center(saleCondition.toUpperCase()),
+    sep,
+    right(`No.: ${input.receiptNumber}`),
+  );
+  if (input.fiscalNumber?.trim()) {
+    const ncfPrefix = input.fiscalNumber.startsWith('E') ? 'e-NCF' : 'NCF';
+    lines.push(right(`${ncfPrefix}: ${input.fiscalNumber.trim()}`));
+  }
+  lines.push(
+    lr(drTime, drDate),
+    `CLIENTE: ${customerLabel}`,
+    `RNC : ${taxIdLabel}`.trimEnd(),
+  );
+  if (input.cashierName?.trim() || input.registerCode?.trim()) {
+    const seller = `VENDED.: ${(input.cashierName?.trim() || 'TIENDA').toUpperCase()}`.slice(0, cols - 10);
+    const register = (input.registerCode?.trim() || 'CAJA').toUpperCase();
+    lines.push(lr(seller, register));
+  }
+  lines.push(sep);
+
+  // Encabezado de columnas estilo referencia: CODIGO | CANT. | PRECIO | TOTAL
+  const headerLine = is58
+    ? 'CODIGO   CANT.  PRECIO   TOTAL'
+    : 'CODIGO       CANT.        PRECIO           TOTAL';
+  lines.push(headerLine);
 
   for (const item of input.items) {
-    const qtyLabel = `${item.quantity}x ${item.name}`.slice(0, cols - 11);
-    const priceLabel = `RD$${Number(item.lineTotal).toFixed(2)}`;
-    lines.push(lr(qtyLabel, priceLabel));
+    const qtyNum = Number(item.quantity);
+    const qtyStr = Number.isFinite(qtyNum) ? qtyNum.toFixed(2) : String(item.quantity);
+    const totalNum = Number(item.lineTotal);
+    const unitNum =
+      item.unitPrice !== undefined
+        ? Number(item.unitPrice)
+        : qtyNum > 0
+          ? totalNum / qtyNum
+          : totalNum;
+    const skuCol = (item.sku?.trim() || '-').slice(0, is58 ? 8 : 12);
+    const priceStr = unitNum.toFixed(2);
+    const totalStr = totalNum.toFixed(2);
+
+    const row1 = is58
+      ? `${skuCol.padEnd(8)}${qtyStr.padStart(6)}${priceStr.padStart(8)}${totalStr.padStart(10)}`.slice(0, cols)
+      : `${skuCol.padEnd(12)}${qtyStr.padStart(8)}${priceStr.padStart(14)}${totalStr.padStart(14)}`.slice(0, cols);
+    lines.push(row1);
+    lines.push(item.name.toUpperCase().slice(0, cols));
   }
 
   const discountAmount = Number(input.discountTotal ?? 0);
@@ -446,9 +536,11 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
     CARD: 'TARJETA',
     TRANSFER: 'TRANSFERENCIA',
   };
+
   lines.push(sep);
+  lines.push(totalRow('SUB-TOTAL :', Number(input.subtotal)));
+  lines.push(totalRow('DESCUENTO :', discountAmount, discountAmount > 0 ? '-' : ''));
   if (discountAmount > 0) {
-    lines.push(lr('DESCUENTO', `-RD$${discountAmount.toFixed(2)}`));
     if (input.discountReason?.trim()) {
       lines.push(`MOTIVO: ${input.discountReason.trim()}`.slice(0, cols));
     }
@@ -456,26 +548,21 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
       lines.push(`AUT: ${input.discountAuthorizedByName.trim()}`.slice(0, cols));
     }
   }
-  lines.push(
-    lr('SUBTOTAL', `RD$${Number(input.subtotal).toFixed(2)}`),
-    lr('ITBIS', `RD$${Number(input.taxTotal).toFixed(2)}`),
-    lr('TOTAL', `RD$${Number(input.grandTotal).toFixed(2)}`),
-  );
+  lines.push(totalRow('ITBIS :', Number(input.taxTotal)));
+  lines.push(totalRow('A PAGAR :', Number(input.grandTotal)));
   if (input.payments && input.payments.length > 0) {
     for (const split of input.payments) {
-      lines.push(lr(methodLabels[split.method], `RD$${Number(split.amount).toFixed(2)}`));
+      lines.push(totalRow(`${methodLabels[split.method]} :`, Number(split.amount)));
     }
   } else {
     const label = input.paymentMethod && input.paymentMethod !== 'MIXED'
       ? methodLabels[input.paymentMethod]
       : 'EFECTIVO';
-    lines.push(lr(label, `RD$${Number(input.tendered).toFixed(2)}`));
+    lines.push(totalRow(`${label} :`, Number(input.tendered)));
   }
-  lines.push(
-    lr('DEVUELTA', `RD$${Number(input.change).toFixed(2)}`),
-    sep,
-    center('Gracias por su compra'),
-  );
+  lines.push(totalRow('DEVUELTA :', Number(input.change)));
+  lines.push(sep);
+  lines.push(center('Gracias por Preferirnos'));
 
   return lines.join('\n');
 }
