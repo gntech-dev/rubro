@@ -329,8 +329,8 @@ export function ErpCoreWorkspace() {
 
   return (
     <Card
-      title="Clientes, Catálogo y Facturación"
-      subtitle="Administra tus clientes, productos/servicios y emite facturas NCF o e-CF con descarga de PDF."
+      title="Clientes y Facturación"
+      subtitle="Administra tus clientes y emite facturas NCF o e-CF con descarga de PDF. Los productos se gestionan en el menú Productos."
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
@@ -347,19 +347,12 @@ export function ErpCoreWorkspace() {
           >
             Clientes ({customers.length})
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('items');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'items' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
+          <a
+            href="/productos"
+            className="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
           >
-            Catálogo ({items.length})
-          </button>
+            Productos ({items.length}) ↗
+          </a>
           <button
             type="button"
             onClick={() => {

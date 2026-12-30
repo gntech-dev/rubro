@@ -10,7 +10,8 @@ Selección de cambios posteriores a la primera versión. Consulta la [comparaci�
 - [#41](https://github.com/gntech-dev/rubro/pull/41) añadió la caja web en `/pos`, cobros de catálogo con inventario y reimpresión.
 - Se incorporaron [instrucciones para agentes](AGENTS.md), relevo, backlog y validación de continuidad.
 - `POS-01` ([#43](https://github.com/gntech-dev/rubro/pull/43)) añadió categorías comerciales (`category`) y fotos seguras (`imageUrl`) al catálogo con edición en Ventas → Catálogo y filtros dinámicos/alternativa sin imagen en `/pos`. Requiere aplicar la [migración 0007](packages/database/drizzle/0007_young_shinobi_shaw.sql).
-- `POS-02` añadió selección de cliente existente o **Consumidor final** en `/pos` reutilizando el catálogo de clientes, respetando permisos de alta y conservando el vínculo en tickets `58mm`/`80mm` y al reimprimir. Requiere aplicar la [migración 0008](packages/database/drizzle/0008_absent_romulus.sql).
+- `POS-02` ([#44](https://github.com/gntech-dev/rubro/pull/44)) añadió selección de cliente existente o **Consumidor final** en `/pos` reutilizando el catálogo de clientes, respetando permisos de alta y conservando el vínculo en tickets `58mm`/`80mm` y al reimprimir. Requiere aplicar la [migración 0008](packages/database/drizzle/0008_absent_romulus.sql).
+- Se agregó el menú y página dedicada **`/productos`** (**Productos y Servicios**) con búsqueda, filtro por categoría comercial, existencias por artículo y enlace directo desde `/ventas` y `/pos`.
 
 ## [0.1.0] — 2026-12-29
 

@@ -123,6 +123,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Operación ERP',
     items: [
       { href: '/pos', label: 'Punto de venta', icon: 'sales' },
+      { href: '/productos', label: 'Productos', icon: 'ops' },
       { href: '/ventas', label: 'Ventas y Clientes', icon: 'sales' },
       { href: '/compras', label: 'Compras', icon: 'ops' },
       { href: '/operaciones', label: 'Inventario y Pagos', icon: 'ops' },
@@ -144,6 +145,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Resumen Ejecutivo',
   '/pos': 'Punto de venta',
+  '/productos': 'Productos y Servicios',
   '/ventas': 'Ventas y Clientes',
   '/compras': 'Compras y Cotejo 3 Vías',
   '/operaciones': 'Inventario, Tesorería y DGII',
