@@ -4,6 +4,8 @@ Siguiente tarea: POS-06
 
 POS-06 en curso. La API calcula una vista previa por línea en tickets nuevos. Falta registrar y autorizar el movimiento efectivo, incluir los pagos y exponerlo en caja. Revisa origin/main y los PR abiertos antes de continuar.
 
+OPS-02 añade [actualización con un comando](deployment.md). Antes de actualizar una VM consulta `./scripts/update.sh --check`.
+
 ## Primeros pasos
 
 1. Revisa [AGENTS.md](../AGENTS.md), el [estado](PROJECT-STATE.md), el [backlog](BACKLOG.md) y los [riesgos](KNOWN-ISSUES.md). Ejecuta la preparación de [DEVELOPMENT.md](DEVELOPMENT.md).

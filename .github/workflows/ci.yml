@@ -10,6 +10,13 @@ permissions:
   contents: read
 
 jobs:
+  update-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-update.sh
+
   validate-repo:
     name: Validar Configuración y Seguridad
     runs-on: ubuntu-latest

@@ -119,3 +119,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 
 - [ ] Cola local por terminal, conciliación de conflictos y sincronización al reconectar. Distinguir ventas pendientes de comprobantes fiscales emitidos.
 - [ ] Validar dos terminales concurrentes, pérdida de conexión durante el cobro y reintentos sin duplicar ventas, existencias ni asientos.
+
+## Operaciones
+
+- [x] OPS-02 · Actualizar una instalación Compose con respaldo y verificación de migraciones.
