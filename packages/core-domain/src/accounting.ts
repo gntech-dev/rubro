@@ -405,7 +405,8 @@ export interface ThermalTicketInput {
   grandTotal: string;
   tendered: string;
   change: string;
-  paymentMethod?: 'CASH' | 'CARD' | 'TRANSFER';
+  paymentMethod?: 'CASH' | 'CARD' | 'TRANSFER' | 'MIXED';
+  payments?: Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }>;
   width?: '58mm' | '80mm';
 }
 
@@ -440,6 +441,11 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
   }
 
   const discountAmount = Number(input.discountTotal ?? 0);
+  const methodLabels: Record<'CASH' | 'CARD' | 'TRANSFER', string> = {
+    CASH: 'EFECTIVO',
+    CARD: 'TARJETA',
+    TRANSFER: 'TRANSFERENCIA',
+  };
   lines.push(sep);
   if (discountAmount > 0) {
     lines.push(lr('DESCUENTO', `-RD$${discountAmount.toFixed(2)}`));
@@ -454,7 +460,18 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
     lr('SUBTOTAL', `RD$${Number(input.subtotal).toFixed(2)}`),
     lr('ITBIS', `RD$${Number(input.taxTotal).toFixed(2)}`),
     lr('TOTAL', `RD$${Number(input.grandTotal).toFixed(2)}`),
-    lr(({ CASH: 'EFECTIVO', CARD: 'TARJETA', TRANSFER: 'TRANSFERENCIA' })[input.paymentMethod ?? 'CASH'], `RD$${Number(input.tendered).toFixed(2)}`),
+  );
+  if (input.payments && input.payments.length > 0) {
+    for (const split of input.payments) {
+      lines.push(lr(methodLabels[split.method], `RD$${Number(split.amount).toFixed(2)}`));
+    }
+  } else {
+    const label = input.paymentMethod && input.paymentMethod !== 'MIXED'
+      ? methodLabels[input.paymentMethod]
+      : 'EFECTIVO';
+    lines.push(lr(label, `RD$${Number(input.tendered).toFixed(2)}`));
+  }
+  lines.push(
     lr('DEVUELTA', `RD$${Number(input.change).toFixed(2)}`),
     sep,
     center('Gracias por su compra'),

@@ -32,6 +32,8 @@ export interface PosCashSessionRecord {
   notes?: string;
   openedAt: string;
   closedAt?: string;
+  salesByMethod?: { CASH: string; CARD: string; TRANSFER: string };
+  receiptCount?: number;
 }
 
 export interface PosReceiptRecord {
@@ -46,7 +48,8 @@ export interface PosReceiptRecord {
   discountAuthorizedBy?: string | null;
   discountAuthorizedByName?: string | null;
   receiptNumber: string;
-  paymentMethod: 'CASH' | 'CARD' | 'TRANSFER';
+  paymentMethod: 'CASH' | 'CARD' | 'TRANSFER' | 'MIXED';
+  payments?: Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }>;
   subtotal: string;
   taxTotal: string;
   grandTotal: string;

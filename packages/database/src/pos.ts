@@ -21,8 +21,8 @@ function scope(companyId: string, actor?: string) {
 }
 
 function ticket(row: typeof receipts.$inferSelect) {
-  const { requestKey, requestHash, itemsJson, ...data } = row;
-  return { ...data, items: itemsJson };
+  const { requestKey, requestHash, itemsJson, paymentsJson, ...data } = row;
+  return { ...data, items: itemsJson, payments: paymentsJson };
 }
 
 type CatalogCart = {
@@ -123,7 +123,47 @@ export function posRepository(db: RubroDatabase) {
       const [row] = await db.select().from(sessions).where(and(scope(companyId, actor),
         'id' in filter ? eq(sessions.id, filter.id) :
           and(eq(sessions.status, 'OPEN'), eq(sessions.registerCode, filter.register))));
-      return row;
+      if (!row) return row;
+      const sessionReceipts = await db.select({
+        paymentMethod: receipts.paymentMethod,
+        grandTotal: receipts.grandTotal,
+        changeAmount: receipts.changeAmount,
+        paymentsJson: receipts.paymentsJson,
+      }).from(receipts).where(and(eq(receipts.companyId, companyId), eq(receipts.sessionId, row.id)));
+      let cash = Money.zero();
+      let card = Money.zero();
+      let transfer = Money.zero();
+      for (const r of sessionReceipts) {
+        if (r.paymentsJson && r.paymentsJson.length > 0) {
+          let remainingChange = Money.from(r.changeAmount);
+          for (const split of r.paymentsJson) {
+            let amt = Money.from(split.amount);
+            if (split.method === 'CASH' && remainingChange.amount.gt(0)) {
+              const deduct = amt.amount.lt(remainingChange.amount) ? amt : remainingChange;
+              amt = amt.subtract(deduct);
+              remainingChange = remainingChange.subtract(deduct);
+            }
+            if (split.method === 'CASH') cash = cash.add(amt);
+            else if (split.method === 'CARD') card = card.add(amt);
+            else if (split.method === 'TRANSFER') transfer = transfer.add(amt);
+          }
+        } else if (r.paymentMethod === 'CASH') {
+          cash = cash.add(Money.from(r.grandTotal));
+        } else if (r.paymentMethod === 'CARD') {
+          card = card.add(Money.from(r.grandTotal));
+        } else if (r.paymentMethod === 'TRANSFER') {
+          transfer = transfer.add(Money.from(r.grandTotal));
+        }
+      }
+      return {
+        ...row,
+        receiptCount: sessionReceipts.length,
+        salesByMethod: {
+          CASH: cash.toFixedInternal(),
+          CARD: card.toFixedInternal(),
+          TRANSFER: transfer.toFixedInternal(),
+        },
+      };
     },
 
     async receipt(companyId: string, actor: string | undefined, number: string) {
@@ -200,10 +240,23 @@ export function posRepository(db: RubroDatabase) {
           journalEntryId,
           ...render(receiptNumber, company!, customer),
         }).returning();
+        let cashDelta = Money.zero();
         if (sale.paymentMethod === 'CASH') {
+          cashDelta = Money.from(grandTotal);
+        } else if (sale.paymentMethod === 'MIXED' && Array.isArray(sale.paymentsJson)) {
+          let cashSum = Money.zero();
+          for (const split of sale.paymentsJson) {
+            if (split.method === 'CASH') cashSum = cashSum.add(Money.from(split.amount));
+          }
+          const change = Money.from(sale.changeAmount);
+          const net = cashSum.amount.gt(change.amount) ? cashSum.subtract(change) : Money.zero();
+          cashDelta = net;
+        }
+        if (cashDelta.amount.gt(0)) {
+          const deltaStr = cashDelta.toFixedInternal();
           await tx.update(sessions).set({
-            cashSalesDop: sql`${sessions.cashSalesDop} + ${grandTotal}`,
-            expectedCashDop: sql`${sessions.expectedCashDop} + ${grandTotal}`,
+            cashSalesDop: sql`${sessions.cashSalesDop} + ${deltaStr}`,
+            expectedCashDop: sql`${sessions.expectedCashDop} + ${deltaStr}`,
           }).where(eq(sessions.id, sessionId));
         }
         await tx.insert(auditLogs).values({
@@ -214,6 +267,9 @@ export function posRepository(db: RubroDatabase) {
             receiptNumber,
             journalEntryId,
             grandTotal,
+            paymentMethod: sale.paymentMethod,
+            cashDelta: cashDelta.toFixedInternal(),
+            payments: sale.paymentsJson ?? [],
             customerId: customer?.id ?? null,
             customerName: customer?.legalName ?? null,
             discountTotal: sale.discountTotal ?? '0.0000',

@@ -14,12 +14,21 @@ type Item = {
 type Warehouse = { id: string; name: string; isActive: boolean; isDefault: boolean };
 type Customer = { id: string; legalName: string; taxId?: string | null; isActive: boolean };
 type Balance = { itemId: string; warehouseId: string; quantityOnHand: string };
-type Shift = { id: string; registerCode: string; expectedCashDop: string; differenceDop?: string };
+type Shift = {
+  id: string;
+  registerCode: string;
+  expectedCashDop: string;
+  differenceDop?: string;
+  receiptCount?: number;
+  salesByMethod?: { CASH: string; CARD: string; TRANSFER: string };
+};
 type Ticket = {
   receiptNumber: string;
   ticket58mm: string;
   ticket80mm: string;
   changeAmount: string;
+  paymentMethod?: 'CASH' | 'CARD' | 'TRANSFER' | 'MIXED';
+  payments?: Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }>;
   customerId?: string | null;
   customerName?: string | null;
   customerTaxId?: string | null;
@@ -30,7 +39,7 @@ type Ticket = {
 type Pending = { key: string; body: Record<string, unknown> };
 type Panel = 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
 const base = '/v1/accounting/pos/';
-const payments = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia' };
+const payments = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', MIXED: 'Mixto' };
 const format = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (cents: number) => 'RD$' + format.format(cents / 100);
 const cents = (value: string) => Math.round(Number(value || 0) * 100);
@@ -66,6 +75,7 @@ export default function PointOfSale() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
   const [method, setMethod] = useState<keyof typeof payments>('CASH');
+  const [mixedAmounts, setMixedAmounts] = useState({ CASH: '', CARD: '', TRANSFER: '' });
   const [amount, setAmount] = useState('');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [receipt, setReceipt] = useState<Ticket | null>(null);
@@ -107,6 +117,12 @@ export default function PointOfSale() {
     return matchesCategory && tidy([i.name, i.sku, i.barcode, i.category].join(' ')).includes(tidy(query));
   });
   const difference = cents(amount) - (panel === 'close' ? cents(shift?.expectedCashDop ?? '0') : total);
+  const mixedCash = cents(mixedAmounts.CASH);
+  const mixedCard = cents(mixedAmounts.CARD);
+  const mixedTransfer = cents(mixedAmounts.TRANSFER);
+  const mixedElectronic = mixedCard + mixedTransfer;
+  const mixedSum = mixedCash + mixedElectronic;
+  const mixedDiff = mixedSum - total;
 
   async function run(task: () => Promise<void>) {
     if (lock.current) return;
@@ -161,7 +177,7 @@ export default function PointOfSale() {
   }, [panel]);
 
   function show(next: Panel | null) {
-    setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setPanel(next);
+    setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setMixedAmounts({ CASH: '', CARD: '', TRANSFER: '' }); setPanel(next);
   }
   function change(item: Item, delta: number) {
     if (!shift || pending || busy) return;
@@ -213,11 +229,26 @@ export default function PointOfSale() {
       if (discountTotal > 0 && discountReason.trim().length < 3) {
         throw new Error('Indica un motivo de al menos 3 caracteres para aplicar el descuento.');
       }
+      let paymentPayload: Record<string, unknown>;
+      if (method === 'MIXED') {
+        const split = (['CASH', 'CARD', 'TRANSFER'] as const)
+          .map(m => ({ method: m, cents: cents(mixedAmounts[m]) }))
+          .filter(s => s.cents > 0)
+          .map(s => ({ method: s.method, amount: (s.cents / 100).toFixed(2) }));
+        if (split.length < 2) throw new Error('Indica al menos dos métodos de pago con monto mayor que cero.');
+        if (mixedElectronic > total) throw new Error('Los pagos electrónicos no pueden superar el total.');
+        if (mixedSum < total) throw new Error('La suma de los pagos es menor al total.');
+        paymentPayload = { paymentMethod: 'MIXED', payments: split };
+      } else {
+        paymentPayload = {
+          paymentMethod: method,
+          amountTendered: method === 'CASH' ? amount : (total / 100).toFixed(2),
+        };
+      }
       const body = {
         companyId, sessionId: shift.id, warehouseId: warehouse || undefined,
         customerId: customerId || undefined,
-        paymentMethod: method,
-        amountTendered: method === 'CASH' ? amount : (total / 100).toFixed(2),
+        ...paymentPayload,
         ...(discountTotal > 0 ? { discountReason: discountReason.trim() } : {}),
         items: lines.map(({ item: i, qty, discount }) => ({
           itemId: i.id, sku: i.sku, name: i.name, quantity: String(qty),
@@ -402,9 +433,47 @@ export default function PointOfSale() {
           )}
           <div className="flex flex-wrap gap-1">{(Object.keys(payments) as Array<keyof typeof payments>).map(m =>
             <button key={m} type="button" aria-pressed={method===m} onClick={() => setMethod(m)}>{payments[m]}</button>)}</div>
-          {method !== 'CASH' && <p>Confirma el pago en tu banco o terminal antes de registrarlo aquí.</p>}
+          {method !== 'CASH' && method !== 'MIXED' && <p>Confirma el pago en tu banco o terminal antes de registrarlo aquí.</p>}
+          {method === 'MIXED' && (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              {(['CASH', 'CARD', 'TRANSFER'] as const).map(m => (
+                <label key={m} className="flex items-center justify-between gap-2 text-xs font-medium">
+                  <span>{payments[m]} (RD$)</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={mixedAmounts[m]}
+                    onChange={e => setMixedAmounts(prev => ({ ...prev, [m]: e.target.value }))}
+                    className="w-32 rounded border border-slate-300 bg-white px-2 py-1 text-right"
+                  />
+                </label>
+              ))}
+              <p className="pt-1 text-xs font-semibold">
+                Suma: {money(mixedSum)} · {mixedElectronic > total
+                  ? <span className="text-rose-700">Electrónico supera el total</span>
+                  : mixedDiff < 0
+                    ? <span className="text-amber-700">Falta {money(Math.abs(mixedDiff))}</span>
+                    : <span className="text-emerald-700">Devuelta {money(mixedDiff)}</span>}
+              </p>
+            </div>
+          )}
         </>}
-        {panel === 'close' && <p>Efectivo esperado · {money(cents(shift?.expectedCashDop ?? '0'))}</p>}
+        {panel === 'close' && (
+          <div className="space-y-2">
+            <p>Efectivo esperado · <strong>{money(cents(shift?.expectedCashDop ?? '0'))}</strong></p>
+            {shift?.salesByMethod && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="mb-1 font-semibold">Arqueo por método ({shift.receiptCount ?? 0} tickets)</div>
+                <div className="flex justify-between"><span>Efectivo neto</span><span>{money(cents(shift.salesByMethod.CASH))}</span></div>
+                <div className="flex justify-between"><span>Tarjeta</span><span>{money(cents(shift.salesByMethod.CARD))}</span></div>
+                <div className="flex justify-between"><span>Transferencia</span><span>{money(cents(shift.salesByMethod.TRANSFER))}</span></div>
+              </div>
+            )}
+          </div>
+        )}
         {(panel === 'open' || panel === 'close' || (panel === 'pay' && method === 'CASH')) && <>
           <label>{panel === 'open' ? 'Fondo inicial' : panel === 'close' ? 'Efectivo contado' : 'Efectivo recibido'} (RD$)
             <input required type="number" inputMode="decimal" step="0.01" min={panel === 'pay' ? total/100 : 0} value={amount} placeholder="0.00" onChange={e => setAmount(e.target.value)}/></label>
