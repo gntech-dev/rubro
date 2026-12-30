@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- Tesorería conserva la numeración PAG por empresa tras reiniciar la API y actualiza el saldo en la misma transacción para evitar pérdidas con movimientos simultáneos. Sin migración.
+
+- QA-03 corrige el menú móvil, los PDF autenticados, el cierre de sesión, los períodos DGII, el catálogo contable, los anticipos y los formularios de inventario, nómina y proveedores. [Pruebas por página](docs/UI-AUDIT.md). Sin migración.
+
 - Modernizadas las pantallas de **Auditoría** (`AuditLogPanel` en `/auditoria` con 3 KPIs, buscador, filtro por entidad y badges por tipo de acción), **Cuenta y acceso** (`/cuenta`) y **Simuladores** (`/simuladores` con aviso informativo compacto), eliminando encabezados `<h1>` duplicados respecto a `HeaderTitle`. No requiere migración de base de datos.
 - Modernizadas las pantallas de **Fiscal y DGII**: **Comprobantes y secuencias** (`FiscalSequenceManager` en `/fiscal`) con 4 KPIs, buscador/filtros (`Todas`, `Serie B`, `Serie E`, `Alertas`), formulario desplegable **+ Nuevo rango fiscal**, barras de progreso por rango y `companyId` real de sesión; **Padrón RNC DGII** (`DgiiRncRegistryPanel`) con tarjetas KPI de estado; y **Reportes fiscales 606–609** (`DgiiReportsPanel` en `/operaciones?tab=dgii`) con selector visual de formato, botón **Copiar TXT**, totales en `RD$` y vista previa con conteo de líneas. Se eliminó el `<h1>` duplicado en `/fiscal`. No requiere migración de base de datos.
 - Modernizadas las pantallas de **Finanzas**: **Tesorería y pagos** (`TreasuryPanel` en `/operaciones?tab=payments`), **Empleados y nómina** (`EmployeesPanel` en `/backoffice?tab=employees`) y **Contabilidad** (`AccountingPanel` en `/backoffice?tab=accounting`), con tarjetas KPI (incluyendo verificación de partida doble), buscadores y filtros, formularios desplegables (`+ Nueva cuenta`, `± Registrar movimiento`, `+ Nuevo empleado`), acción **Inicializar catálogo RD**, badges en español y montos `RD$`. No requiere migración de base de datos.

@@ -148,3 +148,9 @@ Si puedes crear un artículo pero falla la edición al usar puertos diferentes, 
 4. Si falta numeración, corrige la configuración antes de reintentar. Si se perdió la conexión, usa **Recuperar cobro**. Evita volver a facturar la venta en Ventas.
 
 La serie E reserva un número y guarda una factura pendiente. El POS todavía no firma ni envía a la DGII. No uses esa impresión como e-CF válido. El flujo de caja debe validarse en pruebas antes de utilizar rangos reales.
+
+## Uso del menú y verificación de datos
+
+En el celular, abre el menú y elige la pantalla. Puedes cerrarlo con Escape. En Mi cuenta, Cerrar sesión devuelve al acceso. Para vender abre la caja aunque el artículo tenga existencias. Si Productos muestra «Stock sin confirmar», actualiza antes de prometer disponibilidad. En Resumen y Facturación usa PDF con la sesión activa.
+
+En Inventario indica cantidad, costo de entrada y motivo. En Nómina indica fecha de ingreso y salario. Para proveedores formales introduce RNC o cédula. Los del exterior admiten identificaciones con letras. En Tesorería el movimiento sin factura queda como anticipo. Revisa la fecha, el sentido, la cuenta, el método y el monto antes de confirmar. En Reportes usa AAAAMM, con mes entre 01 y 12, y verifica el período antes de descargar.

@@ -44,7 +44,7 @@ export function ProductsCatalogWorkspace() {
   const resolvedCompanyId = companyId || 'default-company';
 
   const [items, setItems] = useState<ItemRecord[]>([]);
-  const [balances, setBalances] = useState<StockBalanceRecord[]>([]);
+  const [balances, setBalances] = useState<StockBalanceRecord[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function ProductsCatalogWorkspace() {
       const q = `companyId=${encodeURIComponent(resolvedCompanyId)}`;
       const [itemData, balanceData] = await Promise.all([
         apiGet<ItemRecord[]>(`/v1/items?${q}`),
-        apiGet<StockBalanceRecord[]>(`/v1/inventory/balances?${q}`).catch(() => []),
+        apiGet<StockBalanceRecord[]>(`/v1/inventory/balances?${q}`).catch(() => null),
       ]);
       setItems(itemData);
       setBalances(balanceData);
@@ -90,7 +90,7 @@ export function ProductsCatalogWorkspace() {
 
   const stockByItem = useMemo(() => {
     const map = new Map<string, number>();
-    for (const row of balances) {
+    for (const row of balances ?? []) {
       map.set(row.itemId, (map.get(row.itemId) ?? 0) + Number(row.quantityOnHand || 0));
     }
     return map;
@@ -283,7 +283,7 @@ export function ProductsCatalogWorkspace() {
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
             <div className="text-[11px] font-medium text-slate-500">Sin stock</div>
             <div className="mt-1 text-xl font-bold tabular-nums text-amber-700">
-              {stats.outOfStock}
+              {balances ? stats.outOfStock : 'Sin datos'}
             </div>
             <div className="mt-0.5 text-[10px] text-slate-400">Requieren reposición</div>
           </div>
@@ -591,7 +591,7 @@ export function ProductsCatalogWorkspace() {
                       <td className="px-3 py-2.5">
                         {it.itemType === 'SERVICE' ? (
                           <Badge tone="neutral">No aplica</Badge>
-                        ) : qty > 0 ? (
+                        ) : !balances ? <Badge tone="neutral">Stock sin confirmar</Badge> : qty > 0 ? (
                           <Badge tone="success">{qty} disp.</Badge>
                         ) : (
                           <Badge tone="warning">Sin stock</Badge>

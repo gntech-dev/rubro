@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE_URL, getHealthStatus, type ApiHealthResponse } from '../lib/api';
 import { useAuthSession } from './auth-gate';
 
@@ -407,7 +407,8 @@ function isNavItemActive(item: NavItem, pathname: string, currentTab: string | n
   if (!item.tab) {
     return true;
   }
-  if (currentTab) {
+  if (currentTab && NAV_GROUPS.some(group => group.items.some(candidate =>
+    candidate.pathname === pathname && candidate.tab === currentTab))) {
     return currentTab === item.tab;
   }
   return Boolean(item.defaultTab);
@@ -425,7 +426,7 @@ function SidebarNav({
   const currentTab = searchParams.get('tab');
 
   return (
-    <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+    <nav aria-label="Menú principal" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.title}>
           <div className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -439,8 +440,9 @@ function SidebarNav({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    aria-current={active ? 'page' : undefined}
                     onClick={onNavigate}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                    className={`flex min-h-11 items-center justify-between rounded-lg px-2.5 py-1.5 lg:min-h-0 text-[13px] transition-colors ${
                       active
                         ? 'bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/30'
                         : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -496,6 +498,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { session, logout } = useAuthSession();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (!mobileOpen || !dialog) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = previous;
+      dialog.close();
+    };
+  }, [mobileOpen]);
   const [health, setHealth] = useState<ApiHealthResponse | null>(null);
   const [checking, setChecking] = useState(true);
   const [offline, setOffline] = useState(false);
@@ -582,14 +600,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Drawer móvil */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative flex w-72 max-w-[85vw] flex-col bg-slate-900 text-slate-100 shadow-2xl">
+      <dialog ref={drawer} id="mobile-menu" aria-label="Navegación"
+        className="fixed inset-0 m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-slate-900 p-0 backdrop:bg-slate-950/60"
+        onCancel={() => setMobileOpen(false)}
+        onClick={e => { if (e.target === e.currentTarget && e.clientX >= e.currentTarget.offsetWidth) setMobileOpen(false); }}>
+          <aside className="relative flex h-full w-full flex-col bg-slate-900 text-slate-100 shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500 text-xs font-bold text-slate-950">
@@ -608,8 +623,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             {renderNav(() => setMobileOpen(false))}
           </aside>
-        </div>
-      )}
+      </dialog>
 
       {/* Contenido principal */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -619,7 +633,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMobileOpen(true)}
               className="rounded-md border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 lg:hidden"
-              aria-label="Abrir menú"
+              aria-label="Abrir menú" aria-controls="mobile-menu" aria-expanded={mobileOpen}
             >
               <NavIcon name="menu" />
             </button>
@@ -632,6 +646,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => void checkHealth()}
+              aria-label="Comprobar conexión con la API"
               title={`API: ${API_BASE_URL}`}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                 checking

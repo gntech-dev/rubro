@@ -70,8 +70,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [refreshSession]);
 
   const handleLogout = useCallback(async () => {
-    await authLogout();
-    setSession(null);
+    try {
+      await authLogout();
+    } catch {
+      setErrorMsg('Se cerró la sesión local. No se pudo confirmar el cierre en el servidor.');
+    } finally {
+      setSession(null);
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

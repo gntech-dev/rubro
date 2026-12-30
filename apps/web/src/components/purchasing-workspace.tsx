@@ -106,7 +106,10 @@ export function PurchasingWorkspace() {
     setSearch('');
   }, [tab]);
 
+  const [approving, setApproving] = useState(false);
   const handleApprove = async (id: string) => {
+    if (approving) return;
+    setApproving(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
@@ -115,6 +118,8 @@ export function PurchasingWorkspace() {
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo aprobar la orden.');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -175,8 +180,8 @@ export function PurchasingWorkspace() {
       title={isBills ? `Facturas de proveedores (${bills.length})` : `Órdenes de compra (${orders.length})`}
       subtitle={
         isBills
-          ? 'Registro y cotejo de 3 vías para facturas de compra.'
-          : 'Creación, aprobación y seguimiento de órdenes de compra.'
+          ? 'Consulta y cotejo de 3 vías para facturas de compra.'
+          : 'Aprobación y seguimiento de órdenes de compra.'
       }
     >
       <Suspense fallback={null}>
@@ -363,6 +368,7 @@ export function PurchasingWorkspace() {
                           {po.status === 'PENDING_APPROVAL' ? (
                             <button
                               type="button"
+                              disabled={approving}
                               onClick={() => void handleApprove(po.id)}
                               className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
                             >

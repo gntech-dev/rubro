@@ -693,12 +693,19 @@ export function createRubroRepositories(db: RubroDatabase) {
         return results;
       },
       createWithAllocations: async (
-        paymentInput: typeof payments.$inferInsert,
+        paymentInput: Omit<typeof payments.$inferInsert, 'paymentNumber'>,
         allocationsInput: Array<Omit<typeof paymentAllocations.$inferInsert, 'paymentId'>>,
-        newTreasuryBalance?: string,
       ) =>
         db.transaction(async (tx) => {
-          const [created] = await tx.insert(payments).values(paymentInput).returning();
+          // Serialize allocation per company across API processes and restarts.
+          const companyId = paymentInput.companyId;
+          await tx.select({ id: companies.id }).from(companies)
+            .where(eq(companies.id, companyId)).for('update');
+          const [next] = await tx.select({
+            number: sql<string>`coalesce(max(substring(${payments.paymentNumber} from '^PAG-([0-9]+)$')::numeric), 0) + 1`,
+          }).from(payments).where(eq(payments.companyId, companyId));
+          const paymentNumber = 'PAG-' + String(next!.number).padStart(6, '0');
+          const [created] = await tx.insert(payments).values({ ...paymentInput, paymentNumber }).returning();
           const createdAllocs = [];
           for (const alloc of allocationsInput) {
             const [row] = await tx
@@ -710,13 +717,15 @@ export function createRubroRepositories(db: RubroDatabase) {
               .returning();
             createdAllocs.push(row!);
           }
-          if (newTreasuryBalance !== undefined) {
-            await tx
-              .update(treasuryAccounts)
-              .set({ currentBalance: newTreasuryBalance, updatedAt: new Date() })
-              .where(eq(treasuryAccounts.id, paymentInput.treasuryAccountId));
-          }
-          return { ...created!, allocations: createdAllocs };
+          const delta = paymentInput.direction === 'INCOMING'
+            ? paymentInput.amount : '-' + paymentInput.amount;
+          const [account] = await tx.update(treasuryAccounts)
+            .set({ currentBalance: sql`${treasuryAccounts.currentBalance} + ${delta}::numeric`, updatedAt: new Date() })
+            .where(and(eq(treasuryAccounts.id, paymentInput.treasuryAccountId),
+              eq(treasuryAccounts.companyId, companyId)))
+            .returning({ currentBalance: treasuryAccounts.currentBalance });
+          if (!account) throw new Error('Treasury account unavailable');
+          return { ...created!, allocations: createdAllocs, currentBalance: account.currentBalance };
         }),
     },
 

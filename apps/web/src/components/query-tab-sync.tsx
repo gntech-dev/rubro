@@ -20,6 +20,8 @@ export function QueryTabSync<T extends string>({
   useEffect(() => {
     if (requested && (validTabs as readonly string[]).includes(requested)) {
       onSelectTab(requested as T);
+    } else if (validTabs[0]) {
+      onSelectTab(validTabs[0]);
     }
   }, [requested, validTabs, onSelectTab]);
 

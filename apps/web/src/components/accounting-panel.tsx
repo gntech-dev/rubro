@@ -95,7 +95,7 @@ export function AccountingPanel({
     onSuccess(null);
     setSeeding(true);
     try {
-      await apiPost('/v1/accounting/accounts/seed-standard', { companyId });
+      await apiPost('/v1/accounting/accounts/seed', { companyId });
       onSuccess('Catálogo contable estándar PyME RD inicializado.');
       await onReload();
     } catch (err) {

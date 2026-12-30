@@ -42,7 +42,8 @@ export function EmployeesPanel({
   const [lastName, setLastName] = useState('');
   const [cedula, setCedula] = useState('');
   const [position, setPosition] = useState('');
-  const [salary, setSalary] = useState('45000.00');
+  const [salary, setSalary] = useState('');
+  const [hireDate, setHireDate] = useState('');
   const [frequency, setFrequency] = useState<'MONTHLY' | 'BIWEEKLY'>('BIWEEKLY');
 
   const stats = useMemo(() => {
@@ -78,10 +79,12 @@ export function EmployeesPanel({
         lastName: lastName.trim(),
         cedula: cedula.trim(),
         position: position.trim(),
-        hireDate: new Date().toISOString().slice(0, 10),
+        hireDate,
         monthlySalaryDop: salary,
         payFrequency: frequency,
       });
+      setSalary('');
+      setHireDate('');
       setFirstName('');
       setLastName('');
       setCedula('');
@@ -208,6 +211,11 @@ export function EmployeesPanel({
                 placeholder="Contador"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
               />
+            </label>
+            <label className="block">
+              <span className="font-medium text-slate-700">Fecha de ingreso *</span>
+              <input required type="date" value={hireDate} onChange={(e) => setHireDate(e.target.value)}
+                className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5" />
             </label>
             <label className="block">
               <span className="font-medium text-slate-700">Salario mensual (DOP) *</span>

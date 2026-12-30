@@ -4,6 +4,8 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 ## Evidencia funcional
 
+[QA-03 sobre #74](UI-AUDIT.md) documenta 42 recorridos de pantalla y el alcance de cada comprobación. No requiere migración adicional.
+
 | Flujo | Implementación y alcance comprobado |
 | --- | --- |
 | Compras | [#38](https://github.com/gntech-dev/rubro/pull/38) y [#39](https://github.com/gntech-dev/rubro/pull/39). Órdenes, aprobación, recepciones, costos, facturas, auditoría, cuentas por pagar y lectura desde 606. [Prueba PostgreSQL](../apps/api/test/purchasing-postgres.test.ts). |

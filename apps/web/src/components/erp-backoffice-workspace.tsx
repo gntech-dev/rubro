@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 import { AccountingPanel } from './accounting-panel';
 import { useAuthSession } from './auth-gate';
@@ -79,29 +79,44 @@ export function ErpBackofficeWorkspace() {
   const [empSalary, setEmpSalary] = useState('35000.00');
   const [empFreq, setEmpFreq] = useState<'MONTHLY' | 'BIWEEKLY'>('BIWEEKLY');
 
+  const generation = useRef(0);
   const loadAll = useCallback(async () => {
+    const request = ++generation.current;
+    const company = encodeURIComponent(companyId || 'default-company');
     setLoading(true);
     try {
-      const [supData, empData, accData, entryData] = await Promise.all([
-        apiGet<SupplierRecord[]>('/v1/suppliers?companyId=default-company'),
-        apiGet<EmployeeRecord[]>('/v1/hr/employees?companyId=default-company'),
-        apiGet<AccountRecord[]>('/v1/accounting/accounts?companyId=default-company'),
-        apiGet<JournalEntryRecord[]>('/v1/accounting/journal-entries?companyId=default-company'),
-      ]);
-      setSuppliers(supData);
-      setEmployees(empData);
-      setAccounts(accData);
-      setEntries(entryData);
+      if (tab === 'suppliers') {
+        const supData = await apiGet<SupplierRecord[]>(`/v1/suppliers?companyId=${company}`);
+        if (request !== generation.current) return;
+        setSuppliers(supData);
+      }
+      if (tab === 'employees') {
+        const empData = await apiGet<EmployeeRecord[]>(`/v1/hr/employees?companyId=${company}`);
+        if (request !== generation.current) return;
+        setEmployees(empData);
+      }
+      if (tab === 'accounting') {
+        const [accData, entryData] = await Promise.all([
+          apiGet<AccountRecord[]>(`/v1/accounting/accounts?companyId=${company}`),
+          apiGet<JournalEntryRecord[]>(`/v1/accounting/journal-entries?companyId=${company}`),
+        ]);
+        if (request !== generation.current) return;
+        setAccounts(accData);
+        setEntries(entryData);
+      }
       setErrorMsg(null);
     } catch (err) {
+      if (request !== generation.current) return;
       setErrorMsg(err instanceof Error ? err.message : 'Error al cargar módulos de back-office.');
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
-  }, []);
+  }, [tab, companyId]);
 
   useEffect(() => {
+    setSuccessMsg(null);
     void loadAll();
+    return () => { generation.current += 1; };
   }, [loadAll]);
 
   const handleCreateSupplier = async (e: React.FormEvent) => {

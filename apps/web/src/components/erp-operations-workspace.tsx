@@ -1,13 +1,14 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { Suspense, useCallback, useEffect, useState } from 'react';
-import { apiGet, apiPost } from '../lib/api';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet } from '../lib/api';
 import { useAuthSession } from './auth-gate';
 import {
   type DgiiReportFormat,
   type DgiiReportResponse,
   DgiiReportsPanel,
+  validReportPeriod,
 } from './dgii-reports-panel';
 import { InventoryPanel } from './inventory-panel';
 import { QueryTabSync } from './query-tab-sync';
@@ -107,38 +108,9 @@ export function ErpOperationsWorkspace() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  // Form almacén
-  const [whCode, setWhCode] = useState('');
-  const [whName, setWhName] = useState('');
-
-  // Form ajuste inventario
-  const [adjWhId, setAdjWhId] = useState('');
-  const [adjItemId, setAdjItemId] = useState('');
-  const [adjType, setAdjType] = useState<'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT'>('ADJUSTMENT_IN');
-  const [adjQty, setAdjQty] = useState('10');
-  const [adjCost, setAdjCost] = useState('100.00');
-  const [adjReason, setAdjReason] = useState('Inventario inicial / conteo físico');
-
-  // Form cuenta tesorería
-  const [accCode, setAccCode] = useState('');
-  const [accName, setAccName] = useState('');
-  const [accType, setAccType] = useState<'BANK' | 'PETTY_CASH'>('BANK');
-  const [accBank, setAccBank] = useState('Banco Popular');
-  const [accCurrency, setAccCurrency] = useState<'DOP' | 'USD'>('DOP');
-  const [accOpening, setAccOpening] = useState('0.00');
-
-  // Form pago
-  const [payAccId, setPayAccId] = useState('');
-  const [payDir, setPayDir] = useState<'INCOMING' | 'OUTGOING'>('INCOMING');
-  const [payMethod, setPayMethod] = useState<'CASH' | 'BANK_TRANSFER' | 'CARD' | 'CHECK'>(
-    'BANK_TRANSFER',
-  );
-  const [payAmount, setPayAmount] = useState('5000.00');
-  const [payRef, setPayRef] = useState('');
 
   // Reportes DGII
   const [period, setPeriod] = useState(defaultPeriod);
@@ -146,145 +118,57 @@ export function ErpOperationsWorkspace() {
   const [reportResult, setReportResult] = useState<DgiiReportResponse | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
 
+  const generation = useRef(0);
   const loadAll = useCallback(async () => {
+    const request = ++generation.current;
+    const company = encodeURIComponent(companyId || 'default-company');
     setLoading(true);
     try {
-      const [whData, itemData, balData, kardexData, accData, payData] = await Promise.all([
-        apiGet<WarehouseRecord[]>('/v1/inventory/warehouses?companyId=default-company'),
-        apiGet<ItemOption[]>('/v1/items?companyId=default-company'),
-        apiGet<StockBalanceRecord[]>('/v1/inventory/balances?companyId=default-company'),
-        apiGet<InventoryLedgerRecord[]>('/v1/inventory/kardex'),
-        apiGet<TreasuryAccountRecord[]>('/v1/payments/accounts?companyId=default-company'),
-        apiGet<PaymentRecord[]>('/v1/payments?companyId=default-company'),
-      ]);
-      setWarehouses(whData);
-      setItems(itemData);
-      setBalances(balData);
-      setKardex(kardexData);
-      setAccounts(accData);
-      setPayments(payData);
-      if (whData.length > 0 && !adjWhId) setAdjWhId(whData[0]!.id);
-      if (itemData.length > 0 && !adjItemId) setAdjItemId(itemData[0]!.id);
-      if (accData.length > 0 && !payAccId) setPayAccId(accData[0]!.id);
+      if (tab === 'inventory') {
+        const [whData, itemData, balData, kardexData] = await Promise.all([
+          apiGet<WarehouseRecord[]>(`/v1/inventory/warehouses?companyId=${company}`),
+          apiGet<ItemOption[]>(`/v1/items?companyId=${company}`),
+          apiGet<StockBalanceRecord[]>(`/v1/inventory/balances?companyId=${company}`),
+          apiGet<InventoryLedgerRecord[]>(`/v1/inventory/kardex`),
+        ]);
+        if (request !== generation.current) return;
+        setWarehouses(whData);
+        setItems(itemData);
+        setBalances(balData);
+        setKardex(kardexData);
+      }
+      if (tab === 'payments') {
+        const [accData, payData] = await Promise.all([
+          apiGet<TreasuryAccountRecord[]>(`/v1/payments/accounts?companyId=${company}`),
+          apiGet<PaymentRecord[]>(`/v1/payments?companyId=${company}`),
+        ]);
+        if (request !== generation.current) return;
+        setAccounts(accData);
+        setPayments(payData);
+      }
       setErrorMsg(null);
     } catch (err) {
+      if (request !== generation.current) return;
       setErrorMsg(err instanceof Error ? err.message : 'Error al cargar operación ERP.');
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
-  }, [adjWhId, adjItemId, payAccId]);
+  }, [tab, companyId]);
 
   useEffect(() => {
+    setSuccessMsg(null);
     void loadAll();
+    return () => { generation.current += 1; };
   }, [loadAll]);
 
-  const handleCreateWarehouse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
-    try {
-      const created = await apiPost<WarehouseRecord>('/v1/inventory/warehouses', {
-        companyId: 'default-company',
-        code: whCode,
-        name: whName,
-        isDefault: warehouses.length === 0,
-      });
-      setWhCode('');
-      setWhName('');
-      setAdjWhId(created.id);
-      setSuccessMsg(`Almacén "${created.name}" (${created.code}) guardado en PostgreSQL.`);
-      await loadAll();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear el almacén.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleAdjustStock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
-    try {
-      await apiPost('/v1/inventory/adjustments', {
-        companyId: 'default-company',
-        warehouseId: adjWhId,
-        itemId: adjItemId,
-        movementType: adjType,
-        quantity: adjQty,
-        unitCost: adjType === 'ADJUSTMENT_IN' ? adjCost : undefined,
-        reason: adjReason,
-      });
-      setSuccessMsg('Movimiento registrado en Kárdex y existencia actualizada en PostgreSQL.');
-      await loadAll();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo registrar el ajuste.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCreateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
-    try {
-      const created = await apiPost<TreasuryAccountRecord>('/v1/payments/accounts', {
-        companyId: 'default-company',
-        code: accCode,
-        name: accName,
-        accountType: accType,
-        bankName: accType === 'BANK' ? accBank : undefined,
-        currency: accCurrency,
-        openingBalance: accOpening,
-      });
-      setAccCode('');
-      setAccName('');
-      setPayAccId(created.id);
-      setSuccessMsg(`Cuenta "${created.name}" creada en PostgreSQL.`);
-      await loadAll();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRecordPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
-    try {
-      const created = await apiPost<PaymentRecord>('/v1/payments', {
-        companyId: 'default-company',
-        treasuryAccountId: payAccId,
-        direction: payDir,
-        method: payMethod,
-        currency: accounts.find((a) => a.id === payAccId)?.currency ?? 'DOP',
-        amount: payAmount,
-        paymentDate: new Date().toISOString().slice(0, 10),
-        reference: payRef.trim() || undefined,
-        isAdvance: true,
-        allocations: [],
-      });
-      setPayRef('');
-      setSuccessMsg(
-        `Movimiento ${created.paymentNumber} (${created.direction}) guardado y saldo bancario actualizado.`,
-      );
-      await loadAll();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo registrar el movimiento.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+  const reportRequest = useRef(0);
   const handleGenerateReport = useCallback(async (type = reportType, targetPeriod = period) => {
-    if (targetPeriod.length !== 6) return;
+    const request = ++reportRequest.current;
+    setReportResult(null);
+    if (!validReportPeriod(targetPeriod)) {
+      setReportLoading(false);
+      return;
+    }
     setErrorMsg(null);
     setSuccessMsg(null);
     setReportLoading(true);
@@ -293,27 +177,25 @@ export function ErpOperationsWorkspace() {
       const data = await apiGet<DgiiReportResponse>(
         `/v1/fiscal/reports/${type}?companyId=${encodeURIComponent(resolvedCompanyId)}&period=${encodeURIComponent(targetPeriod)}${extra}`,
       );
-      setReportResult(data);
+      if (request === reportRequest.current) setReportResult(data);
     } catch (err) {
+      if (request !== reportRequest.current) return;
       setReportResult(null);
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo generar el reporte DGII.');
     } finally {
-      setReportLoading(false);
+      if (request === reportRequest.current) setReportLoading(false);
     }
   }, [reportType, period, resolvedCompanyId]);
 
   useEffect(() => {
-    if (tab === 'dgii' && period.length === 6) {
+    if (tab === 'dgii') {
       void handleGenerateReport(reportType, period);
     }
+    return () => { reportRequest.current += 1; };
   }, [tab, reportType, period, handleGenerateReport]);
 
-  const downloadReportTxt = () => {
+  const downloadReportTxt = (text: string) => {
     if (!reportResult) return;
-    const text =
-      reportResult.txtContent ??
-      reportResult.content ??
-      (Array.isArray(reportResult.lines) ? reportResult.lines.join('\n') : JSON.stringify(reportResult, null, 2));
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -322,9 +204,6 @@ export function ErpOperationsWorkspace() {
     a.click();
     URL.revokeObjectURL(url);
   };
-
-  const warehouseName = (id: string) => warehouses.find((w) => w.id === id)?.name ?? id.slice(0, 8);
-  const itemName = (id: string) => items.find((i) => i.id === id)?.name ?? id.slice(0, 8);
 
   return (
     <Card
