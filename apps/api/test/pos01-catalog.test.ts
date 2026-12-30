@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { configureCors } from '../src/cors';
 import { AppModule } from '../src/app.module';
 
 describe('POS-01 Catalog categories and images API', () => {
@@ -12,12 +13,31 @@ describe('POS-01 Catalog categories and images API', () => {
     app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
       logger: false,
     });
+    configureCors(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('allows the browser preflight for authenticated cross-origin product edits', async () => {
+    const origin = 'http://localhost:3000';
+    const response = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/items/00000000-0000-4000-8000-000000000001',
+      headers: {
+        origin,
+        'access-control-request-method': 'PATCH',
+        'access-control-request-headers': 'authorization,content-type',
+      },
+    });
+    expect(response.statusCode).toBe(204);
+    expect(response.headers['access-control-allow-origin']).toBe(origin);
+    expect(String(response.headers['access-control-allow-methods']).split(/,\s*/)).toContain('PATCH');
+    expect(String(response.headers['access-control-allow-headers']).toLowerCase().split(/,\s*/))
+      .toEqual(expect.arrayContaining(['authorization', 'content-type']));
   });
 
   it('preserves legacy items without category/image, edits items, and filters by commercial category', async () => {

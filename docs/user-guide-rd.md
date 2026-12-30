@@ -132,3 +132,5 @@ Las ventas de productos generan salidas por almacén en el Kárdex. Los servicio
 ### Sincronización del padrón RNC
 
 En Cumplimiento Fiscal y DGII, pulsa **Refrescar estado** y espera **Última sync OK**. Los contadores por sí solos no confirman el cierre. Si la API se reinició, la pantalla pierde el estado anterior. Los lotes confirmados en PostgreSQL permanecen. Tras actualizar una instalación bloqueada, inicia una sincronización nueva para verificar el proceso completo.
+
+Si puedes crear un artículo pero falla la edición al usar puertos diferentes, verifica que la API esté actualizada y que el proxy permita OPTIONS y PATCH. Vuelve a abrir Productos y comprueba el cambio tras recargar.

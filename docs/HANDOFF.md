@@ -8,6 +8,8 @@ OPS-02 añade [actualización con un comando](deployment.md). Antes de actualiza
 
 RNC-01 corrige la espera infinita al cerrar un ZIP. Verifica una nueva importación después de actualizar la API de la VM.
 
+CAT-01 corrige la edición de productos entre puertos distintos. Actualizar la API y verificar el guardado desde la VM.
+
 ## Primeros pasos
 
 1. Revisa [AGENTS.md](../AGENTS.md), el [estado](PROJECT-STATE.md), el [backlog](BACKLOG.md) y los [riesgos](KNOWN-ISSUES.md). Ejecuta la preparación de [DEVELOPMENT.md](DEVELOPMENT.md).
