@@ -2,7 +2,9 @@
 
 import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { apiGet, apiPatch, apiPost, apiUrl } from '../lib/api';
+import { apiGet, apiPatch, apiPost } from '../lib/api';
+import { useAuthSession } from './auth-gate';
+import { InvoicesPanel } from './invoices-panel';
 import { QueryTabSync } from './query-tab-sync';
 
 type WorkspaceTab = 'customers' | 'items' | 'invoices';
@@ -66,6 +68,7 @@ const INVOICE_TYPES = [
 ] as const;
 
 export function ErpCoreWorkspace() {
+  const { companyId } = useAuthSession();
   const [tab, setTab] = useState<WorkspaceTab>('customers');
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [items, setItems] = useState<ItemRecord[]>([]);
@@ -666,205 +669,15 @@ export function ErpCoreWorkspace() {
       ) : null}
 
       {tab === 'invoices' ? (
-        <div className="space-y-4">
-          <form
-            onSubmit={(e) => void handleCreateInvoice(e)}
-            className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Tipo de comprobante</label>
-              <select
-                value={invDocType}
-                onChange={(e) => setInvDocType(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                {INVOICE_TYPES.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Cliente</label>
-              <select
-                value={invCustomerId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setInvCustomerId(nextId);
-                  const cust = customers.find((c) => c.id === nextId);
-                  const isElectronic = invDocType.startsWith('E');
-                  const map: Record<string, string> = isElectronic
-                    ? {
-                        CREDITO_FISCAL: 'E31',
-                        REGIMEN_ESPECIAL: 'E44',
-                        GUBERNAMENTAL: 'E45',
-                        FINAL_CONSUMER: 'E32',
-                      }
-                    : {
-                        CREDITO_FISCAL: 'B01',
-                        REGIMEN_ESPECIAL: 'B14',
-                        GUBERNAMENTAL: 'B15',
-                        FINAL_CONSUMER: 'B02',
-                      };
-                  setInvDocType(map[cust?.fiscalClassification ?? 'FINAL_CONSUMER'] ?? (isElectronic ? 'E32' : 'B02'));
-                }}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="">Consumidor final (sin cliente)</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.legalName} {c.taxId ? `(${c.taxId})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Cargar desde catálogo (opcional)</label>
-              <select
-                value={invItemId}
-                onChange={(e) => handleSelectItemForInvoice(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="">Concepto manual</option>
-                {items.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.sku} — {it.name} (RD${it.unitPrice})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Concepto *</label>
-              <input
-                required
-                value={invLineName}
-                onChange={(e) => setInvLineName(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Cantidad</label>
-                <input
-                  required
-                  value={invQty}
-                  onChange={(e) => setInvQty(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Precio (DOP)</label>
-                <input
-                  required
-                  value={invUnitPrice}
-                  onChange={(e) => setInvUnitPrice(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 items-end">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">ITBIS</label>
-                <select
-                  value={invTax}
-                  onChange={(e) => setInvTax(e.target.value as ItemRecord['taxCategory'])}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                >
-                  <option value="STANDARD">18%</option>
-                  <option value="REDUCED">16%</option>
-                  <option value="ZERO">0%</option>
-                  <option value="EXEMPT">Exento</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
-              >
-                {submitting ? 'Emitiendo...' : 'Emitir factura'}
-              </button>
-            </div>
-          </form>
-
-          <p className="text-[11px] text-slate-500">
-            Requiere un rango fiscal activo en la sección superior para el tipo seleccionado (ej. <code>B01</code>, <code>B02</code>, <code>E31</code> o <code>E32</code>).
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Comprobante</th>
-                  <th className="py-2 pr-3 font-medium">Cliente</th>
-                  <th className="py-2 pr-3 font-medium">Estado</th>
-                  <th className="py-2 pr-3 font-medium text-right">Total</th>
-                  <th className="py-2 font-medium text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {invoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-slate-500">
-                      No hay facturas emitidas aún.
-                    </td>
-                  </tr>
-                ) : (
-                  invoices.map((inv) => {
-                    const isCreditNote = inv.documentType === 'B04' || inv.documentType === 'E34';
-                    return (
-                      <tr key={inv.id} className="text-slate-700">
-                        <td className="py-2 pr-3">
-                          <div className="font-mono text-[11px] font-semibold text-slate-900">
-                            {inv.eNcf}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {inv.isElectronic ? 'e-CF' : 'Serie B'} · {inv.issueDate.slice(0, 10)}
-                          </div>
-                        </td>
-                        <td className="py-2 pr-3">
-                          {inv.buyerLegalName ?? 'Consumidor Final'}
-                          {inv.buyerTaxId ? (
-                            <span className="ml-1 font-mono text-[10px] text-slate-400">
-                              ({inv.buyerTaxId})
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <Badge tone={inv.status === 'ACCEPTED' ? 'success' : 'info'}>
-                            {inv.status}
-                          </Badge>
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono font-semibold text-slate-900">
-                          {inv.currency} ${inv.grandTotal}
-                        </td>
-                        <td className="py-2 text-right space-x-1.5 whitespace-nowrap">
-                          <a
-                            href={apiUrl(`/v1/sales/invoices/${inv.id}/pdf`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            PDF
-                          </a>
-                          {!isCreditNote ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleCreditNote(inv)}
-                              className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
-                            >
-                              Nota Crédito
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <InvoicesPanel
+          companyId={companyId || 'default-company'}
+          customers={customers}
+          items={items}
+          invoices={invoices}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       ) : null}
     </Card>
   );
