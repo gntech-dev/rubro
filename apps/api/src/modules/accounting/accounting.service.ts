@@ -469,7 +469,7 @@ export class AccountingService {
         typeof body.quantity !== 'number' || !Number.isSafeInteger(body.quantity) || body.quantity <= 0) {
       throw new BadRequestException('Indica una línea y una cantidad entera positiva.');
     }
-    const receipt = await this.posReceipt(number, actor, role, true);
+    const receipt = await this.posReceipt(number, actor, role);
     const line: Record<string, unknown> | undefined = receipt.items[body.lineIndex];
     if (!line) throw new BadRequestException('Línea inexistente.');
     const { quantity, lineTotal, lineTax, discountAmount } = line;
