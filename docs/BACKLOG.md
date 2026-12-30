@@ -14,6 +14,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | POS-08 | P2 | Pendiente | Validar impresoras y lectores físicos. Documentar modelos, anchos, acentos, corte de papel y reimpresión. |
 | POS-09 | P2 | Pendiente | Operación sin conexión. Sincronizar dos terminales sin duplicar cobros ni asientos y resolver conflictos de inventario. |
 | OPS-01 | P0 | Pendiente | Validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos. Conservar evidencia privada si se descubre un problema sensible. |
+| OPS-02 | P1 | Hecha | Actualización manual con un comando, respaldo, migraciones y comprobación de servicios. |
 | INV-01 | P0 | Pendiente | Persistir transferencias entre almacenes. Tras un reinicio ambos saldos y movimientos deben cuadrar, incluso ante un error parcial. |
 | QA-01 | P1 | Pendiente | Automatizar el recorrido de navegador de caja, reimpresión, corte de red tras confirmar y cierre. Incluir una vista móvil en CI. |
 | QA-02 | P1 | Pendiente | Unificar cálculo y redondeo del POS con las reglas monetarias y de localización. Probar frontera de centavos, precios con y sin ITBIS y coincidencia entre pantalla, ticket y asiento. |

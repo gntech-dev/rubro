@@ -305,3 +305,18 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 ## Actualización para POS-05
 
 Respalda PostgreSQL y ejecuta `pnpm --filter @rubro/database db:migrate` antes de actualizar API y web juntas. La migración aditiva 0011 crea `pos_held_carts`. Verifica suspensión y recuperación en una caja de prueba. Para revertir, concilia cobros pendientes y vuelve a las versiones previas de API y web conservando la tabla y el registro de migraciones. Los carritos volverán a estar disponibles al reinstalar POS-05.
+
+## Actualizar una instalación existente (OPS-02)
+
+En Linux con Bash, Git, Python 3, flock y Docker Compose v2, entra al clon limpio de main que inició PostgreSQL. Usa el mismo usuario, archivo .env y variables de despliegue. El script detecta el proyecto y los archivos Compose del contenedor activo, incluida la combinación de producción y pruebas. No admite instalaciones nuevas, un archivo de variables alternativo ni cambios de credenciales durante la actualización.
+
+```bash
+./scripts/update.sh --check
+./scripts/update.sh
+```
+
+La consulta descarga referencias de origin/main y compara fechas y hashes de Drizzle sin actualizar archivos, contenedores ni datos de negocio. Un historial divergente detiene la operación. La ejecución completa avanza por fast-forward, compila, crea un respaldo privado en ~/backups/rubro y lee todo el archivo con pg_restore. Esta comprobación no sustituye un ensayo de restauración. Requiere espacio para imágenes y respaldos. Los archivos .partial indican respaldos incompletos.
+
+Reserva una ventana sin ventas ni escrituras. Revisa antes las migraciones incompatibles con la versión anterior, que sigue activa durante la migración. El script aplica las pendientes, comprueba el historial y actualiza API, web y worker. Incluso sin cambios en Git vuelve a comprobar la base y desplegar para recuperar ejecuciones incompletas. Comprueba /health con PostgreSQL, respuesta HTTP de la web y estabilidad del proceso worker durante diez segundos. Comprueba también las colas y una venta de prueba.
+
+Si falla, revisa la etapa indicada y los logs antes de reintentar. Git o la BD pueden haber avanzado. Conserva el SHA inicial y el respaldo. Para cambios aditivos compatibles, reconstruye la versión anterior desde ese SHA y conserva el esquema. Ante cambios incompatibles, detén escrituras y valida la restauración en una base aparte antes de cambiar la conexión. Reconcilia operaciones posteriores al respaldo. Nunca se restaura automáticamente.

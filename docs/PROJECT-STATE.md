@@ -25,6 +25,10 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 La [API](api-reference.md) calcula importes por línea sin modificar caja, inventario ni asientos. Los tickets anteriores sin impuesto desglosado quedan fuera. Faltan el registro transaccional y la interfaz.
 
+## Actualizador OPS-02
+
+[Guía](deployment.md) y [prueba de integración](../scripts/test-update.sh) con Git, Compose y PostgreSQL. Se simulan las aplicaciones y el comando de migración. La validación en la VM queda pendiente.
+
 ## Límites del corte
 
 - La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- OPS-02 añade `./scripts/update.sh` para actualizar instalaciones Compose y `--check` para consultar migraciones pendientes.
 - POS-06 en curso. Los tickets nuevos conservan el ITBIS por línea para consultar devoluciones por API. La consulta no devuelve dinero.
 - POS-05 permite suspender y retomar ventas por cajero, revisar precios e impuestos actualizados y comprobar existencias antes de cobrar. Requiere la migración 0011.
 
