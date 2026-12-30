@@ -34,6 +34,8 @@ export class RbacGuard implements CanActivate {
       .switchToHttp()
       .getRequest<{ headers?: Record<string, string | string[] | undefined> }>();
 
+    const enforceAuth = process.env.RUBRO_ENFORCE_AUTH === 'true';
+
     // 1. Verificar sesión real (Bearer token o cookie rubro_session)
     const token = this.authService.extractTokenFromHeaders(request.headers);
     if (token) {
@@ -48,17 +50,17 @@ export class RbacGuard implements CanActivate {
       }
     }
 
-    // 2. Fallback por encabezado x-rubro-role (útil para tests e integraciones internas)
+    // 2. Cuando RUBRO_ENFORCE_AUTH=true, exigir SIEMPRE sesión real (nunca permitir bypass por header)
+    if (enforceAuth) {
+      throw new UnauthorizedException(
+        'Autenticación requerida: inicie sesión en /v1/identity/auth/login o proporcione un token Bearer válido.',
+      );
+    }
+
+    // 3. Fallback por encabezado x-rubro-role solo en desarrollo/tests sin RUBRO_ENFORCE_AUTH
     const rawRole = request.headers?.['x-rubro-role'];
     const roleHeader = Array.isArray(rawRole) ? rawRole[0] : rawRole;
-    const enforceAuth = process.env.RUBRO_ENFORCE_AUTH === 'true';
-
     if (!roleHeader) {
-      if (enforceAuth) {
-        throw new UnauthorizedException(
-          'Autenticación requerida: inicie sesión en /v1/identity/auth/login o proporcione un token Bearer válido.',
-        );
-      }
       return true;
     }
 

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL, getHealthStatus, type ApiHealthResponse } from '../lib/api';
+import { useAuthSession } from './auth-gate';
 
 type IconName =
   | 'home'
@@ -148,6 +149,7 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { session, logout } = useAuthSession();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [health, setHealth] = useState<ApiHealthResponse | null>(null);
   const [checking, setChecking] = useState(true);
@@ -243,6 +245,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         {renderNav()}
         <div className="border-t border-slate-800 p-3 text-[11px] text-slate-400">
+          {session && (
+            <div className="mb-2.5 rounded-lg bg-slate-800/80 p-2">
+              <div className="truncate font-semibold text-white">{session.user.name}</div>
+              <div className="mt-0.5 flex items-center justify-between gap-2">
+                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                  {session.role}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="text-[10px] font-medium text-rose-300 hover:text-rose-200"
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span>Moneda: DOP (RD$)</span>
             <a

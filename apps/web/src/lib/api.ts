@@ -108,9 +108,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  if (!token && !headers.has('x-rubro-role')) {
-    headers.set('x-rubro-role', 'OWNER');
-  }
 
   let response: Response;
   try {

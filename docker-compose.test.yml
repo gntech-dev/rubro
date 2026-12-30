@@ -13,7 +13,7 @@
 services:
   api:
     environment:
-      RUBRO_ENFORCE_AUTH: ${RUBRO_ENFORCE_AUTH:-false}
+      RUBRO_ENFORCE_AUTH: ${RUBRO_ENFORCE_AUTH:-true}
       DGII_ENV: ${DGII_ENV:-precert}
     ports: !override
       - "${BIND_HOST:-0.0.0.0}:${API_PORT:-3001}:3001"
