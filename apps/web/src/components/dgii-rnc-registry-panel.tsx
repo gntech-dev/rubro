@@ -286,30 +286,55 @@ export function DgiiRncRegistryPanel() {
       title="Padrón DGII (RNC / Cédula)"
       subtitle="Descarga en segundo plano desde la DGII (.zip/.txt/.csv) o sube archivos grandes (25 MB+) por lotes sin congelar la aplicación."
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={syncStatus && syncStatus.totalCount > 0 ? 'success' : 'warning'}>
-            {loadingStatus
-              ? 'Consultando...'
-              : `${(syncStatus?.totalCount ?? 0).toLocaleString()} contribuyentes`}
-          </Badge>
-          {syncStatus && (
-            <Badge tone={syncStatus.mode === 'postgresql' ? 'success' : 'info'}>
-              {syncStatus.mode === 'postgresql' ? 'PostgreSQL' : 'En memoria'}
-            </Badge>
-          )}
-          {isRunningRemote && <Badge tone="info">Sincronizando...</Badge>}
-          {syncStatus?.state === 'completed' && <Badge tone="success">Última sync OK</Badge>}
-          {syncStatus?.state === 'failed' && <Badge tone="warning">Última sync falló</Badge>}
+      <div className="mb-4 space-y-3 text-xs">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500">Contribuyentes activos</div>
+            <div className="mt-0.5 text-lg font-bold text-slate-900">
+              {loadingStatus ? '...' : (syncStatus?.totalCount ?? 0).toLocaleString()}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500">Almacenamiento</div>
+            <div className="mt-0.5 text-sm font-bold text-slate-900">
+              {syncStatus
+                ? syncStatus.mode === 'postgresql'
+                  ? 'PostgreSQL'
+                  : 'En memoria'
+                : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500">Estado sincronización</div>
+            <div className="mt-1">
+              {isRunningRemote ? (
+                <Badge tone="info">Sincronizando...</Badge>
+              ) : syncStatus?.state === 'completed' ? (
+                <Badge tone="success">Completada</Badge>
+              ) : syncStatus?.state === 'failed' ? (
+                <Badge tone="warning">Falló</Badge>
+              ) : (
+                <Badge tone="neutral">En espera</Badge>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <div>
+              <div className="text-[11px] font-medium text-slate-500">Última carga</div>
+              <div className="mt-0.5 text-sm font-bold text-slate-900">
+                {syncStatus ? syncStatus.imported.toLocaleString() : '0'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadStatus()}
+              disabled={loadingStatus}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            >
+              Refrescar
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadStatus()}
-          disabled={loadingStatus}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Refrescar estado
-        </button>
       </div>
 
       {syncStatus && (isRunningRemote || syncStatus.state === 'completed' || syncStatus.state === 'failed') && (
