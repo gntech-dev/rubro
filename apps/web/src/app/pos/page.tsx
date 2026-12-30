@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useAuthSession } from '../../components/auth-gate';
+import { PosReturnPanel, type PosReturnItem, type PosReturnRecord } from '../../components/pos-return-panel';
 import { apiGet, apiPost, ApiRequestError } from '../../lib/api';
 import './pos.css';
 
@@ -31,6 +32,7 @@ type Balance = { itemId: string; warehouseId: string; quantityOnHand: string };
 type Shift = {
   id: string;
   registerCode: string;
+  status?: 'OPEN' | 'CLOSED';
   expectedCashDop: string;
   differenceDop?: string;
   receiptCount?: number;
@@ -50,6 +52,9 @@ type Ticket = {
   discountTotal?: string;
   discountReason?: string | null;
   discountAuthorizedByName?: string | null;
+  items?: PosReturnItem[];
+  returns?: PosReturnRecord[];
+  returnedByLine?: Record<number, number>;
 };
 type Pending = { key: string; body: Record<string, unknown> };
 type Held = {
@@ -693,6 +698,27 @@ export default function PointOfSale() {
             ? (receipt.fiscalNumber.startsWith('E') ? '\nPENDIENTE DE FIRMA Y ENVÍO\nSIN VALOR FISCAL' : '')
             : '\nSIN VALOR FISCAL'}</pre>
           <button type="button" onClick={() => window.print()}>Imprimir</button>
+          {canAuthorizeDiscount && (
+            <PosReturnPanel
+              receiptNumber={receipt.receiptNumber}
+              items={receipt.items ?? []}
+              returnedByLine={receipt.returnedByLine ?? {}}
+              priorReturns={receipt.returns ?? []}
+              activeSessionId={shift?.status === 'OPEN' ? shift.id : undefined}
+              onCompleted={async () => {
+                const updated = await apiGet<Ticket>(base + 'receipts/' + encodeURIComponent(receipt.receiptNumber));
+                setReceipt(updated);
+                if (shift?.id) {
+                  try {
+                    const updatedShift = await apiGet<Shift>(base + 'sessions/' + encodeURIComponent(shift.id));
+                    setShift(updatedShift);
+                  } catch {
+                    // ignore shift refresh error if closed/different owner
+                  }
+                }
+              }}
+            />
+          )}
           <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
         </>}
         {error && <p role="alert">{error}</p>}

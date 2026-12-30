@@ -128,15 +128,34 @@ export class AccountingController {
   }
 
   @RequirePermission('pos:operate')
+  @Get('pos/returns')
+  @ApiOperation({ summary: 'Lista devoluciones y anulaciones POS registradas' })
+  listPosReturns(@Req() req: PosRequest, @Query('receiptNumber') receiptNumber?: string) {
+    return this.accounting.listPosReturns(receiptNumber, req.actorRole);
+  }
+
+  @RequirePermission('pos:operate')
   @Post('pos/receipts/:number/return-preview')
   previewReturn(@Req() req: PosRequest, @Param('number') number: string, @Body() body: unknown) {
     return this.accounting.previewReturn(number, body, req.actorUserId, req.actorRole);
   }
 
   @RequirePermission('pos:operate')
+  @Post('pos/receipts/:number/returns')
+  @ApiOperation({ summary: 'Registra una devolución parcial o anulación total del saldo de un ticket POS' })
+  createPosReturn(
+    @Req() req: PosRequest,
+    @Param('number') number: string,
+    @Body() body: unknown,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.accounting.createPosReturn(number, body, req.actorUserId, req.actorRole, req.actorUserName, key);
+  }
+
+  @RequirePermission('pos:operate')
   @Get('pos/receipts/:number')
   receipt(@Req() req: PosRequest, @Param('number') number: string) {
-    return this.accounting.posReceipt(number, req.actorUserId);
+    return this.accounting.posReceipt(number, req.actorUserId, req.actorRole);
   }
 
   @RequirePermission('pos:operate')

@@ -9,7 +9,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | POS-03 | P1 | Hecha | Descuentos autorizados. Registrar responsable, importe y motivo. Probar límites, autorización denegada y redondeo por línea. |
 | POS-04 | P1 | Hecha | Pagos mixtos. Comprobar suma, devuelta y arqueo por método. Un reintento conserva el mismo asiento y ticket. |
 | POS-05 | P1 | Hecha | Suspender y recuperar carritos por cajero. Revalidar existencias y precios al reanudar. Suspender no registra un ingreso. |
-| POS-06 | P1 | En curso | Devoluciones y anulaciones con autorización. Revertir inventario y asiento una sola vez, conservar trazabilidad y limitar cantidad al saldo vendido. |
+| POS-06 | P1 | Hecha | Devoluciones y anulaciones con autorización (`OWNER`/`ADMIN`), motivo obligatorio, idempotencia, bloqueos transaccionales, reversa de inventario (`RETURN_IN`) y asiento contable, preservando el ticket original y turnos cerrados. Vista previa y registro desde `/pos`. Migración `0014`. |
 | POS-10 | P1 | Hecha | Buscar por RNC o cédula desde caja, reutilizar clientes y consultar el padrón local antes del alta. |
 | POS-07 | P1 | Hecha | Emitir NCF o e-CF según la configuración de la empresa en POS. Vincular venta y comprobante, evitar dobles secuencias, firma XMLDSig y transmisión DGII (`POST /v1/fiscal/invoices/:id/transmit`) probando aceptación, rechazo, estado pendiente y recuperación. Certificación en vivo con DGII queda para despliegue con certificado real. |
 | POS-08 | P2 | Pendiente | Validar impresoras y lectores físicos. Documentar modelos, anchos, acentos, corte de papel y reimpresión. |

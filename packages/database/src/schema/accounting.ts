@@ -174,3 +174,64 @@ export const posHeldCarts = pgTable('pos_held_carts', {
   lines: jsonb('lines').$type<HeldLine[]>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [index('pos_held_owner_idx').on(table.companyId, table.cashierId, table.createdAt)]);
+
+export type PosReturnLine = {
+  lineIndex: number;
+  itemId?: string;
+  sku?: string;
+  name: string;
+  quantity: number;
+  subtotal: string;
+  taxTotal: string;
+  discount: string;
+  grandTotal: string;
+};
+
+export const posReturns = pgTable(
+  'pos_returns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    receiptId: uuid('receipt_id')
+      .notNull()
+      .references(() => posReceipts.id, { onDelete: 'restrict' }),
+    receiptNumber: varchar('receipt_number', { length: 32 }).notNull(),
+    returnNumber: varchar('return_number', { length: 32 }).notNull(),
+    returnType: varchar('return_type', { length: 16 }).notNull(),
+    reason: text('reason').notNull(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => posCashSessions.id, { onDelete: 'restrict' }),
+    refundSessionId: uuid('refund_session_id').references(() => posCashSessions.id, {
+      onDelete: 'restrict',
+    }),
+    authorizedBy: text('authorized_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    authorizedByName: varchar('authorized_by_name', { length: 120 }).notNull(),
+    journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id, {
+      onDelete: 'restrict',
+    }),
+    subtotal: numeric('subtotal', { precision: 18, scale: 4 }).notNull(),
+    taxTotal: numeric('tax_total', { precision: 18, scale: 4 }).notNull(),
+    discountTotal: numeric('discount_total', { precision: 18, scale: 4 }).notNull().default('0.0000'),
+    grandTotal: numeric('grand_total', { precision: 18, scale: 4 }).notNull(),
+    refundMethod: varchar('refund_method', { length: 20 }).notNull(),
+    refundPaymentsJson: jsonb('refund_payments_json')
+      .$type<Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }>>()
+      .notNull()
+      .default([]),
+    linesJson: jsonb('lines_json').$type<PosReturnLine[]>().notNull().default([]),
+    costReversed: numeric('cost_reversed', { precision: 18, scale: 4 }).notNull().default('0.0000'),
+    requestKey: varchar('request_key', { length: 128 }),
+    requestHash: varchar('request_hash', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('pos_returns_company_num_uq').on(table.companyId, table.returnNumber),
+    uniqueIndex('pos_returns_request_uq').on(table.companyId, table.requestKey),
+    index('pos_returns_company_receipt_idx').on(table.companyId, table.receiptId),
+  ],
+);
