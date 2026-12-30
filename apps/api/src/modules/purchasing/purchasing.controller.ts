@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../identity/rbac.decorator';
+import { RbacGuard } from '../identity/rbac.guard';
 import { PurchasingService } from './purchasing.service';
 
 @ApiTags('purchasing')
+@UseGuards(RbacGuard)
+@RequirePermission('purchasing:read')
 @Controller('v1/purchasing')
 export class PurchasingController {
   constructor(@Inject(PurchasingService) private readonly purchasingService: PurchasingService) {}

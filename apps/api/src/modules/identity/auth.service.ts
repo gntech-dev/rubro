@@ -124,12 +124,21 @@ export class AuthService {
         },
       });
 
+      const existingMembers = await repos.memberships.listByCompany(companyId);
+      const assignedRole: CompanyRole = existingMembers.length === 0 ? 'OWNER' : 'ADMIN';
+      await repos.memberships.create({
+        companyId,
+        userId,
+        role: assignedRole,
+        isActive: true,
+      });
+
       return {
         token,
         expiresAt: expiresAt.toISOString(),
         user: { id: userId, name, email },
         companyId,
-        role: 'OWNER',
+        role: assignedRole,
       };
     }
 
@@ -138,13 +147,14 @@ export class AuthService {
     }
 
     const userId = randomUUID();
+    const assignedRole: CompanyRole = this.memoryUsers.size === 0 ? 'OWNER' : 'ADMIN';
     const user: MemoryUserRecord = {
       id: userId,
       name,
       email,
       passwordHash,
       companyId: 'default-company',
-      role: 'OWNER',
+      role: assignedRole,
     };
     this.memoryUsers.set(userId, user);
     this.memoryUsersByEmail.set(email, userId);
@@ -183,6 +193,8 @@ export class AuthService {
       }
 
       const companyId = await this.database.resolveCompanyId();
+      const membership = await repos.memberships.findByCompanyAndUser(companyId, user.id);
+      const role: CompanyRole = (membership?.role as CompanyRole) ?? 'ADMIN';
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
@@ -198,7 +210,7 @@ export class AuthService {
         expiresAt: expiresAt.toISOString(),
         user: { id: user.id, name: user.name, email: user.email },
         companyId,
-        role: 'OWNER',
+        role,
       };
     }
 
@@ -236,12 +248,14 @@ export class AuthService {
       if (!user) return null;
 
       const companyId = await this.database.resolveCompanyId();
+      const membership = await repos.memberships.findByCompanyAndUser(companyId, user.id);
+      const role: CompanyRole = (membership?.role as CompanyRole) ?? 'ADMIN';
       return {
         token: session.token,
         expiresAt: session.expiresAt.toISOString(),
         user: { id: user.id, name: user.name, email: user.email },
         companyId,
-        role: 'OWNER',
+        role,
       };
     }
 

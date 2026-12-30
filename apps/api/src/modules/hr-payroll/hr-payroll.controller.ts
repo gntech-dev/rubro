@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Header, Inject, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Patch, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../identity/rbac.decorator';
+import { RbacGuard } from '../identity/rbac.guard';
 import { HrPayrollService } from './hr-payroll.service';
 
 @ApiTags('hr-payroll')
+@UseGuards(RbacGuard)
+@RequirePermission('hr:read')
 @Controller('v1/hr')
 export class HrPayrollController {
   constructor(
