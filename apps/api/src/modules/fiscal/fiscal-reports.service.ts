@@ -18,6 +18,7 @@ import {
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
+import { DatabaseService } from '../database/database.service';
 import { Phase1StoreService } from '../store/phase1-store.service';
 import { Phase2StoreService } from '../store/phase2-store.service';
 import {
@@ -28,8 +29,13 @@ import {
 } from '../store/phase3-store.service';
 import { FiscalComplianceService } from './fiscal-compliance.service';
 
-function matchesPeriod(isoDate: string, periodYYYYMM: string): boolean {
-  return isoDate.slice(0, 7).replace('-', '') === periodYYYYMM;
+function toIsoDate(value: Date | string): string {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+function matchesPeriod(value: Date | string, periodYYYYMM: string): boolean {
+  return toIsoDate(value).slice(0, 7).replace('-', '') === periodYYYYMM;
 }
 
 function getItbisRate(category: 'STANDARD' | 'REDUCED' | 'ZERO' | 'EXEMPT'): Decimal {
@@ -55,6 +61,8 @@ export class FiscalReportsService {
     private readonly phase3Store: Phase3StoreService,
     @Inject(FiscalComplianceService)
     private readonly fiscalCompliance: FiscalComplianceService,
+    @Inject(DatabaseService)
+    private readonly database: DatabaseService,
   ) {}
 
   async issueSpecialEcf(rawBody: unknown): Promise<SpecialFiscalDocumentRecord> {
@@ -267,9 +275,9 @@ export class FiscalReportsService {
 
   async getReport606(companyId: string, period: string, companyTaxId?: string) {
     this.validateReportQuery(companyId, period);
-    const rnc = this.resolveCompanyTaxId(companyTaxId);
+    const { companyId: resolvedId, rnc } = await this.resolveCompanyInfo(companyId, companyTaxId);
 
-    const billRecords: Format606Record[] = (await this.phase2Store.readBills(companyId))
+    const billRecords: Format606Record[] = (await this.phase2Store.readBills(resolvedId))
       .filter(({ bill: b }) => b.status !== 'CANCELLED' && matchesPeriod(b.issueDate, period))
       .map(({ bill, supplier }) => {
         return {
@@ -287,7 +295,11 @@ export class FiscalReportsService {
     const specialRecords: Format606Record[] = Array.from(
       this.phase3Store.specialFiscalDocs.values(),
     )
-      .filter((d) => d.companyId === companyId && matchesPeriod(d.issueDate, period))
+      .filter(
+        (d) =>
+          (d.companyId === companyId || d.companyId === resolvedId) &&
+          matchesPeriod(d.issueDate, period),
+      )
       .map((doc) => ({
         supplierTaxId: doc.vendorTaxId,
         expenseType: doc.expenseType606,
@@ -306,25 +318,57 @@ export class FiscalReportsService {
     });
   }
 
-  getReport607(
+  async getReport607(
     companyId: string,
     period: string,
     companyTaxId?: string,
     includeEcfOverride = false,
   ) {
     this.validateReportQuery(companyId, period);
-    const rnc = this.resolveCompanyTaxId(companyTaxId);
+    const { companyId: resolvedId, rnc } = await this.resolveCompanyInfo(companyId, companyTaxId);
 
-    const records: Format607Record[] = Array.from(this.phase1Store.invoices.values())
-      .filter((inv) => inv.companyId === companyId && inv.status !== 'VOIDED' && matchesPeriod(inv.issueDate, period))
-      .map((inv) => ({
-        customerTaxId: inv.buyerTaxId,
-        ncf: inv.eNcf,
-        modifiedNcf: inv.referenceENcf,
-        invoiceDate: inv.issueDate,
-        invoicedAmount: inv.subtotal,
-        itbisBilled: inv.taxTotal,
-      }));
+    const repos = this.database.repositories;
+    let records: Format607Record[];
+    if (repos) {
+      const [persistedInvoices, persistedCustomers] = await Promise.all([
+        repos.invoices.listByCompany(resolvedId),
+        repos.customers.listByCompany(resolvedId),
+      ]);
+      const customerTaxMap = new Map<string, string | null>();
+      for (const c of persistedCustomers) {
+        customerTaxMap.set(c.id, c.taxId);
+      }
+      const invoiceNcfMap = new Map<string, string>();
+      for (const inv of persistedInvoices) {
+        invoiceNcfMap.set(inv.id, inv.eNcf);
+      }
+      records = persistedInvoices
+        .filter((inv) => inv.status !== 'VOIDED' && matchesPeriod(inv.issueDate, period))
+        .map((inv) => ({
+          customerTaxId: inv.customerId ? (customerTaxMap.get(inv.customerId) ?? undefined) : undefined,
+          ncf: inv.eNcf,
+          modifiedNcf: inv.referenceInvoiceId ? invoiceNcfMap.get(inv.referenceInvoiceId) : undefined,
+          invoiceDate: toIsoDate(inv.issueDate),
+          invoicedAmount: inv.subtotal,
+          itbisBilled: inv.taxTotal,
+        }));
+    } else {
+      records = Array.from(this.phase1Store.invoices.values())
+        .filter(
+          (inv) =>
+            (inv.companyId === companyId || inv.companyId === resolvedId) &&
+            inv.status !== 'VOIDED' &&
+            matchesPeriod(inv.issueDate, period),
+        )
+        .map((inv) => ({
+          customerTaxId: inv.buyerTaxId,
+          ncf: inv.eNcf,
+          modifiedNcf: inv.referenceENcf,
+          invoiceDate: inv.issueDate,
+          invoicedAmount: inv.subtotal,
+          itbisBilled: inv.taxTotal,
+        }));
+    }
 
     return generateFormat607({
       companyTaxId: rnc,
@@ -334,22 +378,43 @@ export class FiscalReportsService {
     });
   }
 
-  getReport608(companyId: string, period: string, companyTaxId?: string) {
+  async getReport608(companyId: string, period: string, companyTaxId?: string) {
     this.validateReportQuery(companyId, period);
-    const rnc = this.resolveCompanyTaxId(companyTaxId);
+    const { companyId: resolvedId, rnc } = await this.resolveCompanyInfo(companyId, companyTaxId);
 
-    const records = Array.from(this.phase3Store.fiscalVoids.values())
-      .filter((v) => v.companyId === companyId && matchesPeriod(v.voidDate, period))
+    const manualVoids = Array.from(this.phase3Store.fiscalVoids.values())
+      .filter(
+        (v) =>
+          (v.companyId === companyId || v.companyId === resolvedId) &&
+          matchesPeriod(v.voidDate, period),
+      )
       .map((v) => ({
         ncf: v.ncf,
         voidDate: v.voidDate,
         voidReasonCode: v.voidReasonCode,
       }));
 
+    const seenNcf = new Set(manualVoids.map((v) => v.ncf));
+    const repos = this.database.repositories;
+    const invoiceVoids = repos
+      ? (await repos.invoices.listByCompany(resolvedId))
+          .filter(
+            (inv) =>
+              inv.status === 'VOIDED' &&
+              !seenNcf.has(inv.eNcf) &&
+              matchesPeriod(inv.issueDate, period),
+          )
+          .map((inv) => ({
+            ncf: inv.eNcf,
+            voidDate: toIsoDate(inv.issueDate),
+            voidReasonCode: '02' as const,
+          }))
+      : [];
+
     return generateFormat608({
       companyTaxId: rnc,
       periodYYYYMM: period,
-      records,
+      records: [...manualVoids, ...invoiceVoids],
     });
   }
 
@@ -379,25 +444,48 @@ export class FiscalReportsService {
 
   async getTaxDrafts(companyId: string, period: string) {
     this.validateReportQuery(companyId, period);
+    const { companyId: resolvedId } = await this.resolveCompanyInfo(companyId);
 
     let taxable18 = new Decimal(0);
     let taxable16 = new Decimal(0);
     let exemptOps = new Decimal(0);
     let itbisCollected = new Decimal(0);
 
-    for (const inv of this.phase1Store.invoices.values()) {
-      if (inv.companyId !== companyId || inv.status === 'VOIDED') continue;
-      if (!matchesPeriod(inv.issueDate, period)) continue;
-      const rate = new Decimal(inv.exchangeRate);
-      const sign = inv.documentType === 'E34' ? -1 : 1;
+    const repos = this.database.repositories;
+    if (repos) {
+      const persistedInvoices = await repos.invoices.listByCompany(resolvedId);
+      for (const inv of persistedInvoices) {
+        if (inv.status === 'VOIDED' || !matchesPeriod(inv.issueDate, period)) continue;
+        const rate = new Decimal(inv.exchangeRate ?? '1');
+        const sign = inv.documentType === 'E34' || inv.documentType === 'B04' ? -1 : 1;
 
-      taxable18 = taxable18.plus(new Decimal(inv.taxableBase18).times(rate).times(sign));
-      taxable16 = taxable16.plus(new Decimal(inv.taxableBase16).times(rate).times(sign));
-      exemptOps = exemptOps.plus(new Decimal(inv.exemptAmount).times(rate).times(sign));
-      itbisCollected = itbisCollected.plus(new Decimal(inv.taxTotal).times(rate).times(sign));
+        for (const line of inv.lines ?? []) {
+          const lineBase = new Decimal(line.taxableAmount ?? '0').times(rate).times(sign);
+          if (line.taxCategory === 'STANDARD') {
+            taxable18 = taxable18.plus(lineBase);
+          } else if (line.taxCategory === 'REDUCED') {
+            taxable16 = taxable16.plus(lineBase);
+          } else {
+            exemptOps = exemptOps.plus(lineBase);
+          }
+        }
+        itbisCollected = itbisCollected.plus(new Decimal(inv.taxTotal ?? '0').times(rate).times(sign));
+      }
+    } else {
+      for (const inv of this.phase1Store.invoices.values()) {
+        if (inv.companyId !== companyId && inv.companyId !== resolvedId) continue;
+        if (inv.status === 'VOIDED' || !matchesPeriod(inv.issueDate, period)) continue;
+        const rate = new Decimal(inv.exchangeRate);
+        const sign = inv.documentType === 'E34' ? -1 : 1;
+
+        taxable18 = taxable18.plus(new Decimal(inv.taxableBase18).times(rate).times(sign));
+        taxable16 = taxable16.plus(new Decimal(inv.taxableBase16).times(rate).times(sign));
+        exemptOps = exemptOps.plus(new Decimal(inv.exemptAmount).times(rate).times(sign));
+        itbisCollected = itbisCollected.plus(new Decimal(inv.taxTotal).times(rate).times(sign));
+      }
     }
 
-    const r606 = await this.getReport606(companyId, period);
+    const r606 = await this.getReport606(resolvedId, period);
     const r609 = this.getReport609(companyId, period);
 
     const it1 = buildIt1DraftSummary({
@@ -422,6 +510,29 @@ export class FiscalReportsService {
       it1,
       ir17,
     };
+  }
+
+  private async resolveCompanyInfo(
+    companyId: string,
+    explicitTaxId?: string,
+  ): Promise<{ companyId: string; rnc: string }> {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return { companyId, rnc: this.resolveCompanyTaxId(explicitTaxId) };
+    }
+    const resolvedId = await this.database.resolveCompanyId(companyId);
+    if (explicitTaxId && explicitTaxId.trim().length > 0) {
+      return { companyId: resolvedId, rnc: explicitTaxId.trim() };
+    }
+    try {
+      const company = await repos.companies.findById(resolvedId);
+      if (company?.taxId) {
+        return { companyId: resolvedId, rnc: company.taxId };
+      }
+    } catch {
+      // Fallback below if lookup fails
+    }
+    return { companyId: resolvedId, rnc: this.resolveCompanyTaxId(explicitTaxId) };
   }
 
   private validateReportQuery(companyId: string, period: string) {

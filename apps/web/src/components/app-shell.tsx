@@ -472,6 +472,26 @@ function SidebarNav({
   );
 }
 
+function HeaderTitle({ fallback }: { fallback: string }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentTab = searchParams.get('tab');
+
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      if (isNavItemActive(item, pathname, currentTab)) {
+        return (
+          <span className="truncate text-sm font-semibold text-slate-800">
+            {group.title === 'Principal' ? item.label : `${group.title} · ${item.label}`}
+          </span>
+        );
+      }
+    }
+  }
+
+  return <span className="truncate text-sm font-semibold text-slate-800">{fallback}</span>;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { session, logout } = useAuthSession();
@@ -603,7 +623,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <NavIcon name="menu" />
             </button>
-            <span className="truncate text-sm font-semibold text-slate-800">{currentTitle}</span>
+            <Suspense fallback={<span className="truncate text-sm font-semibold text-slate-800">{currentTitle}</span>}>
+              <HeaderTitle fallback={currentTitle} />
+            </Suspense>
           </div>
 
           <div className="flex items-center gap-2">

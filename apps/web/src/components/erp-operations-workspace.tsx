@@ -3,10 +3,26 @@
 import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
+import { useAuthSession } from './auth-gate';
 import { QueryTabSync } from './query-tab-sync';
 
 type OperationsTab = 'inventory' | 'payments' | 'dgii';
 const VALID_OPERATIONS_TABS: readonly OperationsTab[] = ['inventory', 'payments', 'dgii'];
+
+const OPERATIONS_META: Record<OperationsTab, { title: string; subtitle: string }> = {
+  inventory: {
+    title: 'Existencias y almacenes',
+    subtitle: 'Almacenes, existencias en tiempo real y Kárdex inmutable.',
+  },
+  payments: {
+    title: 'Tesorería y pagos',
+    subtitle: 'Cuentas bancarias, caja chica y registro de cobros y pagos.',
+  },
+  dgii: {
+    title: 'Reportes fiscales DGII (606–609)',
+    subtitle: 'Generación y descarga TXT de los formatos 606, 607, 608 y 609 desde datos reales.',
+  },
+};
 
 interface WarehouseRecord {
   id: string;
@@ -70,6 +86,9 @@ interface DgiiReportResponse {
   period?: string;
   filename?: string;
   recordCount?: number;
+  excludedEcfCount?: number;
+  headerLine?: string;
+  txtContent?: string;
   content?: string;
   lines?: string[];
   totals?: Record<string, string | number>;
@@ -83,6 +102,8 @@ function defaultPeriod(): string {
 }
 
 export function ErpOperationsWorkspace() {
+  const { companyId } = useAuthSession();
+  const resolvedCompanyId = companyId || 'default-company';
   const [tab, setTab] = useState<OperationsTab>('inventory');
   const [warehouses, setWarehouses] = useState<WarehouseRecord[]>([]);
   const [items, setItems] = useState<ItemOption[]>([]);
@@ -268,26 +289,35 @@ export function ErpOperationsWorkspace() {
     }
   };
 
-  const handleGenerateReport = async () => {
+  const handleGenerateReport = useCallback(async (type = reportType, targetPeriod = period) => {
+    if (targetPeriod.length !== 6) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setReportLoading(true);
     try {
-      const extra = reportType === '607' ? '&includeEcf=true' : '';
+      const extra = type === '607' ? '&includeEcf=true' : '';
       const data = await apiGet<DgiiReportResponse>(
-        `/v1/fiscal/reports/${reportType}?companyId=default-company&period=${encodeURIComponent(period)}${extra}`,
+        `/v1/fiscal/reports/${type}?companyId=${encodeURIComponent(resolvedCompanyId)}&period=${encodeURIComponent(targetPeriod)}${extra}`,
       );
       setReportResult(data);
     } catch (err) {
+      setReportResult(null);
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo generar el reporte DGII.');
     } finally {
       setReportLoading(false);
     }
-  };
+  }, [reportType, period, resolvedCompanyId]);
+
+  useEffect(() => {
+    if (tab === 'dgii' && period.length === 6) {
+      void handleGenerateReport(reportType, period);
+    }
+  }, [tab, reportType, period, handleGenerateReport]);
 
   const downloadReportTxt = () => {
     if (!reportResult) return;
     const text =
+      reportResult.txtContent ??
       reportResult.content ??
       (Array.isArray(reportResult.lines) ? reportResult.lines.join('\n') : JSON.stringify(reportResult, null, 2));
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -304,55 +334,20 @@ export function ErpOperationsWorkspace() {
 
   return (
     <Card
-      title="Operación en Vivo: Inventarios, Tesorería y Formatos DGII"
-      subtitle="Almacenes, existencias, Kárdex inmutable, cuentas bancarias/pagos y exportación TXT 606/607/608/609."
+      title={OPERATIONS_META[tab].title}
+      subtitle={OPERATIONS_META[tab].subtitle}
     >
       <Suspense fallback={null}>
         <QueryTabSync validTabs={VALID_OPERATIONS_TABS} onSelectTab={setTab} />
       </Suspense>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('inventory')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'inventory'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Almacenes y Kárdex ({warehouses.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('payments')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'payments'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Tesorería y Pagos ({payments.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('dgii')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'dgii'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Reportes DGII (606–609)
-          </button>
-        </div>
+      <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={() => void loadAll()}
-          disabled={loading}
+          onClick={() => (tab === 'dgii' ? void handleGenerateReport() : void loadAll())}
+          disabled={tab === 'dgii' ? reportLoading : loading}
           className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
-          {loading ? 'Cargando...' : 'Refrescar'}
+          {(tab === 'dgii' ? reportLoading : loading) ? 'Cargando...' : 'Refrescar'}
         </button>
       </div>
 
@@ -778,21 +773,56 @@ export function ErpOperationsWorkspace() {
           </div>
 
           {reportResult && (
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="success">Formato {reportType}</Badge>
                 <span className="text-slate-600">
                   Registros: <strong>{reportResult.recordCount ?? 0}</strong>
                 </span>
+                {typeof reportResult.excludedEcfCount === 'number' && reportResult.excludedEcfCount > 0 && (
+                  <span className="text-amber-700">
+                    e-CF excluidos: <strong>{reportResult.excludedEcfCount}</strong>
+                  </span>
+                )}
                 {reportResult.filename && (
                   <span className="font-mono text-slate-500">{reportResult.filename}</span>
                 )}
               </div>
+              {reportResult.totals && Object.keys(reportResult.totals).length > 0 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {Object.entries(reportResult.totals).map(([key, value]) => (
+                    <div key={key} className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                      <div className="text-[10px] text-slate-500">
+                        {{
+                          servicesTotal: 'Servicios',
+                          goodsTotal: 'Bienes',
+                          billedTotal: 'Total facturado',
+                          invoicedTotal: 'Total facturado',
+                          itbisBilledTotal: 'ITBIS facturado',
+                          itbisRetainedTotal: 'ITBIS retenido',
+                          itbisCarriedToCostTotal: 'ITBIS al costo',
+                          itbisToAdvanceTotal: 'ITBIS por adelantar',
+                          isrRetainedTotal: 'ISR retenido',
+                          grossAmountDop: 'Monto bruto (RD$)',
+                          isrRetainedDop: 'ISR retenido (RD$)',
+                        }[key] ?? key}
+                      </div>
+                      <div className="font-mono font-semibold text-slate-900">RD${String(value)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(reportResult.recordCount ?? 0) === 0 && (
+                <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  No se encontraron documentos para el formato {reportType} en el período {period}. Verifica que existan facturas o compras emitidas en ese mes (YYYYMM).
+                </p>
+              )}
               <pre className="max-h-60 overflow-auto rounded bg-slate-900 p-3 font-mono text-[11px] text-emerald-300">
-                {reportResult.content ??
-                  (Array.isArray(reportResult.lines)
+                {reportResult.txtContent ??
+                  reportResult.content ??
+                  (Array.isArray(reportResult.lines) && reportResult.lines.length > 0
                     ? reportResult.lines.join('\n')
-                    : JSON.stringify(reportResult, null, 2))}
+                    : reportResult.headerLine ?? JSON.stringify(reportResult, null, 2))}
               </pre>
             </div>
           )}
