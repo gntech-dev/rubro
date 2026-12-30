@@ -29,6 +29,10 @@ La [API](api-reference.md) calcula importes por línea sin modificar caja, inven
 
 [Guía](deployment.md) y [prueba de integración](../scripts/test-update.sh) con Git, Compose y PostgreSQL. Se simulan las aplicaciones y el comando de migración. La validación en la VM queda pendiente.
 
+## RNC-01 · Cierre del padrón
+
+[Prueba de regresión](../apps/api/test/rnc-sync.test.ts) con ZIP local, descompresor real y escritura simulada con demora. Cubre finalización, segunda ejecución y ZIP corrupto. Pendiente de confirmar con la descarga de la VM.
+
 ## Límites del corte
 
 - La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

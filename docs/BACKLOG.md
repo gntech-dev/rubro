@@ -13,6 +13,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | POS-07 | P1 | Pendiente | Integración fiscal. Vincular venta y comprobante, evitar dobles secuencias, probar rechazo y reintento en entorno de pruebas. Aplicar las reglas de contribución fiscal. |
 | POS-08 | P2 | Pendiente | Validar impresoras y lectores físicos. Documentar modelos, anchos, acentos, corte de papel y reimpresión. |
 | POS-09 | P2 | Pendiente | Operación sin conexión. Sincronizar dos terminales sin duplicar cobros ni asientos y resolver conflictos de inventario. |
+| RNC-01 | P1 | Hecha | Finalizar la sincronización ZIP aunque el descompresor termine durante la última escritura. |
 | OPS-01 | P0 | Pendiente | Validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos. Conservar evidencia privada si se descubre un problema sensible. |
 | OPS-02 | P1 | Hecha | Actualización manual con un comando, respaldo, migraciones y comprobación de servicios. |
 | INV-01 | P0 | Pendiente | Persistir transferencias entre almacenes. Tras un reinicio ambos saldos y movimientos deben cuadrar, incluso ante un error parcial. |

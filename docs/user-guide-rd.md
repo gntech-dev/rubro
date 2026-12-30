@@ -128,3 +128,7 @@ Para vender, inicia sesión con un rol de caja, administración o propietario. L
 6. Termina o vacía el carrito, pulsa **Cerrar caja** y registra el efectivo contado. La diferencia compara el conteo con el fondo inicial más las ventas en efectivo.
 
 Las ventas de productos generan salidas por almacén en el Kárdex. Los servicios no consumen existencias. Si se rechaza una venta por cambios de precio o disponibilidad, actualiza el catálogo y revisa el carrito.
+
+### Sincronización del padrón RNC
+
+En Cumplimiento Fiscal y DGII, pulsa **Refrescar estado** y espera **Última sync OK**. Los contadores por sí solos no confirman el cierre. Si la API se reinició, la pantalla pierde el estado anterior. Los lotes confirmados en PostgreSQL permanecen. Tras actualizar una instalación bloqueada, inicia una sincronización nueva para verificar el proceso completo.

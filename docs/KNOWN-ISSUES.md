@@ -4,6 +4,7 @@ Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresp
 
 | Área | Evidencia y efecto | Acción |
 | --- | --- | --- |
+| Padrón RNC | El estado del trabajo vive en la API y se pierde al reiniciar. Los lotes confirmados en PostgreSQL se conservan. | Tras una interrupción, repetir la sincronización y verificar el estado final. |
 | Inventario | [transferStock](../apps/api/src/modules/inventory/inventory.service.ts) usa el almacén de datos en memoria para transferencias. La prueba de recepción y venta no demuestra persistencia de traslados. | INV-01. Conciliar saldos antes de confiar en traslados históricos. |
 | Caja | El flujo de catálogo con identificadores descuenta existencias. El contrato anterior de líneas libres sigue disponible y no produce salidas. | Usar el [contrato de catálogo](api-reference.md) para ventas con inventario. |
 | Cobros | La clave de reintento y la solicitud pendiente se conservan en el navegador. Borrar los datos locales puede impedir la recuperación. La caja requiere conexión. | Una pestaña por caja. Conciliar antes de repetir un cobro incierto. POS-09. |
