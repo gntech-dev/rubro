@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../identity/rbac.decorator';
 import { RbacGuard } from '../identity/rbac.guard';
@@ -20,6 +30,23 @@ export class DgiiRncRegistryController {
     return this.registry.getStats();
   }
 
+  @Get('sync-status')
+  @RequirePermission('customers:read')
+  @ApiOperation({ summary: 'Consulta el progreso de la sincronización remota del padrón DGII' })
+  syncStatus() {
+    return this.registry.getSyncStatus();
+  }
+
+  @Post('sync')
+  @HttpCode(202)
+  @RequirePermission('fiscal:configure')
+  @ApiOperation({
+    summary: 'Descarga e importa en segundo plano el padrón DGII (.zip, .txt o .csv) desde una URL',
+  })
+  sync(@Body() body: unknown) {
+    return this.registry.startRemoteSync(body);
+  }
+
   @Get()
   @RequirePermission('customers:read')
   @ApiOperation({ summary: 'Busca contribuyentes por razón social en el padrón DGII local' })
@@ -36,7 +63,7 @@ export class DgiiRncRegistryController {
 
   @Post('import')
   @RequirePermission('fiscal:configure')
-  @ApiOperation({ summary: 'Importa el padrón diario DGII en formato TXT (|) o CSV' })
+  @ApiOperation({ summary: 'Importa lotes o contenido TXT (|) / CSV del padrón diario DGII' })
   importRegistry(@Body() body: unknown) {
     return this.registry.importContent(body);
   }
