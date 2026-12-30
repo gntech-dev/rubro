@@ -4,6 +4,7 @@ import { AuthPanel } from '../components/auth-panel';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
 import { ErpBackofficeWorkspace } from '../components/erp-backoffice-workspace';
 import { ErpCoreWorkspace } from '../components/erp-core-workspace';
+import { ErpOperationsWorkspace } from '../components/erp-operations-workspace';
 import { FiscalSequenceManager } from '../components/fiscal-sequence-manager';
 import { KardexAndMatchPreview } from '../components/kardex-and-match-preview';
 import { PayrollAndBenefitsPreview } from '../components/payroll-and-benefits-preview';
@@ -16,11 +17,11 @@ const MODULES = [
   { key: 'fiscal-compliance', name: 'Cumplimiento DGII (e-CF / 606-609)', status: 'Web en vivo' },
   { key: 'customers', name: 'Clientes (RNC / Cédula)', status: 'Web en vivo' },
   { key: 'sales', name: 'Ventas, Cotizaciones y e-CF', status: 'Web en vivo' },
-  { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'API Activa' },
+  { key: 'inventory', name: 'Inventarios y Kárdex Inmutable', status: 'Web en vivo' },
   { key: 'suppliers', name: 'Proveedores y Retenciones', status: 'Web en vivo' },
   { key: 'purchasing', name: 'Órdenes de Compra y Cotejo 3 Vías', status: 'API Activa' },
   { key: 'hr-payroll', name: 'Empleados y Nómina TSS / ISR', status: 'Web en vivo' },
-  { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'API Activa' },
+  { key: 'payments', name: 'Pagos, CxC/CxP y Bancos', status: 'Web en vivo' },
   { key: 'accounting-lite', name: 'Contabilidad Automática RD', status: 'Web en vivo' },
 ] as const;
 
@@ -56,6 +57,7 @@ export default function HomePage() {
         <FiscalSequenceManager />
         <ErpCoreWorkspace />
         <ErpBackofficeWorkspace />
+        <ErpOperationsWorkspace />
       </section>
 
       <section className="mb-8 space-y-6">
