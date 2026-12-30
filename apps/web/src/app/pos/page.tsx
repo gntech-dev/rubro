@@ -1,0 +1,288 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useAuthSession } from '../../components/auth-gate';
+import { apiGet, apiPost, ApiRequestError } from '../../lib/api';
+import './pos.css';
+
+type Item = {
+  id: string; name: string; sku: string; barcode?: string; itemType: 'PRODUCT' | 'SERVICE';
+  taxCategory: 'STANDARD' | 'REDUCED' | 'EXEMPT' | 'ZERO'; unitPrice: string;
+  priceIncludesTax: boolean; isActive: boolean;
+};
+type Warehouse = { id: string; name: string; isActive: boolean; isDefault: boolean };
+type Balance = { itemId: string; warehouseId: string; quantityOnHand: string };
+type Shift = { id: string; registerCode: string; expectedCashDop: string; differenceDop?: string };
+type Ticket = { receiptNumber: string; ticket58mm: string; ticket80mm: string; changeAmount: string };
+type Pending = { key: string; body: Record<string, unknown> };
+type Panel = 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
+const base = '/v1/accounting/pos/';
+const payments = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia' };
+const format = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (cents: number) => 'RD$' + format.format(cents / 100);
+const cents = (value: string) => Math.round(Number(value) * 100);
+const rate = (item: Item) => ({ STANDARD: 18, REDUCED: 16, EXEMPT: 0, ZERO: 0 })[item.taxCategory];
+const tidy = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function price(item: Item, qty: number) {
+  const amount = Math.round(Math.round(Number(item.unitPrice) * 10000) * qty / 100);
+  const net = item.priceIncludesTax ? Math.round(amount * 100 / (100 + rate(item))) : amount;
+  const tax = item.priceIncludesTax ? amount - net : Math.round(net * rate(item) / 100);
+  return { net, tax, total: net + tax };
+}
+
+export default function PointOfSale() {
+  const { session, companyId } = useAuthSession();
+  const allowed = ['OWNER', 'ADMIN', 'CASHIER'].includes(session?.role ?? '');
+  const storage = 'rubro.pos.' + companyId + '.' + session?.user.id;
+  const [register, setRegister] = useState('CAJA-01');
+  const [shift, setShift] = useState<Shift | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [warehouse, setWarehouse] = useState('');
+  const [balances, setBalances] = useState<Balance[]>([]);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('Todos');
+  const [method, setMethod] = useState<keyof typeof payments>('CASH');
+  const [amount, setAmount] = useState('');
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [receipt, setReceipt] = useState<Ticket | null>(null);
+  const [number, setNumber] = useState('');
+  const [wide, setWide] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(true);
+  const lock = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const stock = new Map(balances.filter(b => b.warehouseId === warehouse).map(b => [b.itemId, Number(b.quantityOnHand)]));
+  const available = (item: Item) => item.itemType === 'SERVICE' ? Infinity : stock.get(item.id) ?? 0;
+  const lines = items.filter(i => cart[i.id]).map(item => {
+    const qty = cart[item.id]!;
+    return { item, qty, ...price(item, qty) };
+  });
+  const count = lines.reduce((n, l) => n + l.qty, 0);
+  const total = lines.reduce((n, l) => n + l.total, 0);
+  const tax = lines.reduce((n, l) => n + l.tax, 0);
+  const visible = items.filter(i =>
+    (category === 'Todos' || (category === 'Servicios' ? i.itemType === 'SERVICE' : i.itemType === 'PRODUCT')) &&
+    tidy([i.name, i.sku, i.barcode].join(' ')).includes(tidy(query)));
+  const difference = cents(amount) - (panel === 'close' ? cents(shift?.expectedCashDop ?? '0') : total);
+
+  async function run(task: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try { await task(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la operación.'); }
+    finally { lock.current = false; setBusy(false); }
+  }
+
+  async function reload(code: string) {
+    const suffix = '?companyId=' + encodeURIComponent(companyId);
+    const [products, locations, quantities, active] = await Promise.all([
+      apiGet<Item[]>('/v1/items' + suffix),
+      apiGet<Warehouse[]>('/v1/inventory/warehouses' + suffix),
+      apiGet<Balance[]>('/v1/inventory/balances' + suffix),
+      apiGet<Shift>(base + 'sessions/active?registerCode=' + encodeURIComponent(code))
+        .catch(e => { if (e instanceof ApiRequestError && e.status === 404) return null; throw e; }),
+    ]);
+    setItems(products.filter(i => i.isActive));
+    const activeWh = locations.filter(w => w.isActive);
+    setWarehouses(activeWh);
+    setWarehouse(old => activeWh.some(w => w.id === old) ? old :
+      (activeWh.find(w => w.isDefault) ?? activeWh[0])?.id ?? '');
+    setBalances(quantities);
+    setShift(active);
+    return active;
+  }
+
+  useEffect(() => {
+    if (!allowed) return;
+    void run(async () => {
+      const code = localStorage.getItem(storage + '.register') || 'CAJA-01';
+      setRegister(code);
+      const saved = localStorage.getItem(storage + '.pending');
+      if (saved) setPending(JSON.parse(saved));
+      await reload(code);
+    });
+  }, [storage, allowed]);
+
+  useEffect(() => {
+    if (panel && !dialog.current?.open) dialog.current?.showModal();
+    else if (panel) return;
+    else { dialog.current?.close(); search.current?.focus(); }
+  }, [panel]);
+
+  function show(next: Panel | null) {
+    setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setPanel(next);
+  }
+  function change(item: Item, delta: number) {
+    if (!shift || pending || busy) return;
+    const qty = (cart[item.id] ?? 0) + delta;
+    if (qty > available(item)) { setError('No hay más unidades disponibles.'); return; }
+    setCart({ ...cart, [item.id]: Math.max(0, qty) });
+    setQuery(''); setError(''); setNotice(''); search.current?.focus();
+  }
+  function scan() {
+    const exact = items.filter(i => [i.sku, i.barcode].some(c => c && tidy(c) === tidy(query)));
+    const match = exact.length === 1 ? exact[0] : !exact.length && visible.length === 1 ? visible[0] : null;
+    if (!match || !query.trim()) { setError('Selecciona un artículo o escanea un código único.'); return; }
+    change(match, 1);
+  }
+  async function charge(order: Pending) {
+    const saved = localStorage.getItem(storage + '.pending');
+    if (saved && JSON.parse(saved).key !== order.key) {
+      setPending(JSON.parse(saved)); setPanel(null);
+      throw new Error('Ya existe un cobro pendiente en este navegador.');
+    }
+    localStorage.setItem(storage + '.pending', JSON.stringify(order));
+    setPending(order);
+    let ticket: Ticket;
+    try {
+      ticket = await apiPost<Ticket>(base + 'checkout', order.body, order.key);
+    } catch (e) {
+      if (e instanceof ApiRequestError && [400, 404, 409, 422].includes(e.status)) {
+        localStorage.removeItem(storage + '.pending'); setPending(null);
+      } else setPanel(null);
+      throw e;
+    }
+    localStorage.removeItem(storage + '.pending');
+    setPending(null); setReceipt(ticket); setNumber(ticket.receiptNumber); setCart({});
+    setPanel('ticket');
+    await reload(shift?.registerCode ?? register);
+  }
+  async function submit() {
+    if (panel === 'open') {
+      if (!register.trim()) throw new Error('Indica un código de caja.');
+      const code = register.trim().toUpperCase();
+      localStorage.setItem(storage + '.register', code);
+      setRegister(code);
+      const active = await reload(code);
+      setShift(active ?? await apiPost<Shift>(base + 'sessions/open', {
+        companyId, registerCode: code, cashierName: session!.user.name, openingCashDop: amount,
+      }));
+      setPanel(null); setNotice(active ? 'Turno recuperado.' : 'Caja abierta.');
+    } else if (panel === 'pay' && shift && !pending) {
+      const body = {
+        companyId, sessionId: shift.id, warehouseId: warehouse || undefined, paymentMethod: method,
+        amountTendered: method === 'CASH' ? amount : (total / 100).toFixed(2),
+        items: lines.map(({ item: i, qty }) => ({
+          itemId: i.id, sku: i.sku, name: i.name, quantity: String(qty),
+          unitPrice: i.unitPrice, taxRatePercent: String(rate(i)), priceIncludesTax: i.priceIncludesTax,
+        })),
+      };
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+      await charge({ body, key });
+    } else if (panel === 'close' && shift) {
+      const closed = await apiPost<Shift>(base + 'sessions/' + shift.id + '/close', { countedCashDop: amount });
+      setShift(null); setPanel(null);
+      setNotice('Caja cerrada · Diferencia ' + money(cents(closed.differenceDop!)));
+    } else if (panel === 'reprint') {
+      setReceipt(await apiGet<Ticket>(base + 'receipts/' + encodeURIComponent(number.trim().toUpperCase())));
+      setPanel('ticket');
+    }
+  }
+  if (!allowed) return <p>Tu rol no tiene permiso para operar la caja.</p>;
+  return <div ref={screen} className="pos">
+    <header className="flex flex-wrap items-center gap-2">
+      <div className="mr-auto"><h1 className="text-xl font-bold tracking-tight">Punto de venta</h1>
+        <p className="text-xs text-slate-500">{session?.user.name} · {shift ? shift.registerCode + ' · Turno abierto' : 'Sin turno abierto'}</p>
+      </div>
+      <button onClick={() => show('reprint')} disabled={busy}>Tickets</button>
+      <button disabled={busy || !!pending || !!count} onClick={() => show(shift ? 'close' : 'open')}
+        className={shift ? '' : 'primary'}>{shift ? 'Cerrar caja' : 'Abrir caja'}</button>
+      <button title="Pantalla completa" aria-label="Pantalla completa" onClick={() => void run(async () => {
+        if (document.fullscreenElement) await document.exitFullscreen(); else await screen.current?.requestFullscreen();
+      })}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 3H3v5m9-5h5v5M3 12v5h5m9-5v5h-5"/></svg></button>
+    </header>
+    {notice && <p role="status" className="mt-3 text-emerald-800">{notice}</p>}
+    {!panel && error && <p role="alert">{error}</p>}
+    {pending && <div className="my-4 rounded-xl bg-amber-50 p-4">Hay un cobro sin confirmar. Recupera el resultado antes de continuar. <button disabled={busy} onClick={() => void run(() => charge(pending))}>Recuperar cobro</button></div>}
+    <div className="pos-layout">
+      <section className="min-w-0">
+        <div className="flex gap-2">
+          <input type="search" ref={search} placeholder="Artículo, SKU o código" aria-label="Buscar artículo"
+            value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') scan(); }}/>
+          <button disabled={busy || !!pending} onClick={() => void run(async () => { await reload(shift?.registerCode ?? register); })}>Actualizar</button>
+        </div>
+        <div className="my-4 flex flex-wrap items-center gap-1.5">
+          {['Todos','Productos','Servicios'].map(c => <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
+          <select aria-label="Almacén" className="ml-auto max-w-full" disabled={!!count || busy || !!pending} value={warehouse} onChange={e => setWarehouse(e.target.value)}>
+            {!warehouses.length && <option value="">Sin almacén</option>}
+            {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
+        </div>
+        <div className="pos-grid">
+          {visible.map(i => {
+            const left = available(i) - (cart[i.id] ?? 0);
+            return <button className="product" key={i.id} disabled={busy || !!pending || !shift || left < 1} onClick={() => change(i, 1)}>
+              <span className="flex w-full items-center justify-between gap-2 text-xs font-normal text-slate-500"><span className="truncate">{i.sku}</span>
+                <span className={left < 1 ? 'text-amber-700' : 'text-emerald-700'}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? 'Agotado' : left + ' disp.'}</span>
+              </span>
+              <strong className="my-3 break-words text-base leading-snug">{i.name}</strong>
+              <span className="mt-auto flex w-full items-center justify-between text-base">{money(price(i, 1).total)}<span className="plus">+</span></span>
+            </button>;
+          })}
+        </div>
+        {!visible.length && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">{busy ? 'Cargando catálogo…' : items.length ? 'No hay coincidencias.' : 'Crea artículos en Ventas y Clientes para empezar.'}</p>}
+      </section>
+      <aside className="pos-cart">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <h2>Venta actual · {count}</h2><button disabled={!count || !!pending} onClick={() => setCart({})}>Vaciar</button>
+        </div>
+        {!lines.length && <div className="py-12 text-center text-slate-500">
+          <svg className="mx-auto mb-3 text-slate-400" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
+          {shift ? 'Selecciona o escanea un artículo.' : 'Abre una caja para empezar a vender.'}</div>}
+        {lines.map(({item:i,qty,total:t}) => <div key={i.id} className="border-b border-slate-100 py-4">
+          <div className="flex justify-between gap-2 font-semibold"><span className="min-w-0 break-words">{i.name}</span>{money(t)}</div>
+          <div className="mt-2 flex items-center gap-3"><button aria-label={'Restar ' + i.name} disabled={!!pending} onClick={() => change(i,-1)}>−</button>
+            {qty}<button aria-label={'Sumar ' + i.name} disabled={!!pending || qty >= available(i)} onClick={() => change(i,1)}>+</button>
+            <span className="ml-auto text-xs text-slate-500">{rate(i)}% ITBIS</span></div>
+        </div>)}
+        <div className="mt-5 space-y-2 text-slate-600">
+          <div className="flex justify-between">Subtotal<span>{money(total-tax)}</span></div>
+          <div className="flex justify-between">ITBIS<span>{money(tax)}</span></div>
+          <div className="flex justify-between py-2 text-xl font-bold text-slate-950">Total<span>{money(total)}</span></div>
+        </div>
+        <button className="primary w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>Cobrar</button>
+        <p className="mt-3 text-center text-xs text-slate-500">Ticket interno · Sin valor fiscal</p>
+      </aside>
+    </div>
+    <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>
+      <form onSubmit={e => { e.preventDefault(); void run(submit); }} className="space-y-4">
+        <header className="flex items-center justify-between"><h2>{panel && ({open:'Abrir caja',close:'Arqueo de caja',pay:'Cobrar venta',ticket:receipt?.receiptNumber,reprint:'Reimprimir ticket'})[panel]}</h2>
+          <button type="button" aria-label="Cerrar ventana" disabled={busy} onClick={() => show(null)}>×</button></header>
+        {panel === 'open' && <label>Código de caja<input required maxLength={32} value={register} onChange={e => setRegister(e.target.value)}/></label>}
+        {panel === 'reprint' && <label>Número de ticket<input required placeholder="POS-000001" value={number} onChange={e => setNumber(e.target.value)}/></label>}
+        {panel === 'pay' && <>
+          <div className="text-3xl font-bold">{money(total)}</div>
+          <div className="flex flex-wrap gap-1">{(Object.keys(payments) as Array<keyof typeof payments>).map(m =>
+            <button key={m} type="button" aria-pressed={method===m} onClick={() => setMethod(m)}>{payments[m]}</button>)}</div>
+          {method !== 'CASH' && <p>Confirma el pago en tu banco o terminal antes de registrarlo aquí.</p>}
+        </>}
+        {panel === 'close' && <p>Efectivo esperado · {money(cents(shift?.expectedCashDop ?? '0'))}</p>}
+        {(panel === 'open' || panel === 'close' || (panel === 'pay' && method === 'CASH')) && <>
+          <label>{panel === 'open' ? 'Fondo inicial' : panel === 'close' ? 'Efectivo contado' : 'Efectivo recibido'} (RD$)
+            <input required type="number" inputMode="decimal" step="0.01" min={panel === 'pay' ? total/100 : 0} value={amount} placeholder="0.00" onChange={e => setAmount(e.target.value)}/></label>
+          {panel === 'pay' && <button type="button" onClick={() => setAmount((total/100).toFixed(2))}>Monto exacto</button>}
+          {panel !== 'open' && amount && <p className="text-lg font-semibold">{panel === 'close' ? 'Diferencia' : difference < 0 ? 'Falta' : 'Devuelta'} · {money(panel === 'close' ? difference : Math.abs(difference))}</p>}
+        </>}
+        {panel === 'ticket' && receipt && <>
+          <div className="flex gap-2">{[false,true].map(w => <button key={String(w)} type="button" aria-pressed={w===wide} onClick={() => setWide(w)}>{w?'80':'58'} mm</button>)}</div>
+          <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}SIN VALOR FISCAL</pre>
+          <button type="button" onClick={() => window.print()}>Imprimir</button>
+          <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
+        </>}
+        {error && <p role="alert">{error}</p>}
+        {panel && panel !== 'ticket' && <button type="submit" disabled={busy || !!pending && panel === 'pay'} className="primary w-full">
+          {busy ? 'Procesando…' : ({open:'Abrir o recuperar turno',pay:'Confirmar cobro',close:'Confirmar cierre',reprint:'Buscar ticket'})[panel]}</button>}
+      </form>
+    </dialog>
+  </div>;
+}

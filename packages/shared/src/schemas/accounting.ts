@@ -88,14 +88,17 @@ export const openCashRegisterSchema = z.object({
 });
 
 export const posCheckoutLineSchema = z.object({
+  itemId: z.string().uuid().optional(),
+  priceIncludesTax: z.boolean().optional(),
   sku: z.string().trim().max(64).optional(),
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
   quantity: z.string().regex(/^\d+(\.\d{1,4})?$/).default('1'),
   unitPrice: z.string().regex(/^\d+(\.\d{1,4})?$/),
   taxRatePercent: z.string().regex(/^\d+(\.\d{1,4})?$/).default('18'),
 });
 
 export const posCheckoutSchema = z.object({
+  warehouseId: z.string().uuid().optional(),
   companyId: z.string().min(1),
   sessionId: z.string().min(1),
   paymentMethod: z.enum(['CASH', 'CARD', 'TRANSFER']).default('CASH'),

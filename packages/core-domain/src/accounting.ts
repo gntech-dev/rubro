@@ -400,6 +400,7 @@ export interface ThermalTicketInput {
   grandTotal: string;
   tendered: string;
   change: string;
+  paymentMethod?: 'CASH' | 'CARD' | 'TRANSFER';
   width?: '58mm' | '80mm';
 }
 
@@ -435,7 +436,7 @@ export function formatThermalTicket(input: ThermalTicketInput): string {
     lr('SUBTOTAL', `RD$${Number(input.subtotal).toFixed(2)}`),
     lr('ITBIS', `RD$${Number(input.taxTotal).toFixed(2)}`),
     lr('TOTAL', `RD$${Number(input.grandTotal).toFixed(2)}`),
-    lr('EFECTIVO', `RD$${Number(input.tendered).toFixed(2)}`),
+    lr(({ CASH: 'EFECTIVO', CARD: 'TARJETA', TRANSFER: 'TRANSFERENCIA' })[input.paymentMethod ?? 'CASH'], `RD$${Number(input.tendered).toFixed(2)}`),
     lr('DEVUELTA', `RD$${Number(input.change).toFixed(2)}`),
     sep,
     center('Gracias por su compra'),

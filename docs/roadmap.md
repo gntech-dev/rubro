@@ -91,7 +91,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
   - Asientos contables automáticos de partida doble desde ventas, compras, pagos, inventarios y nómina.
   - Libro Diario, Mayor General, Balance de Comprobación y Estado de Resultados.
 - [x] API de apertura, cobro y arqueo con permiso `pos:operate`. Simulador web en `/simuladores`.
-- [ ] Caja operativa de Rubro POS. El simulador de la web aún no opera sobre la API de caja.
+- [x] Caja operativa conectada con la API en `/pos`. El simulador sigue separado.
 - [x] Extensibilidad regional:
   - Documentación y SDK guía para crear nuevos paquetes `packages/locale-<iso2>` sobre `packages/fiscal-engine`.
 
@@ -103,15 +103,15 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] Persistir turnos, tickets, cobros, asientos, arqueos y auditoría en PostgreSQL por empresa, terminal y usuario.
 - [x] Probar la recuperación tras reinicios, un solo turno por caja, acceso por cajero y reintentos con `Idempotency-Key`.
 - [ ] Vincular sucursales, procesar devoluciones y validar el aislamiento multiempresa.
-- [ ] Registrar un cobro, descontar inventario y contabilizar la venta en una sola transacción. Reintentar la misma petición debe devolver el mismo ticket sin duplicar cargos.
+- [x] Registrar un cobro de catálogo, descontar inventario y contabilizar la venta en una sola transacción. Reintentar la misma petición debe devolver el mismo ticket sin duplicar cargos.
 
 ### 2. Mostrador en `/pos`
 
-- [ ] Pantalla completa adaptable a teclado y táctil, catálogo con fotos y categorías, búsqueda por SKU y lector de barras.
-- [ ] Carrito, cantidades, cliente, ITBIS, descuentos autorizados y ventas suspendidas recuperables.
-- [ ] Apertura con fondo inicial, efectivo, tarjeta, transferencia, pagos mixtos y cálculo de devuelta.
-- [ ] NCF y e-CF integrados con el módulo fiscal, tickets ESC/POS de 58 y 80 mm y reimpresión sin repetir la venta.
-- [ ] Arqueo, diferencias por método de pago, cierre por cajero y auditoría de anulaciones y devoluciones.
+- [x] Pantalla completa, controles táctiles, búsqueda por nombre, SKU o lector de barras con Enter.
+- [x] Carrito, cantidades, ITBIS, apertura, cobro por efectivo, tarjeta o transferencia, devuelta y arqueo.
+- [x] Tickets de 58 y 80 mm, reimpresión desde el navegador y recuperación de cobros pendientes.
+- [ ] Fotos, categorías, selección de cliente, descuentos autorizados, ventas suspendidas y pagos mixtos.
+- [ ] NCF y e-CF desde la caja, impresión directa ESC/POS y conciliación por método de pago.
 
 ### 3. Operación sin conexión
 

@@ -1,6 +1,8 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { Money } from '@rubro/core-domain';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
+  inventoryLedger, inventoryLots, items, stockBalances, warehouses,
   auditLogs, chartOfAccounts, companies, journalEntries, journalEntryLines,
   posCashSessions as sessions, posReceipts as receipts,
 } from './schema/index.js';
@@ -21,6 +23,84 @@ function scope(companyId: string, actor?: string) {
 function ticket(row: typeof receipts.$inferSelect) {
   const { requestKey, requestHash, itemsJson, ...data } = row;
   return { ...data, items: itemsJson };
+}
+
+type CatalogCart = {
+  warehouseId?: string;
+  items: Array<{
+    itemId?: string; sku?: string; name: string; unitPrice: string; quantity: string;
+    taxRatePercent: string; priceIncludesTax?: boolean;
+  }>;
+};
+
+// Validate and lock every line before modifying stock. A rejected sale must leave no partial dispatch.
+async function dispatch(tx: Parameters<Parameters<RubroDatabase['transaction']>[0]>[0],
+  sale: Sale, cart: CatalogCart) {
+  const { companyId } = sale;
+  const { warehouseId } = cart;
+  const movements = [];
+  const seen = new Set<string>();
+  let cost = Money.zero();
+  if (warehouseId) {
+    const [warehouse] = await tx.select().from(warehouses).where(and(
+      eq(warehouses.companyId, companyId), eq(warehouses.id, warehouseId), eq(warehouses.isActive, true),
+    )).for('share');
+    if (!warehouse) return 'stock' as const;
+  }
+  for (const line of [...cart.items].sort((a, b) => a.itemId!.localeCompare(b.itemId!))) {
+    const itemId = line.itemId!;
+    if (seen.has(itemId)) return 'catalog' as const;
+    seen.add(itemId);
+    const [item] = await tx.select().from(items).where(and(
+      eq(items.companyId, companyId), eq(items.id, itemId), eq(items.isActive, true),
+    )).for('share');
+    if (!item || item.name !== line.name || item.sku !== line.sku ||
+        !Money.from(item.unitPrice).amount.eq(line.unitPrice) ||
+        item.priceIncludesTax !== !!line.priceIncludesTax ||
+        Number(line.taxRatePercent) !== ({ STANDARD: 18, REDUCED: 16, EXEMPT: 0, ZERO: 0 })[item.taxCategory]) {
+      return 'catalog' as const;
+    }
+    if (item.itemType === 'SERVICE') continue;
+    if (!warehouseId) return 'stock' as const;
+    const [balance] = await tx.select().from(stockBalances).where(and(
+      eq(stockBalances.companyId, companyId), eq(stockBalances.warehouseId, warehouseId),
+      eq(stockBalances.itemId, itemId),
+    )).for('update');
+    if (!balance) return 'stock' as const;
+    const remaining = Money.from(balance.quantityOnHand).amount.minus(line.quantity);
+    if (remaining.lt(0)) return 'stock' as const;
+    cost = cost.add(Money.from(balance.averageUnitCost).multiply(line.quantity));
+    movements.push({ balance, remaining, itemId, warehouseId, quantity: line.quantity });
+  }
+  for (const { balance, remaining, itemId, warehouseId, quantity } of movements) {
+    await tx.update(stockBalances).set({ quantityOnHand: remaining.toFixed(4), updatedAt: new Date() })
+      .where(eq(stockBalances.id, balance.id));
+    const lots = await tx.select().from(inventoryLots).where(and(
+      eq(inventoryLots.companyId, companyId), eq(inventoryLots.warehouseId, warehouseId),
+      eq(inventoryLots.itemId, itemId), gt(inventoryLots.remainingQuantity, '0'),
+    )).orderBy(inventoryLots.expirationDate, inventoryLots.createdAt, inventoryLots.id).for('update');
+    let pending = Money.from(quantity).amount;
+    const record = (qty: string, lotCode?: string) => tx.insert(inventoryLedger).values({
+      companyId, warehouseId, itemId, movementType: 'SALE_DISPATCH', quantityDelta: '-' + qty,
+      unitCostApplied: balance.averageUnitCost, balanceQuantityAfter: remaining.plus(pending).toFixed(4),
+      averageUnitCostAfter: balance.averageUnitCost, referenceType: 'POS', referenceId: sale.id, lotCode,
+    });
+    for (const lot of lots) {
+      if (pending.isZero()) break;
+      const available = Money.from(lot.remainingQuantity).amount;
+      const take = available.lt(pending) ? available : pending;
+      await tx.update(inventoryLots).set({ remainingQuantity: available.minus(take).toFixed(4) })
+        .where(eq(inventoryLots.id, lot.id));
+      pending = pending.minus(take);
+      await record(take.toFixed(4), lot.lotCode);
+    }
+    if (pending.gt(0)) {
+      const untracked = pending.toFixed(4);
+      pending = pending.minus(pending);
+      await record(untracked);
+    }
+  }
+  return cost.round(2);
 }
 
 export function posRepository(db: RubroDatabase) {
@@ -55,11 +135,12 @@ export function posRepository(db: RubroDatabase) {
     },
 
     checkout(sale: Sale, actor: string | undefined, lines: Line[],
-      render: (number: string) => { ticket58mm: string; ticket80mm: string }) {
+      render: (number: string, company: { legalName: string; taxId: string }) => { ticket58mm: string; ticket80mm: string },
+      cart?: CatalogCart) {
       return db.transaction(async tx => {
         const { companyId, sessionId, grandTotal, requestKey } = sale;
         // Serialize numbering and retries across terminals belonging to this company.
-        await tx.select({ id: companies.id }).from(companies).where(eq(companies.id, companyId)).for('update');
+        const [company] = await tx.select().from(companies).where(eq(companies.id, companyId)).for('update');
         const [session] = await tx.select().from(sessions)
           .where(and(scope(companyId, actor), eq(sessions.id, sessionId))).for('update');
         if (!session) return 'missing' as const;
@@ -72,6 +153,15 @@ export function posRepository(db: RubroDatabase) {
           }
         }
         if (session.status !== 'OPEN') return 'closed' as const;
+        const cost = cart ? await dispatch(tx, sale, cart) : Money.zero();
+        if (typeof cost === 'string') return cost;
+        const journalTotal = Money.from(grandTotal).add(cost).toFixedInternal();
+        if (cost.amount.gt(0)) {
+          lines.push(
+            { accountCode: '5101', debit: cost.toFixedInternal(), credit: '0', description: 'Costo de ventas POS' },
+            { accountCode: '1104', credit: cost.toFixedInternal(), debit: '0', description: 'Salida POS' },
+          );
+        }
         const [seq] = await tx.select({
           next: sql<string>`coalesce(max(substring(${receipts.receiptNumber} from '^POS-([0-9]+)$')::numeric),0)+1`,
         }).from(receipts).where(eq(receipts.companyId, companyId));
@@ -79,12 +169,12 @@ export function posRepository(db: RubroDatabase) {
         const [entry] = await tx.insert(journalEntries).values({
           companyId, entryNumber: 'AS-' + receiptNumber, sourceType: 'POS', referenceId: receiptNumber,
           description: 'Venta POS ' + receiptNumber, entryDate: sale.createdAt.toISOString().slice(0, 10),
-          totalDebit: grandTotal, totalCredit: grandTotal,
+          totalDebit: journalTotal, totalCredit: journalTotal,
         }).returning();
         const journalEntryId = entry!.id;
         await tx.insert(journalEntryLines).values(lines.map(line => ({ ...line, journalEntryId })));
         const [row] = await tx.insert(receipts).values({
-          ...sale, receiptNumber, journalEntryId, ...render(receiptNumber),
+          ...sale, receiptNumber, journalEntryId, ...render(receiptNumber, company!),
         }).returning();
         if (sale.paymentMethod === 'CASH') {
           await tx.update(sessions).set({
