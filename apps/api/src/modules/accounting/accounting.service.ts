@@ -680,16 +680,22 @@ export class AccountingService {
     }
     const render = (
       receiptNumber: string,
-      company?: { legalName: string; taxId: string },
+      company?: { legalName: string; taxId: string; address?: string | null; phone?: string | null },
       customer?: { legalName: string; taxId?: string | null },
+      meta?: { cashierName?: string; registerCode?: string; fiscalNumber?: string | null },
     ) => {
       const base = {
         paymentMethod: isMixed ? ('MIXED' as const) : d.paymentMethod,
         payments: normalizedPayments,
         companyName: company?.legalName ?? d.companyName,
+        companyAddress: company?.address ?? undefined,
+        companyPhone: company?.phone ?? undefined,
         rnc: company?.taxId ?? d.rnc,
+        fiscalNumber: meta?.fiscalNumber ?? undefined,
         receiptNumber,
         date: now,
+        cashierName: meta?.cashierName,
+        registerCode: meta?.registerCode,
         customerName: customer?.legalName,
         customerTaxId: customer?.taxId ?? undefined,
         discountTotal: discountTotal.toFixed(2),
@@ -779,7 +785,10 @@ export class AccountingService {
       companyId: d.companyId,
       receiptNumber,
       items: computedItems,
-      ...render(receiptNumber, undefined, customer),
+      ...render(receiptNumber, undefined, customer, {
+        cashierName: session.cashierName,
+        registerCode: session.registerCode,
+      }),
       journalEntryId: journalEntry.id,
       createdAt: now,
     };
