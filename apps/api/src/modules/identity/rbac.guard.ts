@@ -32,7 +32,7 @@ export class RbacGuard implements CanActivate {
 
     const request = context
       .switchToHttp()
-      .getRequest<{ headers?: Record<string, string | string[] | undefined> }>();
+      .getRequest<{ actorUserId?: string; headers?: Record<string, string | string[] | undefined> }>();
 
     const enforceAuth = process.env.RUBRO_ENFORCE_AUTH === 'true';
 
@@ -46,6 +46,7 @@ export class RbacGuard implements CanActivate {
             `El rol ${session.role} no tiene el permiso requerido (${requiredPermission}).`,
           );
         }
+        request.actorUserId = session.user.id;
         return true;
       }
     }

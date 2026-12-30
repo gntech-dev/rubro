@@ -21,6 +21,18 @@ describe('@rubro/api Phase 5 accounting-lite & lightweight POS end-to-end flow',
     }
   });
 
+  it('separates purchasing approval, purchasing writes and POS access from read permissions', async () => {
+    for (const [role, url] of [
+      ['ACCOUNTANT', '/v1/accounting/pos/sessions/open'],
+      ['ACCOUNTANT', '/v1/purchasing/orders'],
+      ['ACCOUNTANT', '/v1/purchasing/bills'],
+      ['WAREHOUSE', '/v1/purchasing/orders/test/approve'],
+    ] as const) {
+      const result = await app.inject({ method: 'POST', url, headers: { 'x-rubro-role': role } });
+      expect(result.statusCode).toBe(403);
+    }
+  });
+
   it('seeds DR chart of accounts, auto-posts modules, verifies reports, and runs full POS cash cycle', async () => {
     const companyId = 'cmp-p5';
 
@@ -107,6 +119,7 @@ describe('@rubro/api Phase 5 accounting-lite & lightweight POS end-to-end flow',
     // 4. Open POS cash register -> checkout -> close with cash count
     const openRes = await app.inject({
       method: 'POST',
+      headers: { 'x-rubro-role': 'CASHIER' },
       url: '/v1/accounting/pos/sessions/open',
       payload: {
         companyId,
@@ -120,6 +133,7 @@ describe('@rubro/api Phase 5 accounting-lite & lightweight POS end-to-end flow',
 
     const checkoutRes = await app.inject({
       method: 'POST',
+      headers: { 'x-rubro-role': 'CASHIER' },
       url: '/v1/accounting/pos/checkout',
       payload: {
         companyId,
@@ -138,6 +152,7 @@ describe('@rubro/api Phase 5 accounting-lite & lightweight POS end-to-end flow',
 
     const closeRes = await app.inject({
       method: 'POST',
+      headers: { 'x-rubro-role': 'CASHIER' },
       url: `/v1/accounting/pos/sessions/${session.id}/close`,
       payload: {
         countedCashDop: '5812.00',
