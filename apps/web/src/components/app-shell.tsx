@@ -1,18 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL, getHealthStatus, type ApiHealthResponse } from '../lib/api';
 import { useAuthSession } from './auth-gate';
 
 type IconName =
   | 'home'
   | 'sales'
+  | 'pos'
+  | 'users'
   | 'ops'
+  | 'warehouse'
+  | 'cart'
+  | 'wallet'
+  | 'book'
   | 'backoffice'
   | 'fiscal'
+  | 'shield'
+  | 'settings'
+  | 'building'
+  | 'key'
   | 'account'
   | 'sim'
   | 'menu'
@@ -40,9 +50,25 @@ function NavIcon({ name, className = 'h-4 w-4 shrink-0' }: { name: IconName; cla
     case 'sales':
       return (
         <svg {...props}>
-          <path d="M4 6h16v12H4z" />
-          <path d="M4 10h16" />
-          <path d="M8 14h3" />
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+          <path d="M8 13h8M8 17h5" />
+        </svg>
+      );
+    case 'pos':
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="12" rx="2" />
+          <path d="M7 20h10M9 16v4M15 16v4" />
+        </svg>
+      );
+    case 'users':
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       );
     case 'ops':
@@ -51,6 +77,37 @@ function NavIcon({ name, className = 'h-4 w-4 shrink-0' }: { name: IconName; cla
           <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
           <path d="M3.27 6.96L12 12l8.73-5.04" />
           <path d="M12 22V12" />
+        </svg>
+      );
+    case 'warehouse':
+      return (
+        <svg {...props}>
+          <path d="M3 21V9l9-5 9 5v12" />
+          <path d="M7 21v-7h10v7" />
+          <path d="M7 17h10" />
+        </svg>
+      );
+    case 'cart':
+      return (
+        <svg {...props}>
+          <circle cx="9" cy="20" r="1.5" />
+          <circle cx="17" cy="20" r="1.5" />
+          <path d="M3 4h2l2.4 10.5a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6" />
+        </svg>
+      );
+    case 'wallet':
+      return (
+        <svg {...props}>
+          <path d="M20 7H5a2 2 0 0 1 0-4h13" />
+          <path d="M3 5v14a2 2 0 0 0 2 2h15V7H5" />
+          <path d="M16 13h2" />
+        </svg>
+      );
+    case 'book':
+      return (
+        <svg {...props}>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
       );
     case 'backoffice':
@@ -68,6 +125,34 @@ function NavIcon({ name, className = 'h-4 w-4 shrink-0' }: { name: IconName; cla
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
           <path d="M14 2v6h6" />
           <path d="M9 15l2 2 4-4" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg {...props}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      );
+    case 'settings':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+    case 'building':
+      return (
+        <svg {...props}>
+          <rect x="4" y="3" width="16" height="18" rx="1" />
+          <path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6v6H9z" />
+        </svg>
+      );
+    case 'key':
+      return (
+        <svg {...props}>
+          <circle cx="8" cy="15" r="4" />
+          <path d="M11 12l9-9M16 7l3 3" />
         </svg>
       );
     case 'account':
@@ -109,35 +194,190 @@ function NavIcon({ name, className = 'h-4 w-4 shrink-0' }: { name: IconName; cla
 
 interface NavItem {
   href: string;
+  pathname: string;
+  tab?: string;
+  defaultTab?: boolean;
   label: string;
   icon: IconName;
   badge?: string;
+  roles?: readonly string[];
 }
 
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Principal',
-    items: [{ href: '/', label: 'Resumen', icon: 'home' }],
+    items: [{ href: '/', pathname: '/', label: 'Resumen', icon: 'home' }],
   },
   {
-    title: 'Operación ERP',
+    title: 'Ventas',
     items: [
-      { href: '/pos', label: 'Punto de venta', icon: 'sales' },
-      { href: '/productos', label: 'Productos', icon: 'ops' },
-      { href: '/ventas', label: 'Ventas y Clientes', icon: 'sales' },
-      { href: '/compras', label: 'Compras', icon: 'ops' },
-      { href: '/operaciones', label: 'Inventario y Pagos', icon: 'ops' },
-      { href: '/backoffice', label: 'Back-Office', icon: 'backoffice' },
-      { href: '/fiscal', label: 'Fiscal y DGII', icon: 'fiscal', badge: 'DGII' },
+      {
+        href: '/pos',
+        pathname: '/pos',
+        label: 'Punto de venta',
+        icon: 'pos',
+        roles: ['OWNER', 'ADMIN', 'CASHIER'],
+      },
+      {
+        href: '/ventas?tab=invoices',
+        pathname: '/ventas',
+        tab: 'invoices',
+        label: 'Facturación',
+        icon: 'sales',
+      },
+      {
+        href: '/ventas?tab=customers',
+        pathname: '/ventas',
+        tab: 'customers',
+        defaultTab: true,
+        label: 'Clientes',
+        icon: 'users',
+      },
     ],
   },
   {
-    title: 'Administración',
+    title: 'Inventario',
     items: [
-      { href: '/configuracion', label: 'Empresa y Usuarios', icon: 'account' },
-      { href: '/auditoria', label: 'Auditoría', icon: 'fiscal' },
-      { href: '/cuenta', label: 'Mi Cuenta', icon: 'account' },
-      { href: '/simuladores', label: 'Simuladores', icon: 'sim', badge: 'Demo' },
+      {
+        href: '/productos',
+        pathname: '/productos',
+        label: 'Productos y servicios',
+        icon: 'ops',
+      },
+      {
+        href: '/operaciones?tab=inventory',
+        pathname: '/operaciones',
+        tab: 'inventory',
+        defaultTab: true,
+        label: 'Existencias y almacenes',
+        icon: 'warehouse',
+      },
+    ],
+  },
+  {
+    title: 'Compras',
+    items: [
+      {
+        href: '/backoffice?tab=suppliers',
+        pathname: '/backoffice',
+        tab: 'suppliers',
+        defaultTab: true,
+        label: 'Proveedores',
+        icon: 'backoffice',
+      },
+      {
+        href: '/compras?tab=orders',
+        pathname: '/compras',
+        tab: 'orders',
+        defaultTab: true,
+        label: 'Órdenes de compra',
+        icon: 'cart',
+      },
+      {
+        href: '/compras?tab=bills',
+        pathname: '/compras',
+        tab: 'bills',
+        label: 'Facturas de proveedores',
+        icon: 'sales',
+      },
+    ],
+  },
+  {
+    title: 'Finanzas',
+    items: [
+      {
+        href: '/operaciones?tab=payments',
+        pathname: '/operaciones',
+        tab: 'payments',
+        label: 'Tesorería y pagos',
+        icon: 'wallet',
+      },
+      {
+        href: '/backoffice?tab=accounting',
+        pathname: '/backoffice',
+        tab: 'accounting',
+        label: 'Contabilidad',
+        icon: 'book',
+      },
+      {
+        href: '/backoffice?tab=employees',
+        pathname: '/backoffice',
+        tab: 'employees',
+        label: 'Nómina y empleados',
+        icon: 'users',
+      },
+    ],
+  },
+  {
+    title: 'Fiscal y DGII',
+    items: [
+      {
+        href: '/fiscal',
+        pathname: '/fiscal',
+        label: 'Secuencias y padrón RNC',
+        icon: 'fiscal',
+        badge: 'DGII',
+      },
+      {
+        href: '/operaciones?tab=dgii',
+        pathname: '/operaciones',
+        tab: 'dgii',
+        label: 'Reportes 606–609',
+        icon: 'shield',
+      },
+    ],
+  },
+  {
+    title: 'Configuración',
+    items: [
+      {
+        href: '/configuracion?tab=company',
+        pathname: '/configuracion',
+        tab: 'company',
+        defaultTab: true,
+        label: 'Datos de la empresa',
+        icon: 'settings',
+      },
+      {
+        href: '/configuracion?tab=branches',
+        pathname: '/configuracion',
+        tab: 'branches',
+        label: 'Sucursales',
+        icon: 'building',
+      },
+      {
+        href: '/configuracion?tab=members',
+        pathname: '/configuracion',
+        tab: 'members',
+        label: 'Usuarios y permisos',
+        icon: 'users',
+      },
+      {
+        href: '/configuracion?tab=certificates',
+        pathname: '/configuracion',
+        tab: 'certificates',
+        label: 'Certificado digital e-CF',
+        icon: 'key',
+      },
+      {
+        href: '/auditoria',
+        pathname: '/auditoria',
+        label: 'Auditoría',
+        icon: 'shield',
+      },
+      {
+        href: '/cuenta',
+        pathname: '/cuenta',
+        label: 'Mi cuenta',
+        icon: 'account',
+      },
+      {
+        href: '/simuladores',
+        pathname: '/simuladores',
+        label: 'Simuladores',
+        icon: 'sim',
+        badge: 'Demo',
+      },
     ],
   },
 ];
@@ -149,13 +389,88 @@ const PAGE_TITLES: Record<string, string> = {
   '/ventas': 'Ventas y Clientes',
   '/compras': 'Compras y Cotejo 3 Vías',
   '/operaciones': 'Inventario, Tesorería y DGII',
-  '/backoffice': 'Back-Office y Contabilidad',
-  '/fiscal': 'Cumplimiento Fiscal y DGII',
+  '/backoffice': 'Proveedores, Nómina y Contabilidad',
+  '/fiscal': 'Secuencias Fiscales y Padrón RNC',
   '/configuracion': 'Configuración de Empresa y Usuarios',
   '/auditoria': 'Bitácora de Auditoría',
   '/cuenta': 'Cuenta y Acceso',
   '/simuladores': 'Simuladores de Cálculo',
 };
+
+function isNavItemActive(item: NavItem, pathname: string, currentTab: string | null): boolean {
+  if (item.pathname === '/') {
+    return pathname === '/';
+  }
+  if (!pathname.startsWith(item.pathname)) {
+    return false;
+  }
+  if (!item.tab) {
+    return true;
+  }
+  if (currentTab) {
+    return currentTab === item.tab;
+  }
+  return Boolean(item.defaultTab);
+}
+
+function SidebarNav({
+  role,
+  onNavigate,
+}: {
+  role?: string;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentTab = searchParams.get('tab');
+
+  return (
+    <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.title}>
+          <div className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {group.title}
+          </div>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              if (item.roles && !item.roles.includes(role ?? '')) return null;
+              const active = isNavItemActive(item, pathname, currentTab);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                      active
+                        ? 'bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/30'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <NavIcon name={item.icon} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && (
+                      <span
+                        className={`ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          active
+                            ? 'bg-emerald-500/25 text-emerald-200'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -189,51 +504,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     'Rubro ERP';
 
   const renderNav = (onNavigate?: () => void) => (
-    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
-      {NAV_GROUPS.map((group) => (
-        <div key={group.title}>
-          <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            {group.title}
-          </div>
-          <ul className="space-y-0.5">
-            {group.items.map((item) => {
-              if (item.href === '/pos' && !['OWNER', 'ADMIN', 'CASHIER'].includes(session?.role ?? '')) return null;
-              const active =
-                item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
-                      active
-                        ? 'bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/30'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <NavIcon name={item.icon} />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.badge && (
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                          active
-                            ? 'bg-emerald-500/25 text-emerald-200'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
+    <Suspense fallback={<nav className="flex-1" />}>
+      <SidebarNav role={session?.role} onNavigate={onNavigate} />
+    </Suspense>
   );
 
   return (

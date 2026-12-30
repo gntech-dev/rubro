@@ -1,10 +1,12 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
+import { QueryTabSync } from './query-tab-sync';
 
 type OperationsTab = 'inventory' | 'payments' | 'dgii';
+const VALID_OPERATIONS_TABS: readonly OperationsTab[] = ['inventory', 'payments', 'dgii'];
 
 interface WarehouseRecord {
   id: string;
@@ -305,6 +307,9 @@ export function ErpOperationsWorkspace() {
       title="Operación en Vivo: Inventarios, Tesorería y Formatos DGII"
       subtitle="Almacenes, existencias, Kárdex inmutable, cuentas bancarias/pagos y exportación TXT 606/607/608/609."
     >
+      <Suspense fallback={null}>
+        <QueryTabSync validTabs={VALID_OPERATIONS_TABS} onSelectTab={setTab} />
+      </Suspense>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
           <button

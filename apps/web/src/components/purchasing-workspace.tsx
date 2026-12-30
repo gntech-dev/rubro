@@ -1,8 +1,11 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
+import { QueryTabSync } from './query-tab-sync';
+
+const VALID_PURCHASING_TABS = ['orders', 'bills'] as const;
 
 interface SupplierOption {
   id: string;
@@ -79,6 +82,9 @@ export function PurchasingWorkspace() {
       title="Compras y Cotejo de 3 Vías"
       subtitle="Órdenes de compra, aprobación, recepciones y facturas de proveedor."
     >
+      <Suspense fallback={null}>
+        <QueryTabSync validTabs={VALID_PURCHASING_TABS} onSelectTab={setTab} />
+      </Suspense>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex gap-2">
           <button

@@ -1,10 +1,12 @@
 'use client';
 
 import { Badge, Card } from '@rubro/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost, apiUrl } from '../lib/api';
+import { QueryTabSync } from './query-tab-sync';
 
 type WorkspaceTab = 'customers' | 'items' | 'invoices';
+const VALID_SALES_TABS: readonly WorkspaceTab[] = ['customers', 'invoices'];
 
 interface CustomerRecord {
   id: string;
@@ -332,6 +334,9 @@ export function ErpCoreWorkspace() {
       title="Clientes y Facturación"
       subtitle="Administra tus clientes y emite facturas NCF o e-CF con descarga de PDF. Los productos se gestionan en el menú Productos."
     >
+      <Suspense fallback={null}>
+        <QueryTabSync validTabs={VALID_SALES_TABS} onSelectTab={setTab} />
+      </Suspense>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
           <button
