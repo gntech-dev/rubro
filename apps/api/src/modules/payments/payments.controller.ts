@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Inject, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../identity/rbac.decorator';
+import { RbacGuard } from '../identity/rbac.guard';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('payments')
+@UseGuards(RbacGuard)
+@RequirePermission('payments:read')
 @Controller('v1/payments')
 export class PaymentsController {
   constructor(

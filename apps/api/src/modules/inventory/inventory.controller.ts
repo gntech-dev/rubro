@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Inject, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../identity/rbac.decorator';
+import { RbacGuard } from '../identity/rbac.guard';
 import { InventoryService } from './inventory.service';
 
 @ApiTags('inventory')
+@UseGuards(RbacGuard)
+@RequirePermission('inventory:read')
 @Controller('v1/inventory')
 export class InventoryController {
   constructor(@Inject(InventoryService) private readonly inventoryService: InventoryService) {}

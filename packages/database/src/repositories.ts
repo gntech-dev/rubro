@@ -15,6 +15,7 @@ import {
   items,
   journalEntries,
   journalEntryLines,
+  memberships,
   quoteLines,
   quotes,
   sessions,
@@ -421,6 +422,23 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
       deleteSessionByToken: async (token: string) => {
         await db.delete(sessions).where(eq(sessions.token, token));
+      },
+    },
+
+    memberships: {
+      listByCompany: (companyId: string) =>
+        db.select().from(memberships).where(eq(memberships.companyId, companyId)),
+      findByCompanyAndUser: async (companyId: string, userId: string) => {
+        const [row] = await db
+          .select()
+          .from(memberships)
+          .where(and(eq(memberships.companyId, companyId), eq(memberships.userId, userId)))
+          .limit(1);
+        return row ?? null;
+      },
+      create: async (input: typeof memberships.$inferInsert) => {
+        const [row] = await db.insert(memberships).values(input).returning();
+        return row!;
       },
     },
 
