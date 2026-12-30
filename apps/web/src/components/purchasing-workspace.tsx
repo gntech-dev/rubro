@@ -77,35 +77,20 @@ export function PurchasingWorkspace() {
 
   const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.legalName ?? id.slice(0, 8);
 
+  const isBills = tab === 'bills';
   return (
     <Card
-      title="Compras y Cotejo de 3 Vías"
-      subtitle="Órdenes de compra, aprobación, recepciones y facturas de proveedor."
+      title={isBills ? `Facturas de proveedores (${bills.length})` : `Órdenes de compra (${orders.length})`}
+      subtitle={
+        isBills
+          ? 'Registro y cotejo de 3 vías para facturas de compra.'
+          : 'Creación, aprobación y seguimiento de órdenes de compra.'
+      }
     >
       <Suspense fallback={null}>
         <QueryTabSync validTabs={VALID_PURCHASING_TABS} onSelectTab={setTab} />
       </Suspense>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('orders')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'orders' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            Órdenes de Compra ({orders.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('bills')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'bills' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            Facturas de Proveedor ({bills.length})
-          </button>
-        </div>
+      <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => void loadAll()}

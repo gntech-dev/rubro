@@ -329,56 +329,26 @@ export function ErpCoreWorkspace() {
     }
   };
 
+  const isInvoices = tab === 'invoices';
   return (
     <Card
-      title="Clientes y Facturación"
-      subtitle="Administra tus clientes y emite facturas NCF o e-CF con descarga de PDF. Los productos se gestionan en el menú Productos."
+      title={isInvoices ? `Facturación (${invoices.length})` : `Clientes (${customers.length})`}
+      subtitle={
+        isInvoices
+          ? 'Emisión y consulta de facturas NCF serie B y e-CF con descarga de PDF.'
+          : 'Directorio de clientes y búsqueda en el padrón diario DGII.'
+      }
     >
       <Suspense fallback={null}>
         <QueryTabSync validTabs={VALID_SALES_TABS} onSelectTab={setTab} />
       </Suspense>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('customers');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'customers' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Clientes ({customers.length})
-          </button>
-          <a
-            href="/productos"
-            className="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-          >
-            Productos ({items.length}) ↗
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('invoices');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'invoices' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Facturación ({invoices.length})
-          </button>
-        </div>
-
+      <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => void loadAll()}
           className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
-          {loading ? 'Actualizando...' : 'Recargar todo'}
+          {loading ? 'Actualizando...' : 'Recargar'}
         </button>
       </div>
 

@@ -210,38 +210,31 @@ export function SettingsWorkspace() {
     }
   };
 
+  const settingsMeta = {
+    company: {
+      title: 'Datos de la empresa',
+      subtitle: 'Razón social, RNC validado, dirección fiscal, contacto, logotipo y modalidad de facturación.',
+    },
+    branches: {
+      title: `Sucursales (${branches.length})`,
+      subtitle: 'Administración de sucursales y puntos de operación.',
+    },
+    members: {
+      title: `Usuarios y permisos (${members.length})`,
+      subtitle: 'Gestión de usuarios con acceso y roles asignados en la empresa.',
+    },
+    certificates: {
+      title: 'Certificado digital e-CF',
+      subtitle: 'Carga y administración del certificado digital DGII (.p12) para firma electrónica.',
+    },
+  }[tab];
+
   return (
-    <Card
-      title="Configuración de la Empresa"
-      subtitle="Datos fiscales, sucursales, usuarios con acceso y certificado digital DGII (.p12)."
-    >
+    <Card title={settingsMeta.title} subtitle={settingsMeta.subtitle}>
       <Suspense fallback={null}>
         <QueryTabSync validTabs={VALID_SETTINGS_TABS} onSelectTab={setTab} />
       </Suspense>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['company', 'Empresa'],
-              ['branches', `Sucursales (${branches.length})`],
-              ['members', `Usuarios y Roles (${members.length})`],
-              ['certificates', 'Certificado DGII'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                tab === key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => void loadAll()}

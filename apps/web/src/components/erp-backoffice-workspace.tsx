@@ -171,62 +171,27 @@ export function ErpBackofficeWorkspace() {
     }
   };
 
+  const backofficeMeta = {
+    suppliers: {
+      title: `Proveedores (${suppliers.length})`,
+      subtitle: 'Catálogo de proveedores y reglas predeterminadas de retención ITBIS/ISR.',
+    },
+    employees: {
+      title: `Nómina y empleados (${employees.length})`,
+      subtitle: 'Registro de empleados y cálculo base RD (TSS, INFOTEP e ISR).',
+    },
+    accounting: {
+      title: `Contabilidad (${accounts.length} cuentas · ${entries.length} asientos)`,
+      subtitle: 'Catálogo de cuentas y libro diario de partida doble.',
+    },
+  }[tab];
+
   return (
-    <Card
-      title="Proveedores, Empleados y Contabilidad"
-      subtitle="Gestiona proveedores, nómina base y catálogo/libro diario con persistencia en PostgreSQL."
-    >
+    <Card title={backofficeMeta.title} subtitle={backofficeMeta.subtitle}>
       <Suspense fallback={null}>
         <QueryTabSync validTabs={VALID_BACKOFFICE_TABS} onSelectTab={setTab} />
       </Suspense>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('suppliers');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'suppliers'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Proveedores ({suppliers.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('employees');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'employees'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Empleados ({employees.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('accounting');
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              tab === 'accounting'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Contabilidad ({accounts.length} cuentas · {entries.length} asientos)
-          </button>
-        </div>
+      <div className="mb-4 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => void loadAll()}
