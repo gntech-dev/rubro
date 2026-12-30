@@ -74,7 +74,7 @@ const ALL_PERMISSIONS: readonly Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<CompanyRole, readonly Permission[]> = {
   OWNER: ALL_PERMISSIONS,
-  ADMIN: ALL_PERMISSIONS.filter((p) => p !== 'company:manage'),
+  ADMIN: ALL_PERMISSIONS,
   ACCOUNTANT: [
     'audit:read',
     'customers:read',

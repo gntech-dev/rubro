@@ -12,9 +12,21 @@ interface CompanyView {
   legalName: string;
   tradeName?: string | null;
   taxId: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logoUrl?: string | null;
   taxRegime: string;
   defaultCurrency: 'DOP' | 'USD';
   timezone: string;
+}
+
+interface DgiiLookupView {
+  taxId: string;
+  legalName: string;
+  tradeName?: string | null;
+  status?: string | null;
+  paymentRegime?: string | null;
 }
 
 interface BranchView {
@@ -45,9 +57,15 @@ export function SettingsWorkspace() {
   const [legalName, setLegalName] = useState('');
   const [tradeName, setTradeName] = useState('');
   const [taxId, setTaxId] = useState('');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [logoBroken, setLogoBroken] = useState(false);
   const [electronic, setElectronic] = useState(true);
   const [taxRegime, setTaxRegime] = useState('ORDINARIO');
   const [currency, setCurrency] = useState<'DOP' | 'USD'>('DOP');
+  const [validatingRnc, setValidatingRnc] = useState(false);
 
   const [brCode, setBrCode] = useState('');
   const [brName, setBrName] = useState('');
@@ -66,18 +84,40 @@ export function SettingsWorkspace() {
         apiGet<BranchView[]>('/v1/identity/branches'),
         apiGet<MemberView[]>('/v1/identity/members'),
       ]);
+      const errors: string[] = [];
       if (comp.status === 'fulfilled') {
         setCompany(comp.value);
         setLegalName(comp.value.legalName);
         setTradeName(comp.value.tradeName ?? '');
         setTaxId(comp.value.taxId);
+        setAddress(comp.value.address ?? '');
+        setPhone(comp.value.phone ?? '');
+        setEmail(comp.value.email ?? '');
+        setLogoUrl(comp.value.logoUrl ?? '');
+        setLogoBroken(false);
         setElectronic(comp.value.electronicInvoicingEnabled ?? true);
         setTaxRegime(comp.value.taxRegime);
         setCurrency(comp.value.defaultCurrency);
+      } else {
+        errors.push(
+          `Empresa: ${comp.reason instanceof Error ? comp.reason.message : 'No se pudieron cargar los datos de la empresa.'}`,
+        );
       }
-      if (br.status === 'fulfilled') setBranches(br.value);
-      if (mem.status === 'fulfilled') setMembers(mem.value);
-      setErrorMsg(null);
+      if (br.status === 'fulfilled') {
+        setBranches(br.value);
+      } else {
+        errors.push(
+          `Sucursales: ${br.reason instanceof Error ? br.reason.message : 'No se pudieron cargar las sucursales.'}`,
+        );
+      }
+      if (mem.status === 'fulfilled') {
+        setMembers(mem.value);
+      } else {
+        errors.push(
+          `Usuarios: ${mem.reason instanceof Error ? mem.reason.message : 'No se pudieron cargar los usuarios.'}`,
+        );
+      }
+      setErrorMsg(errors.length > 0 ? errors.join(' · ') : null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Error al cargar configuración.');
     } finally {
@@ -89,6 +129,34 @@ export function SettingsWorkspace() {
     void loadAll();
   }, [loadAll]);
 
+  const handleValidateRnc = async () => {
+    const clean = taxId.replace(/\D+/g, '');
+    if (clean.length !== 9 && clean.length !== 11) {
+      setErrorMsg('Indica un RNC (9 dígitos) o cédula (11 dígitos) válido antes de consultar.');
+      return;
+    }
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setValidatingRnc(true);
+    try {
+      const found = await apiGet<DgiiLookupView>(`/v1/fiscal/rnc/${encodeURIComponent(clean)}`);
+      setTaxId(found.taxId);
+      if (found.legalName) setLegalName(found.legalName);
+      if (found.tradeName) setTradeName(found.tradeName);
+      setSuccessMsg(
+        `RNC encontrado en padrón DGII: ${found.legalName}${found.status ? ` (${found.status})` : ''}.`,
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No se encontró el RNC en el padrón DGII local.',
+      );
+    } finally {
+      setValidatingRnc(false);
+    }
+  };
+
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -99,11 +167,16 @@ export function SettingsWorkspace() {
         legalName,
         tradeName,
         taxId,
+        address: address.trim() || null,
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        logoUrl: logoUrl.trim() || null,
         taxRegime,
         electronicInvoicingEnabled: electronic,
         defaultCurrency: currency,
       });
       setCompany(updated);
+      setLogoBroken(false);
       setSuccessMsg('Datos de la empresa guardados correctamente.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No se pudo actualizar la empresa.');
@@ -175,12 +248,12 @@ export function SettingsWorkspace() {
       </div>
 
       {errorMsg && (
-        <div className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+        <div role="alert" className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div className="mb-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <div role="status" className="mb-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
           {successMsg}
         </div>
       )}
@@ -193,6 +266,7 @@ export function SettingsWorkspace() {
               required
               value={legalName}
               onChange={(e) => setLegalName(e.target.value)}
+              placeholder="Mi Empresa SRL"
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
             />
           </div>
@@ -201,26 +275,85 @@ export function SettingsWorkspace() {
             <input
               value={tradeName}
               onChange={(e) => setTradeName(e.target.value)}
+              placeholder="Nombre visible al cliente"
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
             />
           </div>
           <div>
             <label className="block font-medium text-slate-700">RNC de la empresa *</label>
-            <input
-              required
-              value={taxId}
-              onChange={(e) => setTaxId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
-            />
+            <div className="mt-1 flex gap-2">
+              <input
+                required
+                value={taxId}
+                onChange={(e) => setTaxId(e.target.value)}
+                placeholder="101001577"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
+              />
+              <button
+                type="button"
+                disabled={validatingRnc}
+                onClick={() => void handleValidateRnc()}
+                className="whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {validatingRnc ? 'Consultando...' : 'Validar RNC'}
+              </button>
+            </div>
           </div>
-          <label className="block font-medium text-slate-700">Comprobantes en el POS
-            <select className="mt-1 w-full rounded-md border p-2" value={electronic ? 'E' : 'B'}
+          <label className="block font-medium text-slate-700">Modalidad de facturación
+            <select className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5" value={electronic ? 'E' : 'B'}
               onChange={e => setElectronic(e.target.value === 'E')}>
               <option value="B">NCF tradicional (serie B)</option>
               <option value="E">e-CF (serie E, pendiente de firma y envío)</option>
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="sm:col-span-2">
+            <label className="block font-medium text-slate-700">Dirección fiscal</label>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Av. Winston Churchill #100, Santo Domingo, RD"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-700">Teléfono</label>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="809-555-0100"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-700">Correo electrónico</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="facturacion@miempresa.com.do"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-medium text-slate-700">Logotipo (URL https:// o /ruta)</label>
+            <div className="mt-1 flex items-center gap-3">
+              <input
+                value={logoUrl}
+                onChange={(e) => { setLogoUrl(e.target.value); setLogoBroken(false); }}
+                placeholder="https://cdn.miempresa.com.do/logo.png"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
+              />
+              {logoUrl.trim() && !logoBroken && (
+                <img
+                  src={logoUrl.trim()}
+                  alt="Vista previa del logotipo"
+                  onError={() => setLogoBroken(true)}
+                  className="h-9 w-9 shrink-0 rounded border border-slate-200 bg-white object-contain"
+                />
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
             <div>
               <label className="block font-medium text-slate-700">Régimen fiscal</label>
               <select
@@ -244,6 +377,17 @@ export function SettingsWorkspace() {
                 <option value="DOP">DOP (RD$)</option>
                 <option value="USD">USD (US$)</option>
               </select>
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+            <div className="mb-1.5 font-semibold text-slate-700">
+              Comprobantes predeterminados según modalidad ({electronic ? 'Serie E · e-CF' : 'Serie B · NCF'})
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 sm:grid-cols-4">
+              <div>Consumidor final: <strong className="font-mono text-slate-900">{electronic ? 'E32' : 'B02'}</strong></div>
+              <div>Crédito fiscal: <strong className="font-mono text-slate-900">{electronic ? 'E31' : 'B01'}</strong></div>
+              <div>Régimen especial: <strong className="font-mono text-slate-900">{electronic ? 'E44' : 'B14'}</strong></div>
+              <div>Gubernamental: <strong className="font-mono text-slate-900">{electronic ? 'E45' : 'B15'}</strong></div>
             </div>
           </div>
           <div className="flex items-center justify-between sm:col-span-2">

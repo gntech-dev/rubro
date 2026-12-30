@@ -16,6 +16,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | POS-09 | P2 | Pendiente | Operación sin conexión. Sincronizar dos terminales sin duplicar cobros ni asientos y resolver conflictos de inventario. |
 | RNC-01 | P1 | Hecha | Finalizar la sincronización ZIP aunque el descompresor termine durante la última escritura. |
 | CAT-01 | P1 | Hecha | Permitir PATCH en la comprobación CORS del catálogo. |
+| CFG-01 | P0 | Hecha | Corregir permisos de configuración de empresa (`ADMIN` incluido con `company:manage`), mostrar errores de carga en `/configuracion`, añadir dirección fiscal, teléfono, correo, logotipo seguro, validación contra padrón DGII y tabla de comprobantes predeterminados. |
 | OPS-01 | P0 | Pendiente | Validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos. Conservar evidencia privada si se descubre un problema sensible. |
 | OPS-02 | P1 | Hecha | Actualización manual con un comando, respaldo, migraciones y comprobación de servicios. |
 | INV-01 | P0 | Pendiente | Persistir transferencias entre almacenes. Tras un reinicio ambos saldos y movimientos deben cuadrar, incluso ante un error parcial. |

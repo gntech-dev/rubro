@@ -45,9 +45,13 @@ En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta 
 
 [Prueba PostgreSQL](../apps/api/test/pos-postgres.test.ts) con reintento concurrente, ausencia de secuencia, reversión de stock, competencia con Ventas, cambio de emisor y reinicio. Chromium verificó B02 a 1440 × 940 y E32 pendiente a 390 × 844. Falta el ciclo electrónico de firma, transmisión y respuesta DGII.
 
+## CFG-01 · Configuración de empresa y permisos
+
+`ADMIN` ahora posee `company:manage` junto a `OWNER`. [`/configuracion`](../apps/web/src/components/settings-workspace.tsx) muestra errores de carga explícitos, incluye dirección fiscal, teléfono, correo, logotipo con URL segura, validación del RNC contra el padrón DGII local y tabla de comprobantes predeterminados según modalidad (`B`/`E`). [Migración 0013](../packages/database/drizzle/0013_overjoyed_jetstream.sql).
+
 ## Límites del corte
 
-- La última migración revisada es [0012](../packages/database/drizzle/0012_pos_fiscal.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
+- La última migración revisada es [0013](../packages/database/drizzle/0013_overjoyed_jetstream.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
 - El despliegue usado para las pruebas fue temporal. No dependas de sus procesos, credenciales, archivos ni datos. No hay evidencia aquí de un despliegue de producción.
 - La cobertura anterior se limita a los flujos indicados. Revisa los [pendientes](KNOWN-ISSUES.md) antes de ampliar el alcance.
 
