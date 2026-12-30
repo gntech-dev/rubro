@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge } from '@rubro/ui';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -82,6 +84,7 @@ export function InventoryPanel({
   onError: (msg: string | null) => void;
   onSuccess: (msg: string | null) => void;
 }) {
+  const canWrite = usePermission('inventory:write');
   const [activeForm, setActiveForm] = useState<'none' | 'warehouse' | 'adjust'>('none');
   const [search, setSearch] = useState('');
   const [whFilter, setWhFilter] = useState('ALL');
@@ -264,7 +267,7 @@ export function InventoryPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveForm((v) => (v === 'warehouse' ? 'none' : 'warehouse'))}
+            hidden={!canWrite} onClick={() => setActiveForm((v) => (v === 'warehouse' ? 'none' : 'warehouse'))}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               activeForm === 'warehouse'
                 ? 'border border-slate-300 bg-white text-slate-800'
@@ -275,7 +278,7 @@ export function InventoryPanel({
           </button>
           <button
             type="button"
-            onClick={() => setActiveForm((v) => (v === 'adjust' ? 'none' : 'adjust'))}
+            hidden={!canWrite} onClick={() => setActiveForm((v) => (v === 'adjust' ? 'none' : 'adjust'))}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
               activeForm === 'adjust'
                 ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'

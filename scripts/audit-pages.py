@@ -12,6 +12,7 @@ if os.environ.get("RUBRO_TEST_UI") != "1" or not __debug__:
 api = httpx.Client(base_url="http://127.0.0.1:3001/v1/", trust_env=False)
 web = "http://127.0.0.1:3000"
 key = uuid.uuid4().hex[:8]
+cashier = dict(email="cash-"+key+"@example.invalid", password=str(uuid.uuid4()))
 owner = api.post("identity/auth/register", json=dict(
     email=key+"@example.invalid", password=str(uuid.uuid4()), name="Demo QA"))
 owner.raise_for_status()
@@ -197,6 +198,17 @@ with sync_playwright() as p:
             if i == 10 and not mobile and main.get_by_text("Inicializar catálogo RD", exact=True).is_visible():
                 click("Inicializar catálogo RD")
                 expect(main).to_contain_text("inicializado.")
+            if i == 16:
+                if not mobile:
+                    main.get_by_text("Agregar usuario", exact=True).click()
+                    main.get_by_label("Nombre completo").fill("Caja QA")
+                    main.get_by_label("Correo de acceso").fill(cashier["email"])
+                    main.get_by_label("Contraseña inicial").fill(cashier["password"])
+                    main.get_by_label("Sucursal asignada").select_option(label="Sucursal "+key)
+                    click("Crear usuario")
+                    expect(main).to_contain_text("Usuario creado.")
+                    assert page.evaluate("localStorage.getItem('rubro_session_token')") == token
+                expect(main.get_by_role("row").filter(has_text=cashier["email"])).to_contain_text("Sucursal "+key)
             if i == 12:
                 click("Serie E")
                 click("Serie B")
@@ -233,6 +245,26 @@ with sync_playwright() as p:
     main.get_by_role("button", name="Cerrar sesión").click()
     expect(page.get_by_text("Iniciar sesión", exact=True).first).to_be_visible()
     assert not page.evaluate("localStorage.getItem('rubro_session_token')")
+    assert not errors, errors
+    login = api.post("identity/auth/login", json=cashier)
+    login.raise_for_status()
+    assert login.json()["role"] == "CASHIER"
+    page = browser.new_page(viewport=dict(width=390, height=844))
+    page.add_init_script("localStorage.setItem('rubro_session_token','"+login.json()["token"]+"')")
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("response", check_response)
+    main = page.locator("main")
+    page.goto(web, wait_until="networkidle")
+    click("Abrir menú")
+    links = page.locator("nav:visible a").evaluate_all('els => els.map(x => x.getAttribute("href"))')
+    assert "/pos" in links and "/configuracion?tab=members" not in links
+    page.locator('nav:visible a[href="/pos"]').click()
+    expect(main).to_contain_text("Abre la caja")
+    page.goto(web + "/configuracion?tab=members", wait_until="networkidle")
+    expect(main).to_contain_text("no tiene acceso")
+    page.goto(web + "/productos", wait_until="networkidle")
+    expect(main).to_contain_text("Editado "+key)
+    expect(main.get_by_text("+ Nuevo artículo", exact=True)).to_be_hidden()
     assert not errors, errors
     browser.close()
 print("OK 42 destinos y cierre de sesión")

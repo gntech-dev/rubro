@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge, Card } from '@rubro/ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,6 +42,8 @@ const fmtMoney = new Intl.NumberFormat('es-DO', {
 const rd = (value: string | number) => `RD$${fmtMoney.format(Number(value || 0))}`;
 
 export function ProductsCatalogWorkspace() {
+  const canSell = usePermission('pos:operate');
+  const canWrite = usePermission('inventory:write');
   const { companyId } = useAuthSession();
   const resolvedCompanyId = companyId || 'default-company';
 
@@ -236,9 +240,9 @@ export function ProductsCatalogWorkspace() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <Link href="/operaciones?tab=inventory" className="font-medium text-emerald-700 hover:underline">
-            Ajustar existencias →
+            {canWrite ? 'Ajustar existencias' : 'Consultar existencias'} →
           </Link>
-          <Link href="/pos" className="font-medium text-emerald-700 hover:underline">
+          <Link hidden={!canSell} href="/pos" className="font-medium text-emerald-700 hover:underline">
             Ir al POS →
           </Link>
         </div>
@@ -322,7 +326,7 @@ export function ProductsCatalogWorkspace() {
 
             <button
               type="button"
-              onClick={toggleCreateForm}
+              hidden={!canWrite} onClick={toggleCreateForm}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
                 showForm && !editingItemId
                   ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
@@ -606,7 +610,7 @@ export function ProductsCatalogWorkspace() {
                       <td className="px-3 py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => startEdit(it)}
+                          hidden={!canWrite} onClick={() => startEdit(it)}
                           className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                         >
                           Editar

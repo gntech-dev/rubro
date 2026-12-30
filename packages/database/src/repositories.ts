@@ -4,7 +4,7 @@ import { heldCartRepository } from './held-carts.js';
 import { posRepository } from './pos.js';
 import { supplierBillRepository } from './supplier-bills.js';
 import { purchaseOrderRepository } from './purchase-orders.js';
-import { and, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
   accounts,
@@ -47,6 +47,22 @@ const DEFAULT_COMPANY_LEGAL_NAME =
  */
 export function createRubroRepositories(db: RubroDatabase) {
   return {
+    access: {
+      async owns(companyId: string, resources: Map<string, Set<string>>, branchId?: string) {
+        const tables = { items, suppliers, customers, employees, quotes, invoices, fiscalSequences,
+          treasuryAccounts, digitalCertificates, warehouses, branches };
+        for (const [key, ids] of resources) {
+          const table = tables[key as keyof typeof tables];
+          if (!table || !ids.size ||
+              [...ids].some(id => !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))) return false;
+          const rows = await db.select({ id: table.id }).from(table)
+            .where(and(eq(table.companyId, companyId), inArray(table.id, [...ids]),
+              branchId && key === 'warehouses' ? eq(warehouses.branchId, branchId) : undefined));
+          if (rows.length !== ids.size) return false;
+        }
+        return true;
+      },
+    },
     companies: {
       findById: async (id: string) => {
         const [row] = await db.select().from(companies).where(eq(companies.id, id)).limit(1);
@@ -441,14 +457,26 @@ export function createRubroRepositories(db: RubroDatabase) {
         return row ?? null;
       },
       createUserWithSession: async (input: {
+        companyId: string;
+        branchId?: string;
+        invitedRole?: typeof memberships.$inferInsert['role'];
         user: typeof users.$inferInsert;
         account: typeof accounts.$inferInsert;
-        session: typeof sessions.$inferInsert;
+        session?: typeof sessions.$inferInsert;
       }) =>
         db.transaction(async (tx) => {
+          const [company] = await tx.select().from(companies)
+            .where(eq(companies.id, input.companyId)).for('update');
+          if (!company?.isActive) return null;
+          const [existing] = await tx.select({ id: memberships.id }).from(memberships)
+            .where(eq(memberships.companyId, input.companyId)).limit(1);
+          if (existing && !input.invitedRole) return null;
+          const role = existing ? input.invitedRole! : 'OWNER';
           await tx.insert(users).values(input.user);
           await tx.insert(accounts).values(input.account);
-          await tx.insert(sessions).values(input.session);
+          if (input.session) await tx.insert(sessions).values(input.session);
+          await tx.insert(memberships).values({ companyId: input.companyId, userId: input.user.id, role, branchId: input.branchId });
+          return role;
         }),
       createSession: async (input: typeof sessions.$inferInsert) => {
         const [row] = await db.insert(sessions).values(input).returning();
@@ -464,6 +492,17 @@ export function createRubroRepositories(db: RubroDatabase) {
     },
 
     memberships: {
+      activeForUser: async (userId: string) => {
+        const rows = await db.select({ membership: memberships, branch: branches })
+          .from(memberships).innerJoin(companies, eq(companies.id, memberships.companyId))
+          .leftJoin(branches, eq(branches.id, memberships.branchId))
+          .where(and(eq(memberships.userId, userId), eq(memberships.isActive, true),
+            eq(companies.isActive, true))).limit(2);
+        if (rows.length !== 1) return null;
+        const { membership, branch } = rows[0]!;
+        if (membership.branchId && (!branch?.isActive || branch.companyId !== membership.companyId)) return null;
+        return membership;
+      },
       listByCompany: (companyId: string) =>
         db.select().from(memberships).where(eq(memberships.companyId, companyId)),
       listByCompanyWithUsers: (companyId: string) =>
@@ -477,6 +516,7 @@ export function createRubroRepositories(db: RubroDatabase) {
             createdAt: memberships.createdAt,
             userName: users.name,
             userEmail: users.email,
+            branchId: memberships.branchId,
           })
           .from(memberships)
           .innerJoin(users, eq(memberships.userId, users.id))
@@ -610,9 +650,11 @@ export function createRubroRepositories(db: RubroDatabase) {
           .limit(1);
         return row ?? null;
       },
-      list: async (filters: { companyId?: string; warehouseId?: string; itemId?: string } = {}) => {
+      list: async (filters: { companyId?: string; branchId?: string; warehouseId?: string; itemId?: string } = {}) => {
         const conditions = [];
         if (filters.companyId) conditions.push(eq(stockBalances.companyId, filters.companyId));
+        if (filters.branchId) conditions.push(inArray(stockBalances.warehouseId,
+          db.select({ id: warehouses.id }).from(warehouses).where(eq(warehouses.branchId, filters.branchId))));
         if (filters.warehouseId) conditions.push(eq(stockBalances.warehouseId, filters.warehouseId));
         if (filters.itemId) conditions.push(eq(stockBalances.itemId, filters.itemId));
         return conditions.length > 0
@@ -656,8 +698,11 @@ export function createRubroRepositories(db: RubroDatabase) {
         const [row] = await db.insert(inventoryLedger).values(input).returning();
         return row!;
       },
-      list: async (filters: { warehouseId?: string; itemId?: string; limit?: number } = {}) => {
+      list: async (filters: { companyId?: string; branchId?: string; warehouseId?: string; itemId?: string; limit?: number } = {}) => {
         const conditions = [];
+        if (filters.companyId) conditions.push(eq(inventoryLedger.companyId, filters.companyId));
+        if (filters.branchId) conditions.push(inArray(inventoryLedger.warehouseId,
+          db.select({ id: warehouses.id }).from(warehouses).where(eq(warehouses.branchId, filters.branchId))));
         if (filters.warehouseId) {
           conditions.push(eq(inventoryLedger.warehouseId, filters.warehouseId));
         }

@@ -34,6 +34,7 @@ export class RbacGuard implements CanActivate {
       .switchToHttp()
       .getRequest<{
         actorUserId?: string;
+        actorScope?: { companyId: string; branchId?: string };
         actorRole?: CompanyRole;
         actorUserName?: string;
         headers?: Record<string, string | string[] | undefined>;
@@ -51,6 +52,7 @@ export class RbacGuard implements CanActivate {
             `El rol ${session.role} no tiene el permiso requerido (${requiredPermission}).`,
           );
         }
+        request.actorScope = { companyId: session.companyId, branchId: session.branchId };
         request.actorUserId = session.user.id;
         request.actorRole = session.role;
         request.actorUserName = session.user.name;

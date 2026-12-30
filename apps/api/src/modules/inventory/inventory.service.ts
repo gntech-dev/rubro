@@ -47,9 +47,9 @@ export class InventoryService {
       const isUuid =
         typeof data.branchId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.branchId);
-      const branchId = isUuid
+      const branchId = this.database.scope.getStore()?.branchId ?? (isUuid
         ? data.branchId!
-        : (await repos.branches.ensureDefault(companyId)).id;
+        : (await repos.branches.ensureDefault(companyId)).id);
       const row = await repos.warehouses.create({
         companyId,
         branchId,
@@ -97,7 +97,9 @@ export class InventoryService {
     const repos = this.database.repositories;
     if (repos) {
       const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
-      const rows = await repos.warehouses.listByCompany(resolvedCompanyId);
+      const branchId = this.database.scope.getStore()?.branchId;
+      const rows = (await repos.warehouses.listByCompany(resolvedCompanyId))
+        .filter(row => !branchId || row.branchId === branchId);
       return rows.map((row) => {
         const mapped: WarehouseRecord = {
           id: row.id,
@@ -173,11 +175,10 @@ export class InventoryService {
     const repos = this.database.repositories;
     let source: StockBalanceRecord[];
     if (repos) {
-      const resolvedCompanyId = filters.companyId
-        ? await this.database.resolveCompanyId(filters.companyId)
-        : undefined;
+      const resolvedCompanyId = await this.database.resolveCompanyId(filters.companyId);
       const rows = await repos.stockBalances.list({
         companyId: resolvedCompanyId,
+        branchId: this.database.scope.getStore()?.branchId,
         warehouseId: filters.warehouseId,
         itemId: filters.itemId,
       });
@@ -220,6 +221,8 @@ export class InventoryService {
     const repos = this.database.repositories;
     if (repos) {
       const rows = await repos.inventoryLedger.list({
+        companyId: await this.database.resolveCompanyId(),
+        branchId: this.database.scope.getStore()?.branchId,
         warehouseId: filters.warehouseId,
         itemId: filters.itemId,
       });

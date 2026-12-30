@@ -156,10 +156,12 @@ export function ErpOperationsWorkspace() {
   }, [tab, companyId]);
 
   useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (requested && VALID_OPERATIONS_TABS.some(value => value === requested) && requested !== tab) return;
     setSuccessMsg(null);
     void loadAll();
     return () => { generation.current += 1; };
-  }, [loadAll]);
+  }, [loadAll, tab]);
 
   const reportRequest = useRef(0);
   const handleGenerateReport = useCallback(async (type = reportType, targetPeriod = period) => {

@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge } from '@rubro/ui';
 import { useMemo, useState } from 'react';
 import { apiPost } from '../lib/api';
@@ -60,6 +62,7 @@ export function TreasuryPanel({
   onError: (msg: string | null) => void;
   onSuccess: (msg: string | null) => void;
 }) {
+  const canWrite = usePermission('payments:write');
   const [activeForm, setActiveForm] = useState<'none' | 'account' | 'payment'>('none');
   const [search, setSearch] = useState('');
   const [dirFilter, setDirFilter] = useState<'ALL' | 'INCOMING' | 'OUTGOING'>('ALL');
@@ -253,14 +256,14 @@ export function TreasuryPanel({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setActiveForm((v) => (v === 'account' ? 'none' : 'account'))}
+            hidden={!canWrite} onClick={() => setActiveForm((v) => (v === 'account' ? 'none' : 'account'))}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             {activeForm === 'account' ? 'Cerrar' : '+ Nueva cuenta'}
           </button>
           <button
             type="button"
-            onClick={() => setActiveForm((v) => (v === 'payment' ? 'none' : 'payment'))}
+            hidden={!canWrite} onClick={() => setActiveForm((v) => (v === 'payment' ? 'none' : 'payment'))}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
               activeForm === 'payment'
                 ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'

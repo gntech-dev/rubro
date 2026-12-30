@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge, Card } from '@rubro/ui';
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -63,6 +65,7 @@ const fmtMoney = new Intl.NumberFormat('es-DO', {
 const rd = (value: string | number) => `RD$${fmtMoney.format(Number(value || 0))}`;
 
 export function PurchasingWorkspace() {
+  const canWrite = usePermission('purchasing:approve');
   const { companyId } = useAuthSession();
   const resolvedCompanyId = companyId || 'default-company';
 
@@ -369,7 +372,7 @@ export function PurchasingWorkspace() {
                             <button
                               type="button"
                               disabled={approving}
-                              onClick={() => void handleApprove(po.id)}
+                              hidden={!canWrite} onClick={() => void handleApprove(po.id)}
                               className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
                             >
                               Aprobar

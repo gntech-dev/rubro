@@ -1,15 +1,17 @@
 # Relevo de desarrollo
 
-Siguiente tarea: OPS-01
+Siguiente tarea: INV-01
 
-QA-03 completada sobre #74. Consulta la [matriz por pantalla](UI-AUDIT.md) y repite el script de navegador con una base desechable. Para OPS-01 compara el menú, las solicitudes y los rechazos directos por rol y empresa. QA-04 conserva los límites del recorrido. Actualizar web y API juntas. Tesorería incluye numeración persistente y prueba concurrente con reinicios. No se agregan migraciones. Desde #55 hacen falta 0013 y 0014. Verifica la versión real antes del despliegue.
+OPS-01 parte de #75. Consulta [ADR 006](adr/006-alcance-sesion.md). Para reproducir las altas del [recorrido web](UI-AUDIT.md) usa una base vacía. Las pruebas de PostgreSQL de CI usan usuarios de laboratorio y ejecutan el aislamiento al final. Actualiza la API y la web juntas. OPS-01 no añade migraciones. Desde #55 hacen falta 0013 y 0014. Confirma la versión instalada.
+
+Para INV-01 conserva los filtros por empresa y sucursal. Prueba que un usuario restringido no transfiera entre sucursales y que una operación fallida conserve saldos y Kárdex al reiniciar.
 
 `CFG-01` (migración `0013`), `FIS-01`, `POS-07` (firma XMLDSig y transmisión e-CF), reorganización del menú lateral en 6 grupos ERP (PR #61) y `POS-06` (devoluciones y anulaciones transaccionales en POS con tabla `pos_returns`, migración `0014`, vista previa descontando devoluciones previas, reversa de inventario/pagos/asiento y panel `PosReturnPanel` en `/pos`) quedaron completadas. Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
 
 ## Próximos pasos sugeridos
 
-1. **`OPS-01` (P0)**: validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos.
-2. **`INV-01` (P0)**: persistir transferencias entre almacenes en PostgreSQL de forma atómica.
+1. **`INV-01` (P0)** · Persistir transferencias entre almacenes en PostgreSQL de forma atómica.
+2. **`OPS-03` (P1)** · Terminales por sucursal y selección de membresía.
 3. **`QA-02` (P1)**: unificar cálculo y redondeo del POS con las reglas monetarias y de localización.
 4. **Certificación DGII en vivo**: cuando el usuario cuente con certificado `.p12` real y credenciales DGII precert, probar `POST /v1/fiscal/invoices/:id/transmit` contra `testecf`.
 

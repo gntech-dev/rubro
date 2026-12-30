@@ -6,7 +6,7 @@ La documentación interactiva completa (OpenAPI / Swagger) está disponible en *
 
 - **Base URL local**: `http://localhost:3001`
 - **Formato**: JSON (`Content-Type: application/json`), salvo descargas PDF (`application/pdf`).
-- **RBAC / Autenticación**: cuando `RUBRO_ENFORCE_AUTH=true`, las rutas protegidas requieren el encabezado `x-rubro-role` con un rol válido (`OWNER`, `ADMIN`, `ACCOUNTANT`, `SALES`, `WAREHOUSE`, `HR`, `CASHIER`) o sesión activa Better Auth.
+- **Autenticación** · Con `RUBRO_ENFORCE_AUTH=true` utiliza una sesión válida mediante Bearer o la cookie de sesión. La empresa y la sucursal salen de la membresía activa. Consulta [ADR 006](adr/006-alcance-sesion.md).
 - **Códigos de estado**: `200`/`201` éxito, `400` validación inválida / regla de negocio incumplida, `401` no autenticado, `403` permiso insuficiente, `404` recurso no encontrado.
 
 ---
@@ -17,6 +17,9 @@ La documentación interactiva completa (OpenAPI / Swagger) está disponible en *
 | :---: | :--- | :--- |
 | `GET` | `/health` | Estado de la API, versión `0.1.0` y conectividad de PostgreSQL / modo `in-memory`. |
 | `GET` | `/v1/identity/roles` | Lista los 7 roles RBAC y la matriz de permisos. |
+| `POST` | `/v1/identity/auth/register` | Primer propietario únicamente. |
+| `POST` | `/v1/identity/members` | PostgreSQL y sesión con `users:manage`. Recibe name, email, password, role distinto de OWNER y branchId opcional para CASHIER o WAREHOUSE. Devuelve identidad y alcance sin token. |
+| `GET` | `/v1/identity/pos-settings` | Con `pos:operate` devuelve electronicInvoicingEnabled. |
 | `GET` | `/v1/identity/auth-status` | Estado de Better Auth y `RUBRO_ENFORCE_AUTH`. |
 | `POST` | `/v1/identity/check-permission` | Evalúa `{ role, permission }`. |
 | `GET` | `/v1/identity/protected-audit` | Ejemplo protegido con `@RequirePermission('audit:read')`. |

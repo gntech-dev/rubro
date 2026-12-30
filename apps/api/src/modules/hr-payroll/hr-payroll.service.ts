@@ -471,7 +471,7 @@ export class HrPayrollService {
 
   getPayrollRun(runId: string): PayrollRunRecord {
     const run = this.store.payrollRuns.get(runId);
-    if (!run) {
+    if (!run || (this.database.scope.getStore() && run.companyId !== this.database.scope.getStore()?.companyId)) {
       throw new NotFoundException(`Corrida de nómina ${runId} no encontrada.`);
     }
     return run;

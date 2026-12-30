@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { expect, it } from 'vitest';
 import { DatabaseService } from '../src/modules/database/database.service';
+import { AuthService } from '../src/modules/identity/auth.service';
 import { AppModule } from '../src/app.module';
 
 async function start() {
@@ -34,9 +35,9 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     expect(res.statusCode, url).toBe(status);
     return res.json();
   }
-  const register = (name: string) => request('identity/auth/register', {
+  const register = async (name: string) => app.get(AuthService).register({
     name, email: randomUUID() + '@example.invalid', password: randomUUID(),
-  });
+  }, { companyId: await app.get(DatabaseService).resolveCompanyId(), role: 'ADMIN' });
   try {
     const cashier = await register('Cajero QA');
     const other = await register('Otra caja');

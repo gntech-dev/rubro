@@ -114,10 +114,12 @@ export function ErpBackofficeWorkspace() {
   }, [tab, companyId]);
 
   useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (requested && VALID_BACKOFFICE_TABS.some(value => value === requested) && requested !== tab) return;
     setSuccessMsg(null);
     void loadAll();
     return () => { generation.current += 1; };
-  }, [loadAll]);
+  }, [loadAll, tab]);
 
   const handleCreateSupplier = async (e: React.FormEvent) => {
     e.preventDefault();

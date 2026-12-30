@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge, Card } from '@rubro/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
@@ -39,6 +41,7 @@ const UPLOAD_CHUNK_BYTES = 250 * 1024;
 const DEFAULT_SOURCE_URL = 'https://www.dgii.gov.do/app/WebApps/Consultas/RNC/DGII_RNC.zip';
 
 export function DgiiRncRegistryPanel() {
+  const canWrite = usePermission('fiscal:configure');
   const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
   const [sourceUrl, setSourceUrl] = useState(DEFAULT_SOURCE_URL);
   const [format, setFormat] = useState<'AUTO' | 'TXT_PIPE' | 'CSV'>('AUTO');
@@ -377,7 +380,7 @@ export function DgiiRncRegistryPanel() {
 
       {/* Descarga remota en segundo plano */}
       <form
-        onSubmit={(e) => void handleStartRemoteSync(e)}
+        hidden={!canWrite} onSubmit={(e) => void handleStartRemoteSync(e)}
         className="mb-4 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-xs"
       >
         <div className="font-semibold text-slate-900">
@@ -412,7 +415,7 @@ export function DgiiRncRegistryPanel() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Subida local por lotes (25 MB+ safe) */}
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+        <div hidden={!canWrite} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
           <div className="font-semibold text-slate-800">
             2. Subir archivo local grande por lotes (.txt / .csv)
           </div>
@@ -475,14 +478,14 @@ export function DgiiRncRegistryPanel() {
 
           <button
             type="button"
-            onClick={() => void handleChunkedUpload()}
+            hidden={!canWrite} onClick={() => void handleChunkedUpload()}
             disabled={importing || !selectedFile}
             className="rounded bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
           >
             {importing ? 'Subiendo por lotes...' : 'Subir archivo por lotes'}
           </button>
 
-          <form onSubmit={(e) => void handleImportSample(e)} className="border-t border-slate-200 pt-2">
+          <form hidden={!canWrite} onSubmit={(e) => void handleImportSample(e)} className="border-t border-slate-200 pt-2">
             <label className="block text-[11px] font-medium text-slate-600">
               O pega pocas líneas de prueba aquí
             </label>

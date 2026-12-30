@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge } from '@rubro/ui';
 import { useMemo, useState } from 'react';
 import { apiPost } from '../lib/api';
@@ -33,6 +35,7 @@ export function EmployeesPanel({
   onError: (msg: string | null) => void;
   onSuccess: (msg: string | null) => void;
 }) {
+  const canWrite = usePermission('hr:write');
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState('');
   const [freqFilter, setFreqFilter] = useState<'ALL' | 'BIWEEKLY' | 'MONTHLY'>('ALL');
@@ -151,7 +154,7 @@ export function EmployeesPanel({
 
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          hidden={!canWrite} onClick={() => setShowForm((v) => !v)}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
             showForm
               ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'

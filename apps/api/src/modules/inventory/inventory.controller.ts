@@ -11,6 +11,7 @@ import { InventoryService } from './inventory.service';
 export class InventoryController {
   constructor(@Inject(InventoryService) private readonly inventoryService: InventoryService) {}
 
+  @RequirePermission('inventory:write')
   @Post('warehouses')
   @ApiOperation({ summary: 'Crea un almacén asociado a una sucursal' })
   createWarehouse(@Body() body: unknown) {
@@ -45,18 +46,21 @@ export class InventoryController {
     return this.inventoryService.getKardex({ warehouseId, itemId });
   }
 
+  @RequirePermission('inventory:write')
   @Patch('min-stock')
   @ApiOperation({ summary: 'Configura el nivel de stock mínimo por artículo y almacén' })
   setMinStock(@Body() body: unknown) {
     return this.inventoryService.setMinStock(body);
   }
 
+  @RequirePermission('inventory:write')
   @Post('adjustments')
   @ApiOperation({ summary: 'Registra un ajuste de inventario justificado en el Kárdex' })
   adjust(@Body() body: unknown) {
     return this.inventoryService.adjustStock(body);
   }
 
+  @RequirePermission('inventory:write')
   @Post('transfers')
   @ApiOperation({ summary: 'Transfiere existencias entre dos almacenes' })
   transfer(@Body() body: unknown) {
