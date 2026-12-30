@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- POS-07 requiere la migración 0012. El POS guarda factura, emisor, secuencia y cobro juntos. Los documentos electrónicos quedan pendientes de firma y envío.
 - El POS permite buscar clientes por RNC o cédula en el padrón descargado, confirmar su registro con permisos y verificar el cliente antes del cobro.
 - Se corrigió el bloqueo de edición de productos cuando la web y la API usan puertos diferentes.
 - El padrón RNC ahora finaliza cuando el descompresor termina antes de que se guarde el último lote. Un ZIP inválido muestra un fallo y permite reintentar.

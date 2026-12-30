@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { expect, it } from 'vitest';
+import { DatabaseService } from '../src/modules/database/database.service';
 import { AppModule } from '../src/app.module';
 
 async function start() {
@@ -214,7 +215,46 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     expect(await request(turn)).toMatchObject({ status: 'CLOSED', differenceDop: '-2.0000' });
     await request(checkout, sale, randomUUID(), 400);
     expect(await request(checkout, sale, key)).toEqual(a);
-    expect((await request(pos + 'sessions/open', opening)).id).not.toBe(session.id);
+    const next = await request(pos + 'sessions/open', opening);
+    expect(next.id).not.toBe(session.id);
+    const db = app.get(DatabaseService);
+    const company = await db.resolveCompanyId();
+    const companies = db.repositories!.companies;
+    await companies.update(company, { legalName: 'Empresa QA', taxId: '101001577', electronicInvoicingEnabled: false });
+    const fiscal = { ...cart, heldCartId: undefined, sessionId: next.id, items: [{ ...line, quantity: '1' }],
+      amountTendered: '118', fiscalKind: 'CONSUMPTION' };
+    const fiscalKey = randomUUID();
+    await request(checkout, fiscal, fiscalKey, 409);
+    expect((await request('inventory/balances' + filter))[0].quantityOnHand).toBe('1.0000');
+    for (const documentType of ['B02', 'E31']) {
+      await request('fiscal/sequences', { companyId, documentType, startNumber: 1, endNumber: 10, expiresAt: '2099-12-31' });
+    }
+    const [firstSale, replay] = await Promise.all([request(checkout, fiscal, fiscalKey), request(checkout, fiscal, fiscalKey)]);
+    expect(replay).toEqual(firstSale);
+    expect(firstSale.fiscalNumber).toBe('B0200000001');
+    await companies.update(company, { legalName: 'Empresa QA nueva', electronicInvoicingEnabled: true });
+    expect(await request('sales/invoices/' + firstSale.invoiceId)).toMatchObject({
+      emitterLegalName: 'Empresa QA', emitterRnc: '101001577', eNcf: firstSale.fiscalNumber,
+    });
+    const service = await request('items', { companyId, name: 'Entrega', sku: 'QA-R', itemType: 'SERVICE',
+      unitPrice: '100', taxCategory: 'STANDARD' });
+    const credit = { ...fiscal, customerId: customer.id, fiscalKind: 'CREDIT', items: [{
+      itemId: service.id, name: service.name, sku: service.sku, quantity: '1', unitPrice: '100', taxRatePercent: '18',
+      priceIncludesTax: service.priceIncludesTax,
+    }], amountTendered: service.priceIncludesTax ? '100' : '118' };
+    const [electronic, manual] = await Promise.all([
+      request(checkout, credit, randomUUID()),
+      request('sales/invoices', { companyId, customerId: customer.id, documentType: 'E31',
+        lines: [{ name: 'Servicio QA', itemType: 'SERVICE', quantity: '1', unitPrice: '100', taxCategory: 'STANDARD' }] }),
+    ]);
+    expect(manual.emitterLegalName).toBe('Empresa QA nueva');
+    expect(manual.emitterRnc).toBe('101001577');
+    expect([electronic.fiscalNumber, manual.eNcf].sort()).toEqual(['E310000000001', 'E310000000002']);
+    expect(await request('sales/invoices/' + electronic.invoiceId)).toMatchObject({ status: 'ISSUED_PENDING_DGII' });
+    await app.close();
+    app = await start();
+    expect(await request(checkout, fiscal, fiscalKey)).toEqual(firstSale);
+    expect(await request(pos + 'receipts/' + electronic.receiptNumber)).toEqual(electronic);
   } finally {
     await app.close();
   }

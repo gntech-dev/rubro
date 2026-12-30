@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Money, type CurrencyCode } from '@rubro/core-domain';
 import {
+  validateDominicanTaxId,
   buildDgiiQrUrl,
   buildEcfXml,
   DominicanTaxCalculator,
@@ -23,7 +24,7 @@ import {
   type QuoteRecord,
 } from '../store/phase1-store.service';
 
-const DEFAULT_EMITTER = {
+const MEMORY_EMITTER = {
   taxId: '1-01-00157-7',
   legalName: 'Rubro Demo SRL',
   tradeName: 'Rubro',
@@ -218,6 +219,14 @@ export class SalesService {
       );
     }
 
+    const resolved = await this.database.resolveCompanyId(data.companyId);
+    const emitter = this.database.repositories
+      ? await this.database.repositories.companies.findById(resolved)
+      : MEMORY_EMITTER;
+    if (!emitter || ('isActive' in emitter && (!emitter.isActive ||
+      !validateDominicanTaxId(emitter.taxId).valid || emitter.legalName.trim().toLowerCase() === 'rubro demo srl')) || (customer && customer.companyId !== resolved)) {
+      throw new BadRequestException('Empresa emisora o cliente inválido.');
+    }
     const allocated = await this.fiscalCompliance.allocateNextForCompany(
       data.companyId,
       data.documentType,
@@ -240,7 +249,7 @@ export class SalesService {
         currency: data.currency,
         exchangeRate: data.exchangeRate,
         paymentType: data.paymentType,
-        emitter: DEFAULT_EMITTER,
+        emitter: { ...emitter, tradeName: emitter.tradeName ?? undefined, address: undefined },
         ...(customer && customer.taxId
           ? {
               buyer: {
@@ -280,7 +289,7 @@ export class SalesService {
 
       qrUrl = buildDgiiQrUrl({
         environment: (process.env.DGII_ENV as 'precert' | 'cert' | 'prod') ?? 'precert',
-        emitterRnc: DEFAULT_EMITTER.taxId,
+        emitterRnc: emitter.taxId,
         buyerTaxId: customer?.taxId ?? undefined,
         eNcf: allocated.formattedNumber,
         issueDate,
@@ -305,8 +314,8 @@ export class SalesService {
       currency: data.currency,
       exchangeRate: data.exchangeRate,
       paymentType: data.paymentType,
-      emitterRnc: DEFAULT_EMITTER.taxId,
-      emitterLegalName: DEFAULT_EMITTER.legalName,
+      emitterRnc: emitter.taxId,
+      emitterLegalName: emitter.legalName,
       buyerTaxId: customer?.taxId ?? undefined,
       buyerLegalName: customer?.legalName ?? 'Consumidor Final',
       buyerEmail: customer?.email ?? undefined,
@@ -336,6 +345,7 @@ export class SalesService {
         {
           companyId,
           customerId: customer?.id ?? null,
+          emitterTaxId: emitter.taxId, emitterName: emitter.legalName,
           documentType: data.documentType,
           eNcf: allocated.formattedNumber,
           status: record.status,
@@ -531,6 +541,7 @@ export class SalesService {
         {
           companyId,
           customerId: original.customerId ?? null,
+          emitterTaxId: original.emitterRnc, emitterName: original.emitterLegalName,
           documentType: creditNoteType,
           eNcf: allocated.formattedNumber,
           status: record.status,
@@ -692,6 +703,8 @@ export class SalesService {
     discountTotal: string;
     taxTotal: string;
     grandTotal: string;
+    emitterTaxId?: string | null;
+    emitterName?: string | null;
     securityCode: string | null;
     qrUrl: string | null;
     issueDate: Date;
@@ -715,6 +728,7 @@ export class SalesService {
   }): Promise<InvoiceRecord> {
     const repos = this.database.repositories!;
     const company = await repos.companies.findById(row.companyId);
+    if (!company) throw new NotFoundException('Empresa emisora no encontrada.');
     const customer = row.customerId ? await repos.customers.findByIdAny(row.customerId) : null;
 
     let taxableBase18 = new Decimal(0);
@@ -769,8 +783,8 @@ export class SalesService {
       referenceInvoiceId: row.referenceInvoiceId ?? undefined,
       modificationCode: (row.modificationCode as InvoiceRecord['modificationCode']) ?? undefined,
       modificationReason: row.modificationReason ?? undefined,
-      emitterRnc: company?.taxId ?? DEFAULT_EMITTER.taxId,
-      emitterLegalName: company?.legalName ?? DEFAULT_EMITTER.legalName,
+      emitterRnc: row.emitterTaxId ?? company.taxId,
+      emitterLegalName: row.emitterName ?? company.legalName,
       buyerTaxId: customer?.taxId ?? undefined,
       buyerLegalName: customer?.legalName ?? 'Consumidor Final',
       buyerEmail: customer?.email ?? undefined,

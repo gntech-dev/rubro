@@ -48,12 +48,15 @@ export interface AllocatedFiscalSequence {
  * Asigna el próximo NCF / e-NCF dentro de una transacción ACID utilizando
  * SELECT ... FOR UPDATE para evitar colisiones y saltos bajo concurrencia.
  */
+export class SequenceUnavailable extends Error {}
+
 export async function allocateNextFiscalSequence(
-  db: RubroDatabase,
+  db: Pick<RubroDatabase, 'transaction'>,
   params: {
     companyId: string;
     documentType: AllocatableDocumentType;
     now?: Date;
+    id?: string;
   },
 ): Promise<AllocatedFiscalSequence> {
   const todayIso = (params.now ?? new Date()).toISOString().slice(0, 10);
@@ -67,15 +70,16 @@ export async function allocateNextFiscalSequence(
           eq(fiscalSequences.companyId, params.companyId),
           eq(fiscalSequences.documentType, params.documentType),
           eq(fiscalSequences.isActive, true),
+          params.id ? eq(fiscalSequences.id, params.id) : undefined,
         ),
       )
       .orderBy(asc(fiscalSequences.expiresAt), asc(fiscalSequences.startNumber))
       .for('update');
 
-    const sequence = rows.find((row) => row.expiresAt >= todayIso);
+    const sequence = rows.find((row) => row.expiresAt >= todayIso && row.currentNumber < row.endNumber);
     if (!sequence) {
-      throw new Error(
-        `No existe secuencia fiscal activa y vigente para ${params.documentType} en la empresa.`,
+      throw new SequenceUnavailable(
+        `No existe secuencia fiscal activa, vigente y con saldo para ${params.documentType} en la empresa.`,
       );
     }
 
@@ -83,7 +87,7 @@ export async function allocateNextFiscalSequence(
       sequence.currentNumber === 0 ? sequence.startNumber : sequence.currentNumber + 1;
 
     if (nextNumber > sequence.endNumber) {
-      throw new Error(`La secuencia fiscal para ${params.documentType} está agotada.`);
+      throw new SequenceUnavailable(`La secuencia fiscal para ${params.documentType} está agotada.`);
     }
 
     await tx

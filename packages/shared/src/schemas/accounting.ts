@@ -104,6 +104,7 @@ export const posPaymentSplitSchema = z.object({
 });
 
 export const posCheckoutSchema = z.object({
+  fiscalKind: z.enum(['CONSUMPTION', 'CREDIT', 'SPECIAL', 'GOVERNMENT']).optional(),
   heldCartId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),
   customerId: z.string().uuid().nullable().optional(),

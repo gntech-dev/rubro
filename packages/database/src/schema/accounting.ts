@@ -1,3 +1,4 @@
+import { invoices } from './sales.js';
 import { sql } from 'drizzle-orm';
 import { users } from './auth.js';
 import {
@@ -128,6 +129,8 @@ export const posReceipts = pgTable(
     discountAuthorizedByName: varchar('discount_authorized_by_name', { length: 120 }),
     requestKey: varchar('request_key', { length: 128 }),
     requestHash: varchar('request_hash', { length: 64 }),
+    invoiceId: uuid('invoice_id').references(() => invoices.id, { onDelete: 'restrict' }),
+    fiscalNumber: varchar('fiscal_number', { length: 13 }),
     receiptNumber: varchar('receipt_number', { length: 32 }).notNull(),
     paymentMethod: varchar('payment_method', { length: 20 }).notNull(),
     subtotal: numeric('subtotal', { precision: 18, scale: 4 }).notNull(),
@@ -142,6 +145,7 @@ export const posReceipts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('pos_receipts_invoice_uq').on(table.invoiceId),
     uniqueIndex('pos_receipts_company_num_uq').on(table.companyId, table.receiptNumber),
     uniqueIndex('pos_receipts_request_uq').on(table.companyId, table.requestKey),
     index('pos_receipts_company_customer_idx').on(table.companyId, table.customerId),

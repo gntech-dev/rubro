@@ -12,9 +12,9 @@ CAT-01 corrige la edición de productos entre puertos distintos. Actualizar la A
 
 ## Primeros pasos para POS-07
 
-1. Revisar la configuración electronicInvoicingEnabled de la empresa y las secuencias autorizadas. Validar la modalidad antes de cobrar.
-2. Revisar [facturación](../apps/api/src/modules/sales/sales.service.ts) y [cobro](../packages/database/src/pos.ts). Vincular venta y comprobante de forma duradera con una clave única. No repetir el descuento de stock, asiento o numeración al reintentar.
-3. Probar concurrencia, reimpresión, fallos de firma, rechazo y recuperación tras reinicio con datos sintéticos. Mantener visible el carácter interno del ticket hasta completar la integración.
+1. La migración 0012 y la asignación de número en caja ya están implementadas. Revisa [POS](../packages/database/src/pos.ts) y [Ventas](../apps/api/src/modules/sales/sales.service.ts).
+2. Continúa con firma y envío electrónico a partir de la factura existente, sin reservar otra secuencia. Conserva los datos históricos y revisa descuentos y precios con impuestos incluidos.
+3. Prueba aceptación, rechazo y recuperación tras reinicio con certificados sintéticos. No marques un documento pendiente como aceptado.
 
 ## Continuidad de POS-06
 

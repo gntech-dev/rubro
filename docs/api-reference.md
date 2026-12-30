@@ -168,3 +168,18 @@ Una cantidad superior a la vendida o línea inexistente devuelve 400. Un rol sin
 ### Edición del catálogo desde otro origen
 
 La API anuncia PATCH en la respuesta OPTIONS para permitir cambios desde la web en otro puerto. La edición conserva los requisitos de autenticación y permisos del endpoint.
+
+### Comprobantes POS (0012)
+
+`POST /v1/identity/company` acepta el booleano `electronicInvoicingEnabled` con permiso de gestión. En PostgreSQL, `POST /v1/accounting/pos/checkout` admite `fiscalKind` opcional junto con artículos de catálogo e Idempotency-Key. Omitirlo mantiene el ticket interno. No envíes la serie ni el número desde el cliente.
+
+| fiscalKind | false | true |
+| --- | --- | --- |
+| CONSUMPTION | B02 | E32 |
+| CREDIT | B01 | E31 |
+| SPECIAL | B14 | E44 |
+| GOVERNMENT | B15 | E45 |
+
+La respuesta y la reimpresión incluyen `invoiceId` y `fiscalNumber`. La serie E queda en `ISSUED_PENDING_DGII` sin firma ni transmisión. Un emisor o cliente inválido devuelve 400. Sin rango disponible se devuelve 409 y se revierte el cobro. Las facturas antiguas sin datos de emisor guardados consultan la empresa actual.
+
+Referencias consultadas el 30 de diciembre de 2026. [DGII, estructura y tipos, NG 06-2018 y NG 05-2019](https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscales/Paginas/tiposComprobantes.aspx) y [Guía 5 de comprobantes fiscales](https://dgii.gov.do/publicacionesOficiales/bibliotecaVirtual/GuiasContribuyente/Comprobantes%20Fiscales%20y%20Facturacin/1-Guia%205-Comprobantes%20Fiscales.pdf).

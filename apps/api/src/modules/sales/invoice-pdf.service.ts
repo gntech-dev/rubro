@@ -220,8 +220,12 @@ export class InvoicePdfService {
         font: fontRegular,
         color: rgb(0.35, 0.4, 0.46),
       });
+    } else if (invoice.isElectronic) {
+      page.drawText('PENDIENTE DE FIRMA Y ENVÍO - SIN VALOR FISCAL', {
+        x: margin, y: 90, size: 10, font: fontBold,
+      });
     } else {
-      page.drawText('Comprobante Fiscal Tradicional Serie B (Período de gracia e-CF DGII)', {
+      page.drawText('Comprobante Fiscal Tradicional Serie B', {
         x: margin,
         y: 90,
         size: 9,
@@ -229,7 +233,7 @@ export class InvoicePdfService {
         color: rgb(0.06, 0.09, 0.16),
       });
       page.drawText(
-        `NCF: ${invoice.eNcf}${invoice.sequenceExpiresAt ? `  ·  Válido hasta: ${invoice.sequenceExpiresAt}` : ''}  ·  Incluido en Formato 607.`,
+        `NCF: ${invoice.eNcf}${invoice.sequenceExpiresAt ? `  ·  Válido hasta: ${invoice.sequenceExpiresAt}` : ''}`,
         {
           x: margin,
           y: 74,

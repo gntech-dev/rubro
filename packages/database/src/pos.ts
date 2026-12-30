@@ -1,9 +1,11 @@
+import { posDocumentType, validateDominicanTaxId } from '@rubro/locale-do';
+import { allocateNextFiscalSequence, SequenceUnavailable } from './fiscal-sequence.js';
 import { ownedCart } from './held-carts.js';
 import { Money } from '@rubro/core-domain';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
-  customers, inventoryLedger, inventoryLots, items, stockBalances, warehouses,
+  invoices, invoiceLines, customers, inventoryLedger, inventoryLots, items, stockBalances, warehouses,
   auditLogs, chartOfAccounts, companies, journalEntries, journalEntryLines,
   posCashSessions as sessions, posReceipts as receipts, posHeldCarts,
 } from './schema/index.js';
@@ -181,7 +183,10 @@ export function posRepository(db: RubroDatabase) {
         company: { legalName: string; taxId: string },
         customer?: { legalName: string; taxId: string | null },
       ) => { ticket58mm: string; ticket80mm: string },
-      cart?: CatalogCart, heldCartId?: string) {
+      cart?: CatalogCart, heldCartId?: string, fiscal?: {
+        kind: Parameters<typeof posDocumentType>[0];
+        lines: {lineTotal: string; lineTax: string; discountAmount?: string}[];
+      }) {
       return db.transaction(async tx => {
         const { companyId, sessionId, grandTotal, requestKey } = sale;
         // Serialize numbering and retries across terminals belonging to this company.
@@ -218,8 +223,38 @@ export function posRepository(db: RubroDatabase) {
           if (!found) return 'customer' as const;
           customer = found;
         }
+        if (fiscal && (!company?.isActive || !validateDominicanTaxId(company.taxId).valid ||
+          company.legalName.trim().toLowerCase() === 'rubro demo srl' || !requestKey || !cart ||
+          (fiscal.kind !== 'CONSUMPTION' && !customer?.taxId))) return 'invalidFiscal' as const;
         const cost = cart ? await dispatch(tx, sale, cart) : Money.zero();
         if (typeof cost === 'string') return cost;
+        if (fiscal && cart && company) {
+          const documentType = posDocumentType(fiscal.kind, company.electronicInvoicingEnabled);
+          const allocated = await allocateNextFiscalSequence(tx, { companyId, documentType, now: sale.createdAt });
+          const [invoice] = await tx.insert(invoices).values({
+            companyId, customerId: sale.customerId, documentType, eNcf: allocated.formattedNumber,
+            emitterTaxId: company.taxId, emitterName: company.legalName,
+            status: company.electronicInvoicingEnabled ? 'ISSUED_PENDING_DGII' : 'ACCEPTED',
+            subtotal: sale.subtotal, taxTotal: sale.taxTotal, discountTotal: sale.discountTotal,
+            grandTotal, issueDate: sale.createdAt, notes: 'POS ' + sale.id,
+          }).returning({ id: invoices.id });
+          sale.invoiceId = invoice!.id;
+          sale.fiscalNumber = allocated.formattedNumber;
+          const details = [];
+          for (const [index, line] of cart.items.entries()) {
+            const [item] = await tx.select().from(items).where(eq(items.id, line.itemId!));
+            const amount = fiscal.lines[index]!;
+            const gross = Money.from(line.unitPrice).multiply(line.quantity).round(2).amount;
+            details.push({
+              invoiceId: invoice!.id, lineNumber: index + 1, itemId: item!.id, name: item!.name,
+              itemType: item!.itemType, taxCategory: item!.taxCategory, quantity: line.quantity,
+              unitPrice: item!.unitPrice, taxableAmount: amount.lineTotal, taxAmount: amount.lineTax,
+              discountRatePercent: gross.gt(0) ? Money.from(amount.discountAmount ?? '0').amount.times(100).div(gross).toFixed(4) : '0',
+              lineTotal: Money.from(amount.lineTotal).add(Money.from(amount.lineTax)).toFixedInternal(),
+            });
+          }
+          await tx.insert(invoiceLines).values(details);
+        }
         const journalTotal = Money.from(grandTotal).add(cost).toFixedInternal();
         if (cost.amount.gt(0)) {
           lines.push(
@@ -286,6 +321,9 @@ export function posRepository(db: RubroDatabase) {
         });
         if (held) await tx.delete(posHeldCarts).where(held);
         return ticket(row!);
+      }).catch((error: unknown) => {
+        if (error instanceof SequenceUnavailable) return 'sequence' as const;
+        throw error;
       });
     },
 
