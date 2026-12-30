@@ -8,6 +8,7 @@ import { apiGet, apiPatch, apiPost } from '../lib/api';
 interface ItemRecord {
   id: string;
   sku: string;
+  barcode?: string;
   name: string;
   category?: string;
   imageUrl?: string;
@@ -45,6 +46,7 @@ export function ProductsCatalogWorkspace() {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [itemSku, setItemSku] = useState('');
+  const [itemBarcode, setItemBarcode] = useState('');
   const [itemName, setItemName] = useState('');
   const [itemCategory, setItemCategory] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
@@ -94,13 +96,14 @@ export function ProductsCatalogWorkspace() {
       const matchesCategory = categoryFilter === 'Todas' || (it.category ?? '').trim() === categoryFilter;
       if (!matchesCategory) return false;
       if (!term) return true;
-      return [it.name, it.sku, it.category ?? ''].join(' ').toLowerCase().includes(term);
+      return [it.name, it.sku, it.barcode ?? '', it.category ?? ''].join(' ').toLowerCase().includes(term);
     });
   }, [items, query, categoryFilter]);
 
   const resetForm = () => {
     setEditingItemId(null);
     setItemSku('');
+    setItemBarcode('');
     setItemName('');
     setItemCategory('');
     setItemImageUrl('');
@@ -114,6 +117,7 @@ export function ProductsCatalogWorkspace() {
     setSuccessMsg(null);
     setEditingItemId(it.id);
     setItemSku(it.sku);
+    setItemBarcode(it.barcode ?? '');
     setItemName(it.name);
     setItemCategory(it.category ?? '');
     setItemImageUrl(it.imageUrl ?? '');
@@ -128,11 +132,13 @@ export function ProductsCatalogWorkspace() {
     setSuccessMsg(null);
     setSubmitting(true);
     try {
+      const barcode = itemBarcode.trim();
       const category = itemCategory.trim();
       const imageUrl = itemImageUrl.trim();
       if (editingItemId) {
         const updated = await apiPatch<ItemRecord>(`/v1/items/${editingItemId}`, {
           name: itemName,
+          barcode: barcode || null,
           category: category || null,
           imageUrl: imageUrl || null,
           unitPrice: itemPrice,
@@ -145,6 +151,7 @@ export function ProductsCatalogWorkspace() {
         const created = await apiPost<ItemRecord>('/v1/items', {
           companyId: 'default-company',
           sku: itemSku,
+          barcode: barcode || undefined,
           name: itemName,
           category: category || undefined,
           imageUrl: imageUrl || undefined,
@@ -178,7 +185,7 @@ export function ProductsCatalogWorkspace() {
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
           <Badge tone="neutral">{items.length} artículos</Badge>
           <span className="text-slate-400">·</span>
-          <Link href="/operaciones" className="font-medium text-emerald-700 hover:underline">
+          <Link href="/operaciones?tab=inventory" className="font-medium text-emerald-700 hover:underline">
             Ajustar existencias en Inventario
           </Link>
           <span className="text-slate-400">·</span>
@@ -276,7 +283,20 @@ export function ProductsCatalogWorkspace() {
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
             />
           </div>
-          <div className="lg:col-span-2">
+          <div>
+            <label className="block text-xs font-medium text-slate-700">Código de barras</label>
+            <input
+              value={itemBarcode}
+              onChange={(e) => setItemBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
+              placeholder="EAN-13 / UPC"
+              maxLength={64}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+            />
+          </div>
+          <div>
             <label className="block text-xs font-medium text-slate-700">
               Foto (URL https:// o /ruta)
             </label>
@@ -316,7 +336,7 @@ export function ProductsCatalogWorkspace() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, SKU o categoría..."
+            placeholder="Buscar por nombre, SKU, código de barras o categoría..."
             aria-label="Buscar productos"
             className="w-full max-w-xs rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
           />
@@ -394,7 +414,10 @@ export function ProductsCatalogWorkspace() {
                           )}
                           <div className="min-w-0">
                             <div className="truncate font-semibold text-slate-900">{it.name}</div>
-                            <div className="font-mono text-[10px] text-slate-400">{it.sku}</div>
+                            <div className="font-mono text-[10px] text-slate-400">
+                              {it.sku}
+                              {it.barcode ? ` · CB: ${it.barcode}` : ''}
+                            </div>
                           </div>
                         </div>
                       </td>

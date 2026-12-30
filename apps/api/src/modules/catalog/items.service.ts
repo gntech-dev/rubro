@@ -141,7 +141,7 @@ export class ItemsService {
       const row = await repos.items.update(id, {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
-        ...(data.barcode !== undefined ? { barcode: data.barcode } : {}),
+        ...(data.barcode !== undefined ? { barcode: data.barcode || null } : {}),
         ...(data.category !== undefined ? { category: data.category || null } : {}),
         ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl || null } : {}),
         ...(data.unitOfMeasure !== undefined ? { unitOfMeasure: data.unitOfMeasure } : {}),
@@ -163,7 +163,7 @@ export class ItemsService {
       ...existing,
       ...(data.name !== undefined ? { name: data.name } : {}),
       ...(data.description !== undefined ? { description: data.description } : {}),
-      ...(data.barcode !== undefined ? { barcode: data.barcode } : {}),
+      ...(data.barcode !== undefined ? { barcode: data.barcode || undefined } : {}),
       ...(data.category !== undefined ? { category: data.category || undefined } : {}),
       ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl || undefined } : {}),
       ...(data.unitOfMeasure !== undefined ? { unitOfMeasure: data.unitOfMeasure } : {}),
