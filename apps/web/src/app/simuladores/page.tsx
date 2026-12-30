@@ -8,15 +8,14 @@ import { TreasuryAndDgiiPreview } from '../../components/treasury-and-dgii-previ
 
 export default function SimuladoresPage() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold text-slate-900">Simuladores y Vistas Previas</h1>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-900">
+        <p>
+          Calculadoras locales (sin escritura en base de datos) para probar validaciones DGII, XML
+          e-CF, costo promedio, cotejo de 3 vías, nómina TSS/ISR y POS.
+        </p>
         <Badge tone="info">Cálculo local / Demo</Badge>
       </div>
-      <p className="text-xs text-slate-600">
-        Calculadoras locales (sin escritura en base de datos) para probar validaciones DGII, XML
-        e-CF, costo promedio, cotejo de 3 vías, nómina TSS/ISR y POS.
-      </p>
       <RdCompliancePlayground />
       <EcfInvoicePreview />
       <KardexAndMatchPreview />
