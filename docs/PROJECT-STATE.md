@@ -1,6 +1,6 @@
 # Estado de Rubro
 
-Corte funcional del 30 de diciembre de 2026, hasta [PR #41](https://github.com/gntech-dev/rubro/pull/41), commit [9c2570f](https://github.com/gntech-dev/rubro/commit/9c2570fa9b27cb88bfa4c973d000fc7c3f87cf34). Compara con `origin/main` al retomar. La versión declarada en [package.json](../package.json) es `0.1.0`. Las mejoras posteriores se documentan [sin publicar](../CHANGELOG.md).
+Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://github.com/gntech-dev/rubro/pull/47). Compara con `origin/main` al retomar. La versión declarada en [package.json](../package.json) es `0.1.0`. Las mejoras posteriores se documentan [sin publicar](../CHANGELOG.md).
 
 ## Evidencia funcional
 
@@ -17,9 +17,13 @@ Corte funcional del 30 de diciembre de 2026, hasta [PR #41](https://github.com/g
 
 [CI del PR #41](https://github.com/gntech-dev/rubro/actions/runs/52677565630) pasó con Node 22 y PostgreSQL 16. Se ejecutaron 101 pruebas generales y dos de PostgreSQL por separado. En Chromium se probó efectivo, recuperación de un cobro cuya respuesta se perdió y salida PDF de 58 y 80 mm. No se validó hardware físico ni se certificó el cumplimiento fiscal.
 
+## Carritos suspendidos (POS-05)
+
+[Persistencia por cajero](../packages/database/src/held-carts.ts) y [prueba de integración](../apps/api/test/pos-postgres.test.ts). Se comprobó recuperación tras reinicio, aislamiento, cambio de precio, falta de stock y reintento de cobro. En Chromium a 1440 × 940 y 390 × 844 se suspendió y reanudó tras recargar. El cierre tras el cobro móvil dio RD$0.00 de diferencia.
+
 ## Límites del corte
 
-- La última migración revisada es [0010](../packages/database/drizzle/0010_flowery_cannonball.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
+- La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
 - El despliegue usado para las pruebas fue temporal. No dependas de sus procesos, credenciales, archivos ni datos. No hay evidencia aquí de un despliegue de producción.
 - La cobertura anterior se limita a los flujos indicados. Revisa los [pendientes](KNOWN-ISSUES.md) antes de ampliar el alcance.
 

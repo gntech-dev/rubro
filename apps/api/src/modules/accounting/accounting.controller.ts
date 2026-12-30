@@ -92,6 +92,30 @@ export class AccountingController {
   }
 
   @RequirePermission('pos:operate')
+  @Get('pos/held-carts')
+  listHeld(@Req() req: PosRequest) {
+    return this.accounting.listHeld(req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
+  @Post('pos/held-carts')
+  suspend(@Req() req: PosRequest, @Body() body: unknown) {
+    return this.accounting.suspend(body, req.actorUserId, req.actorRole);
+  }
+
+  @RequirePermission('pos:operate')
+  @Post('pos/held-carts/:id/resume')
+  resume(@Req() req: PosRequest, @Param('id') id: string, @Body('sessionId') sessionId: string) {
+    return this.accounting.resume(id, sessionId, req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
+  @Post('pos/held-carts/:id/discard')
+  discard(@Req() req: PosRequest, @Param('id') id: string) {
+    return this.accounting.discard(id, req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
   @Get('pos/sessions/active')
   activeSession(@Req() req: PosRequest, @Query('registerCode') register: string) {
     return this.accounting.posSession({ register }, req.actorUserId);

@@ -23,6 +23,7 @@ import {
   createJournalEntrySchema,
   openCashRegisterSchema,
   posCheckoutSchema,
+  holdCartSchema,
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -359,6 +360,56 @@ export class AccountingService {
     }
   }
 
+  private async cartOwner(actor?: string) {
+    if (!actor) throw new ForbiddenException('Se requiere una sesión autenticada.');
+    const repo = this.database.repositories?.heldCarts;
+    if (!repo) throw new BadRequestException('Suspender ventas requiere PostgreSQL.');
+    return { repo, companyId: await this.posCompany(), cashierId: actor };
+  }
+
+  async listHeld(actor?: string) {
+    const { repo, companyId, cashierId } = await this.cartOwner(actor);
+    return repo.list(companyId, cashierId);
+  }
+
+  async discard(id: string, actor?: string) {
+    this.validateSessionId(id);
+    const { repo, companyId, cashierId } = await this.cartOwner(actor);
+    const removed = await repo.discard(companyId, cashierId, id);
+    if (!removed) throw new NotFoundException('Carrito no encontrado.');
+    return removed;
+  }
+
+  async suspend(body: unknown, actor?: string, role?: string) {
+    const parsed = holdCartSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Carrito inválido. Revisa los artículos y cantidades.');
+    if (parsed.data.lines.some(l => l.discount) && !['ADMIN', 'OWNER'].includes(role ?? '')) {
+      throw new ForbiddenException('No tienes permiso para autorizar descuentos.');
+    }
+    return this.accessCart(parsed.data.sessionId, parsed.data, actor);
+  }
+
+  async resume(id: string, sessionId: string, actor?: string) {
+    this.validateSessionId(id);
+    this.validateSessionId(sessionId);
+    return this.accessCart(sessionId, { id }, actor);
+  }
+
+  private async accessCart(sessionId: string, input: ReturnType<typeof holdCartSchema.parse> | { id: string }, actor?: string) {
+    const { repo, companyId, cashierId } = await this.cartOwner(actor);
+    const result = await repo.access(companyId, cashierId, sessionId, input);
+    if (result === 'missing') throw new NotFoundException('No se encontró el carrito o el turno abierto.');
+    if (typeof result === 'string') {
+      throw new ConflictException({
+        customer: 'El cliente ya no está disponible.',
+        warehouse: 'El almacén está inactivo o no existe.',
+        stock: 'No hay suficientes existencias en el almacén. Revisa el inventario.',
+        catalog: 'Un artículo ya no está disponible en el catálogo.',
+      }[result]);
+    }
+    return result;
+  }
+
   async posSession(filter: { id: string } | { register: string }, actor?: string) {
     if ('register' in filter) {
       if (!filter.register?.trim()) throw new BadRequestException('Indique la caja.');
@@ -466,7 +517,7 @@ export class AccountingService {
     }
     const d = parsed.data;
     this.validateSessionId(d.sessionId);
-    const catalog = !!d.warehouseId || d.items.some(i => i.itemId);
+    const catalog = !!d.heldCartId || !!d.warehouseId || d.items.some(i => i.itemId);
     if (catalog && (!this.database.repositories || !key || d.items.some(i => !i.itemId))) {
       throw new BadRequestException('Se requiere PostgreSQL, clave de venta y artículos del catálogo.');
     }
@@ -653,7 +704,8 @@ export class AccountingService {
         requestHash: key ? createHash('sha256').update(JSON.stringify({ ...d, companyId })).digest('hex') : undefined,
       }, actor, lines.map(l => ({
         accountCode: l.accountCode, description: l.description, debit: String(l.debit), credit: String(l.credit),
-      })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined);
+      })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined, d.heldCartId);
+      if (result === 'heldMissing') throw new ConflictException('El carrito ya fue cobrado, sustituido o descartado.');
       if (result === 'catalog') throw new ConflictException('El catálogo cambió. Actualiza la lista y revisa los precios.');
       if (result === 'stock') throw new ConflictException('Existencias insuficientes o almacén no disponible.');
       if (result === 'customer') throw new BadRequestException('El cliente seleccionado no existe o está inactivo.');

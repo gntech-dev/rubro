@@ -110,7 +110,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] Pantalla completa, controles táctiles, búsqueda por nombre, SKU o lector de barras con Enter.
 - [x] Carrito, cantidades, ITBIS, apertura, cobro por efectivo, tarjeta o transferencia, devuelta y arqueo.
 - [x] Tickets de 58 y 80 mm, reimpresión desde el navegador y recuperación de cobros pendientes.
-- [ ] Fotos, categorías, selección de cliente, descuentos autorizados, ventas suspendidas y pagos mixtos.
+- [x] Fotos, categorías, selección de cliente, descuentos autorizados, ventas suspendidas y pagos mixtos.
 - [ ] NCF y e-CF desde la caja, impresión directa ESC/POS y conciliación por método de pago.
 
 ### 3. Operación sin conexión
