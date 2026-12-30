@@ -94,8 +94,34 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     });
     expect(discounted.ticket80mm).toContain('DESCUENTO');
     expect(await request(pos + 'receipts/' + discounted.receiptNumber)).toEqual(discounted);
+    const mixedKey = randomUUID();
+    const mixedSale = {
+      ...sale,
+      paymentMethod: 'MIXED',
+      amountTendered: undefined,
+      payments: [
+        { method: 'CASH', amount: '500' },
+        { method: 'TRANSFER', amount: '400' },
+      ],
+    };
+    const mixed = await request(checkout, mixedSale, mixedKey);
+    expect(mixed).toMatchObject({
+      paymentMethod: 'MIXED',
+      changeAmount: '88.0000',
+      payments: [
+        { method: 'CASH', amount: '500.00' },
+        { method: 'TRANSFER', amount: '400.00' },
+      ],
+    });
+    expect(await request(checkout, mixedSale, mixedKey)).toEqual(mixed);
     expect(await request(pos + 'sessions/active?registerCode=caja-01')).toMatchObject({
-      id: session.id, cashSalesDop: '812.0000', expectedCashDop: '5812.0000',
+      id: session.id,
+      cashSalesDop: '1224.0000',
+      expectedCashDop: '6224.0000',
+      salesByMethod: {
+        CASH: '1224.0000',
+        TRANSFER: '400.0000',
+      },
     });
     const entries = await request('accounting/journal-entries?companyId=default-company');
     expect(entries.filter((e: { referenceId: string }) => e.referenceId === a.receiptNumber))
@@ -127,7 +153,7 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     expect(posted.totalDebit).toBe('356.00');
     expect(posted.totalCredit).toBe('356.00');
     expect(posted.lines).toContainEqual(expect.objectContaining({ accountCode: '5101', debit: '120.00' }));
-    await request(turn + '/close', { countedCashDop: '5810' });
+    await request(turn + '/close', { countedCashDop: '6222' });
     await app.close();
     app = await start();
     expect((await request('inventory/balances' + filter))[0].quantityOnHand).toBe('1.0000');

@@ -372,7 +372,42 @@ export class AccountingService {
         this.store.posOwners.get(s.id) === actor && ('id' in filter ? s.id === filter.id
           : s.status === 'OPEN' && s.registerCode === filter.register));
     if (!row) throw new NotFoundException('Turno no encontrado.');
-    return row;
+    if (repo) return row;
+    const sessionReceipts = [...this.store.posReceipts.values()].filter((r) => r.sessionId === row.id);
+    let cash = new Decimal(0);
+    let card = new Decimal(0);
+    let transfer = new Decimal(0);
+    for (const r of sessionReceipts) {
+      if (r.payments && r.payments.length > 0) {
+        let remainingChange = new Decimal(r.changeAmount);
+        for (const split of r.payments) {
+          let amt = new Decimal(split.amount);
+          if (split.method === 'CASH' && remainingChange.gt(0)) {
+            const deduct = Decimal.min(amt, remainingChange);
+            amt = amt.minus(deduct);
+            remainingChange = remainingChange.minus(deduct);
+          }
+          if (split.method === 'CASH') cash = cash.plus(amt);
+          else if (split.method === 'CARD') card = card.plus(amt);
+          else if (split.method === 'TRANSFER') transfer = transfer.plus(amt);
+        }
+      } else if (r.paymentMethod === 'CASH') {
+        cash = cash.plus(r.grandTotal);
+      } else if (r.paymentMethod === 'CARD') {
+        card = card.plus(r.grandTotal);
+      } else if (r.paymentMethod === 'TRANSFER') {
+        transfer = transfer.plus(r.grandTotal);
+      }
+    }
+    return {
+      ...row,
+      receiptCount: sessionReceipts.length,
+      salesByMethod: {
+        CASH: cash.toFixed(4),
+        CARD: card.toFixed(4),
+        TRANSFER: transfer.toFixed(4),
+      },
+    };
   }
 
   async posReceipt(number: string, actor?: string) {
@@ -495,23 +530,77 @@ export class AccountingService {
     const discountAuthorizedByName = hasDiscount ? (actorUserName?.trim() || actorRole || 'ADMIN') : null;
 
     const grandTotal = subtotal.plus(taxTotal);
-    const tendered = new Decimal(d.amountTendered);
-    if (d.paymentMethod === 'CASH' && tendered.lessThan(grandTotal)) {
-      throw new BadRequestException(
-        `El efectivo recibido (${tendered.toFixed(2)}) es menor al total (${grandTotal.toFixed(2)}).`,
-      );
+    if (grandTotal.lte(0)) throw new BadRequestException('El total debe ser positivo.');
+
+    const isMixed = d.paymentMethod === 'MIXED' || (Array.isArray(d.payments) && d.payments.length > 0);
+    let normalizedPayments: Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }> = [];
+    let tendered = new Decimal(0);
+    let change = new Decimal(0);
+    let cashNet = new Decimal(0);
+    let electronicTotal = new Decimal(0);
+
+    if (isMixed) {
+      if (!d.payments || d.payments.length < 2) {
+        throw new BadRequestException('Indica al menos dos métodos de pago para cobro mixto.');
+      }
+      let cashTendered = new Decimal(0);
+      for (const split of d.payments) {
+        const amt = new Decimal(split.amount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        if (amt.lte(0)) {
+          throw new BadRequestException('Cada monto de pago mixto debe ser mayor que cero.');
+        }
+        normalizedPayments.push({ method: split.method, amount: amt.toFixed(2) });
+        if (split.method === 'CASH') cashTendered = cashTendered.plus(amt);
+        else electronicTotal = electronicTotal.plus(amt);
+        tendered = tendered.plus(amt);
+      }
+      if (electronicTotal.gt(grandTotal)) {
+        throw new BadRequestException('Los pagos electrónicos no pueden superar el total de la venta.');
+      }
+      if (tendered.lt(grandTotal)) {
+        throw new BadRequestException(
+          `La suma de los pagos (${tendered.toFixed(2)}) es menor al total (${grandTotal.toFixed(2)}).`,
+        );
+      }
+      change = tendered.minus(grandTotal);
+      cashNet = cashTendered.minus(change);
+      if (cashNet.lt(0)) {
+        throw new BadRequestException('La devuelta no puede superar el efectivo recibido.');
+      }
+    } else {
+      if (!d.amountTendered) {
+        throw new BadRequestException('Indica el monto recibido.');
+      }
+      tendered = new Decimal(d.amountTendered).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      if (d.paymentMethod === 'CASH' && tendered.lessThan(grandTotal)) {
+        throw new BadRequestException(
+          `El efectivo recibido (${tendered.toFixed(2)}) es menor al total (${grandTotal.toFixed(2)}).`,
+        );
+      }
+      if (d.paymentMethod !== 'CASH' && !tendered.eq(grandTotal)) {
+        throw new BadRequestException('El cobro electrónico debe coincidir con el total.');
+      }
+      change = d.paymentMethod === 'CASH' ? tendered.minus(grandTotal) : new Decimal(0);
+      if (d.paymentMethod === 'CASH') cashNet = grandTotal;
+      else electronicTotal = grandTotal;
+      normalizedPayments = [{ method: d.paymentMethod as 'CASH' | 'CARD' | 'TRANSFER', amount: tendered.toFixed(2) }];
     }
-    if (d.paymentMethod !== 'CASH' && !tendered.eq(grandTotal)) {
-      throw new BadRequestException('El cobro electrónico debe coincidir con el total.');
-    }
-    const change = d.paymentMethod === 'CASH' ? tendered.minus(grandTotal) : new Decimal(0);
 
     const now = new Date().toISOString();
-    if (grandTotal.lte(0)) throw new BadRequestException('El total debe ser positivo.');
     const lines = buildSaleJournalLines({
-      subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), isCash: d.paymentMethod === 'CASH',
+      subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), isCash: true,
     });
-    if (d.paymentMethod !== 'CASH') {
+    if (isMixed) {
+      const creditLines = lines.slice(1);
+      lines.length = 0;
+      if (cashNet.gt(0)) {
+        lines.push({ accountCode: '1101', debit: cashNet.toFixed(4), credit: '0', description: 'Efectivo POS (mixto)' });
+      }
+      if (electronicTotal.gt(0)) {
+        lines.push({ accountCode: '1102', debit: electronicTotal.toFixed(4), credit: '0', description: 'Cobro electrónico POS (mixto)' });
+      }
+      lines.push(...creditLines);
+    } else if (d.paymentMethod !== 'CASH') {
       lines[0] = { ...lines[0]!, accountCode: '1102', description: 'Cobro electrónico POS' };
     }
     const render = (
@@ -520,7 +609,8 @@ export class AccountingService {
       customer?: { legalName: string; taxId?: string | null },
     ) => {
       const base = {
-        paymentMethod: d.paymentMethod,
+        paymentMethod: isMixed ? ('MIXED' as const) : d.paymentMethod,
+        payments: normalizedPayments,
         companyName: company?.legalName ?? d.companyName,
         rnc: company?.taxId ?? d.rnc,
         receiptNumber,
@@ -543,7 +633,9 @@ export class AccountingService {
       };
     };
     const sale = {
-      id: randomUUID(), sessionId: d.sessionId, paymentMethod: d.paymentMethod,
+      id: randomUUID(), sessionId: d.sessionId,
+      paymentMethod: isMixed ? ('MIXED' as const) : d.paymentMethod,
+      paymentsJson: normalizedPayments,
       customerId: d.customerId ?? null,
       discountTotal: discountTotal.toFixed(4),
       discountReason: hasDiscount ? discountReason ?? null : null,
@@ -592,14 +684,16 @@ export class AccountingService {
       referenceId: receiptNumber, description: `Venta POS ${receiptNumber}`, lines,
     });
 
-    if (d.paymentMethod === 'CASH') {
-      const nextCashSales = new Decimal(session.cashSalesDop).plus(grandTotal);
+    if (cashNet.gt(0)) {
+      const nextCashSales = new Decimal(session.cashSalesDop).plus(cashNet);
       session.cashSalesDop = nextCashSales.toFixed(4);
       session.expectedCashDop = new Decimal(session.openingCashDop).plus(nextCashSales).toFixed(4);
     }
 
+    const { paymentsJson: _paymentsJson, ...saleFields } = sale;
     const receipt: PosReceiptRecord = {
-      ...sale,
+      ...saleFields,
+      payments: normalizedPayments,
       customerId: customer?.id ?? null,
       customerName: customer?.legalName ?? null,
       customerTaxId: customer?.taxId ?? null,

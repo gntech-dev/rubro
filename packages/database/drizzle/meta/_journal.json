@@ -71,6 +71,13 @@
       "when": 1798607443353,
       "tag": "0009_colossal_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798607837486,
+      "tag": "0010_flowery_cannonball",
+      "breakpoints": true
     }
   ]
 }

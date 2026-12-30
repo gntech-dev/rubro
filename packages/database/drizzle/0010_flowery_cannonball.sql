@@ -1,0 +1,1 @@
+ALTER TABLE "pos_receipts" ADD COLUMN "payments_json" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -12,7 +12,8 @@ Selección de cambios posteriores a la primera versión. Consulta la [comparaci�
 - `POS-01` ([#43](https://github.com/gntech-dev/rubro/pull/43)) añadió categorías comerciales (`category`) y fotos seguras (`imageUrl`) al catálogo con edición en Ventas → Catálogo y filtros dinámicos/alternativa sin imagen en `/pos`. Requiere aplicar la [migración 0007](packages/database/drizzle/0007_young_shinobi_shaw.sql).
 - `POS-02` ([#44](https://github.com/gntech-dev/rubro/pull/44)) añadió selección de cliente existente o **Consumidor final** en `/pos` reutilizando el catálogo de clientes, respetando permisos de alta y conservando el vínculo en tickets `58mm`/`80mm` y al reimprimir. Requiere aplicar la [migración 0008](packages/database/drizzle/0008_absent_romulus.sql).
 - Se agregó el menú y página dedicada **`/productos`** (**Productos y Servicios**) ([#45](https://github.com/gntech-dev/rubro/pull/45)) con búsqueda, filtro por categoría comercial, existencias por artículo y enlace directo desde `/ventas` y `/pos`.
-- `POS-03` añadió descuentos autorizados por línea en `/pos` (roles `OWNER`/`ADMIN`), motivo obligatorio, límites y redondeo por línea, registro en tickets `58mm`/`80mm` y auditoría. Requiere aplicar la [migración 0009](packages/database/drizzle/0009_colossal_colossus.sql).
+- `POS-03` ([#46](https://github.com/gntech-dev/rubro/pull/46)) añadió descuentos autorizados por línea en `/pos` (roles `OWNER`/`ADMIN`), motivo obligatorio, límites y redondeo por línea, registro en tickets `58mm`/`80mm` y auditoría. Requiere aplicar la [migración 0009](packages/database/drizzle/0009_colossal_colossus.sql).
+- `POS-04` añadió pagos mixtos (`MIXED`) en `/pos` con desglose en `payments_json`, asiento dividido (`1101`/`1102`), devuelta y efectivo neto en caja, arqueo por método al cerrar e idempotencia. Requiere aplicar la [migración 0010](packages/database/drizzle/0010_flowery_cannonball.sql).
 
 ## [0.1.0] — 2026-12-29
 

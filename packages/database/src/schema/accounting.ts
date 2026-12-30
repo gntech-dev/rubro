@@ -136,6 +136,7 @@ export const posReceipts = pgTable(
     amountTendered: numeric('amount_tendered', { precision: 18, scale: 4 }).notNull(),
     changeAmount: numeric('change_amount', { precision: 18, scale: 4 }).notNull(),
     itemsJson: jsonb('items_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+    paymentsJson: jsonb('payments_json').$type<Array<{ method: 'CASH' | 'CARD' | 'TRANSFER'; amount: string }>>().notNull().default([]),
     ticket58mm: text('ticket_58mm').notNull(),
     ticket80mm: text('ticket_80mm').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
