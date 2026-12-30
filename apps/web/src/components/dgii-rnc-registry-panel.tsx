@@ -4,8 +4,17 @@ import { Badge, Card } from '@rubro/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 
-interface RegistryStats {
-  count: number;
+interface SyncStatusResponse {
+  state: 'idle' | 'running' | 'completed' | 'failed';
+  sourceUrl?: string;
+  format?: 'TXT_PIPE' | 'CSV';
+  startedAt?: string;
+  finishedAt?: string;
+  processed: number;
+  imported: number;
+  skipped: number;
+  error?: string;
+  totalCount: number;
   mode: 'postgresql' | 'in-memory';
 }
 
@@ -25,62 +34,184 @@ interface ImportResponse {
   skipped: number;
 }
 
-export function DgiiRncRegistryPanel() {
-  const [stats, setStats] = useState<RegistryStats | null>(null);
-  const [format, setFormat] = useState<'AUTO' | 'TXT_PIPE' | 'CSV'>('AUTO');
-  const [rawContent, setRawContent] = useState('');
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+// 250 KB por lote para mantenerse muy por debajo del límite de Fastify (1 MB) y no congelar el navegador
+const UPLOAD_CHUNK_BYTES = 250 * 1024;
+const DEFAULT_SOURCE_URL = 'https://www.dgii.gov.do/app/WebApps/Consultas/RNC/DGII_RNC.zip';
 
+export function DgiiRncRegistryPanel() {
+  const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
+  const [sourceUrl, setSourceUrl] = useState(DEFAULT_SOURCE_URL);
+  const [format, setFormat] = useState<'AUTO' | 'TXT_PIPE' | 'CSV'>('AUTO');
+
+  // Subida por lotes (archivos grandes 25 MB+)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadSummary, setUploadSummary] = useState<string | null>(null);
+
+  // Pegado rápido de muestra
+  const [sampleText, setSampleText] = useState('');
+
+  // Buscador
   const [lookupQuery, setLookupQuery] = useState('');
   const [lookupResults, setLookupResults] = useState<TaxpayerResult[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const [loadingStats, setLoadingStats] = useState(true);
+  const [loadingStatus, setLoadingStatus] = useState(true);
   const [importing, setImporting] = useState(false);
+  const [startingSync, setStartingSync] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const loadStats = useCallback(async () => {
-    setLoadingStats(true);
+  const loadStatus = useCallback(async () => {
+    setLoadingStatus(true);
     try {
-      const data = await apiGet<RegistryStats>('/v1/fiscal/rnc/stats');
-      setStats(data);
+      const data = await apiGet<SyncStatusResponse>('/v1/fiscal/rnc/sync-status');
+      setSyncStatus(data);
+      if (data.sourceUrl) {
+        setSourceUrl((prev) => (prev === DEFAULT_SOURCE_URL ? data.sourceUrl! : prev));
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'No se pudo consultar el estado del padrón DGII.',
       );
     } finally {
-      setLoadingStats(false);
+      setLoadingStatus(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadStats();
-  }, [loadStats]);
+    void loadStatus();
+  }, [loadStatus]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Sondeo automático mientras haya una sincronización remota en curso
+  useEffect(() => {
+    if (syncStatus?.state !== 'running') return;
+    const timer = window.setInterval(() => {
+      void loadStatus();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [syncStatus?.state, loadStatus]);
+
+  const handleStartRemoteSync = async (e: React.FormEvent) => {
+    e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    setStartingSync(true);
     try {
-      const text = await file.text();
-      setRawContent(text);
-      setSelectedFileName(`${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+      await apiPost('/v1/fiscal/rnc/sync', { url: sourceUrl.trim() || undefined });
+      setSuccessMsg(
+        'Descarga iniciada en segundo plano en el servidor. Puedes seguir usando la aplicación mientras se actualiza.',
+      );
+      await loadStatus();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'No se pudo iniciar la descarga desde la DGII.',
+      );
+    } finally {
+      setStartingSync(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    setSelectedFile(file);
+    setUploadProgress(null);
+    setUploadSummary(null);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (file) {
       if (file.name.toLowerCase().endsWith('.csv')) {
         setFormat('CSV');
       } else if (file.name.toLowerCase().endsWith('.txt')) {
         setFormat('TXT_PIPE');
       }
-    } catch {
-      setErrorMsg('No se pudo leer el archivo seleccionado.');
     }
   };
 
-  const handleImport = async (e: React.FormEvent) => {
+  const handleChunkedUpload = async () => {
+    if (!selectedFile) {
+      setErrorMsg('Selecciona un archivo .txt o .csv para importar por lotes.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setImporting(true);
+    setUploadProgress(0);
+    setUploadSummary(null);
+
+    let offset = 0;
+    let leftover = '';
+    let totalImported = 0;
+    let totalSkipped = 0;
+    let detectedFormat: 'TXT_PIPE' | 'CSV' | undefined = format === 'AUTO' ? undefined : format;
+
+    try {
+      while (offset < selectedFile.size) {
+        const end = Math.min(offset + UPLOAD_CHUNK_BYTES, selectedFile.size);
+        const slice = selectedFile.slice(offset, end);
+        const chunkText = leftover + (await slice.text());
+
+        const isLast = end >= selectedFile.size;
+        let payloadText: string;
+        if (isLast) {
+          payloadText = chunkText;
+          leftover = '';
+        } else {
+          const lastNewline = chunkText.lastIndexOf('\n');
+          if (lastNewline >= 0) {
+            payloadText = chunkText.slice(0, lastNewline);
+            leftover = chunkText.slice(lastNewline + 1);
+          } else {
+            // Línea más grande que el chunk; seguir acumulando hasta el siguiente salto
+            leftover = chunkText;
+            offset = end;
+            setUploadProgress(Math.round((offset / selectedFile.size) * 100));
+            continue;
+          }
+        }
+
+        if (payloadText.trim().length > 0) {
+          const res = await apiPost<ImportResponse>('/v1/fiscal/rnc/import', {
+            content: payloadText,
+            format: detectedFormat,
+            allowEmpty: true,
+          });
+          detectedFormat = detectedFormat ?? res.format;
+          totalImported += res.imported;
+          totalSkipped += res.skipped;
+        }
+
+        offset = end;
+        setUploadProgress(Math.round((offset / selectedFile.size) * 100));
+        setUploadSummary(
+          `Procesando: ${totalImported.toLocaleString()} importados · ${totalSkipped.toLocaleString()} omitidos`,
+        );
+
+        // Ceder el hilo principal para mantener la UI fluida en archivos de 25 MB+
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      setSuccessMsg(
+        `Archivo "${selectedFile.name}" importado por lotes: ${totalImported.toLocaleString()} registros actualizados, ${totalSkipped.toLocaleString()} omitidos.`,
+      );
+      setSelectedFile(null);
+      await loadStatus();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `Error durante la carga por lotes: ${err.message}`
+          : 'No se pudo completar la carga por lotes.',
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleImportSample = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rawContent.trim()) {
-      setErrorMsg('Selecciona un archivo .txt/.csv o pega registros del padrón DGII.');
+    if (!sampleText.trim()) {
+      setErrorMsg('Pega al menos una línea de muestra o selecciona un archivo.');
       return;
     }
     setErrorMsg(null);
@@ -88,7 +219,7 @@ export function DgiiRncRegistryPanel() {
     setImporting(true);
     try {
       const payload: { content: string; format?: 'TXT_PIPE' | 'CSV' } = {
-        content: rawContent,
+        content: sampleText,
       };
       if (format !== 'AUTO') {
         payload.format = format;
@@ -97,11 +228,10 @@ export function DgiiRncRegistryPanel() {
       setSuccessMsg(
         `Importación completada (${res.format}): ${res.imported.toLocaleString()} registros actualizados, ${res.skipped.toLocaleString()} omitidos.`,
       );
-      setRawContent('');
-      setSelectedFileName(null);
-      await loadStats();
+      setSampleText('');
+      await loadStatus();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo importar el padrón DGII.');
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo importar la muestra.');
     } finally {
       setImporting(false);
     }
@@ -139,33 +269,65 @@ export function DgiiRncRegistryPanel() {
     }
   };
 
+  const isRunningRemote = syncStatus?.state === 'running';
+
   return (
     <Card
       title="Padrón DGII (RNC / Cédula)"
-      subtitle="Carga o actualiza el archivo diario oficial de la DGII (.txt delimitado por | o .csv) y consulta contribuyentes en vivo."
+      subtitle="Descarga en segundo plano desde la DGII (.zip/.txt/.csv) o sube archivos grandes (25 MB+) por lotes sin congelar la aplicación."
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={stats && stats.count > 0 ? 'success' : 'warning'}>
-            {loadingStats
+          <Badge tone={syncStatus && syncStatus.totalCount > 0 ? 'success' : 'warning'}>
+            {loadingStatus
               ? 'Consultando...'
-              : `${(stats?.count ?? 0).toLocaleString()} contribuyentes`}
+              : `${(syncStatus?.totalCount ?? 0).toLocaleString()} contribuyentes`}
           </Badge>
-          {stats && (
-            <Badge tone={stats.mode === 'postgresql' ? 'success' : 'info'}>
-              {stats.mode === 'postgresql' ? 'PostgreSQL' : 'En memoria'}
+          {syncStatus && (
+            <Badge tone={syncStatus.mode === 'postgresql' ? 'success' : 'info'}>
+              {syncStatus.mode === 'postgresql' ? 'PostgreSQL' : 'En memoria'}
             </Badge>
           )}
+          {isRunningRemote && <Badge tone="info">Sincronizando...</Badge>}
+          {syncStatus?.state === 'completed' && <Badge tone="success">Última sync OK</Badge>}
+          {syncStatus?.state === 'failed' && <Badge tone="warning">Última sync falló</Badge>}
         </div>
         <button
           type="button"
-          onClick={() => void loadStats()}
-          disabled={loadingStats}
+          onClick={() => void loadStatus()}
+          disabled={loadingStatus}
           className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
-          Refrescar conteo
+          Refrescar estado
         </button>
       </div>
+
+      {syncStatus && (isRunningRemote || syncStatus.state === 'completed' || syncStatus.state === 'failed') && (
+        <div
+          className={`mb-3 rounded-md border px-3 py-2 text-xs ${
+            syncStatus.state === 'failed'
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-sky-200 bg-sky-50 text-sky-900'
+          }`}
+        >
+          <div className="font-semibold">
+            {isRunningRemote
+              ? 'Sincronización remota en curso...'
+              : syncStatus.state === 'completed'
+                ? 'Sincronización remota completada'
+                : 'La sincronización remota falló'}
+          </div>
+          <div className="mt-0.5 text-[11px]">
+            Procesados: <strong>{syncStatus.processed.toLocaleString()}</strong> · Importados:{' '}
+            <strong>{syncStatus.imported.toLocaleString()}</strong> · Omitidos:{' '}
+            <strong>{syncStatus.skipped.toLocaleString()}</strong>
+            {syncStatus.format ? ` · Formato: ${syncStatus.format}` : ''}
+          </div>
+          {syncStatus.error && (
+            <div className="mt-1 font-mono text-[11px] text-rose-700">{syncStatus.error}</div>
+          )}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
@@ -178,21 +340,56 @@ export function DgiiRncRegistryPanel() {
         </div>
       )}
 
+      {/* Descarga remota en segundo plano */}
+      <form
+        onSubmit={(e) => void handleStartRemoteSync(e)}
+        className="mb-4 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-xs"
+      >
+        <div className="font-semibold text-slate-900">
+          1. Descarga automática desde la DGII (en segundo plano)
+        </div>
+        <p className="text-[11px] text-slate-600">
+          El servidor descarga y procesa el archivo en streaming (lotes de 500 filas) sin congelar
+          tu navegador ni ocupar memoria extra.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            required
+            value={sourceUrl}
+            onChange={(e) => setSourceUrl(e.target.value)}
+            placeholder="https://www.dgii.gov.do/app/WebApps/Consultas/RNC/DGII_RNC.zip"
+            className="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+          />
+          <button
+            type="submit"
+            disabled={startingSync || isRunningRemote}
+            className="shrink-0 rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {isRunningRemote
+              ? 'Descargando...'
+              : startingSync
+                ? 'Iniciando...'
+                : 'Descargar desde DGII'}
+          </button>
+        </div>
+      </form>
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <form
-          onSubmit={(e) => void handleImport(e)}
-          className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-        >
-          <div className="font-semibold text-slate-800">Cargar o actualizar archivo TXT / CSV</div>
+        {/* Subida local por lotes (25 MB+ safe) */}
+        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+          <div className="font-semibold text-slate-800">
+            2. Subir archivo local grande por lotes (.txt / .csv)
+          </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="sm:col-span-2">
               <span className="block text-[11px] font-medium text-slate-600">
-                Archivo oficial DGII (.txt / .csv)
+                Archivo (se divide en trozos de 250 KB)
               </span>
               <input
                 type="file"
                 accept=".txt,.csv,text/plain,text/csv"
-                onChange={(e) => void handleFileChange(e)}
+                onChange={handleFileChange}
                 className="mt-1 block w-full text-[11px] text-slate-700 file:mr-2 file:rounded file:border-0 file:bg-slate-900 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white hover:file:bg-slate-800"
               />
             </label>
@@ -210,36 +407,61 @@ export function DgiiRncRegistryPanel() {
             </label>
           </div>
 
-          {selectedFileName && (
+          {selectedFile && (
             <div className="text-[11px] text-slate-600">
-              Archivo listo: <span className="font-mono font-medium">{selectedFileName}</span>
+              Listo: <span className="font-mono font-medium">{selectedFile.name}</span> (
+              {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
             </div>
           )}
 
-          <div>
+          {uploadProgress !== null && (
+            <div className="space-y-1">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full bg-emerald-600 transition-all"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] text-slate-600">
+                <span>{uploadSummary ?? 'Iniciando...'}</span>
+                <span className="font-mono font-semibold">{uploadProgress}%</span>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void handleChunkedUpload()}
+            disabled={importing || !selectedFile}
+            className="rounded bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {importing ? 'Subiendo por lotes...' : 'Subir archivo por lotes'}
+          </button>
+
+          <form onSubmit={(e) => void handleImportSample(e)} className="border-t border-slate-200 pt-2">
             <label className="block text-[11px] font-medium text-slate-600">
-              O pega líneas de muestra aquí
+              O pega pocas líneas de prueba aquí
             </label>
             <textarea
-              rows={3}
-              value={rawContent}
-              onChange={(e) => setRawContent(e.target.value)}
+              rows={2}
+              value={sampleText}
+              onChange={(e) => setSampleText(e.target.value)}
               placeholder="101001577|EMPRESA EJEMPLO SRL|EJEMPLO|COMERCIO|||||01/01/2020|ACTIVO|NORMAL"
               className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-[11px]"
             />
-          </div>
+            <button
+              type="submit"
+              disabled={importing || !sampleText.trim()}
+              className="mt-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            >
+              Importar muestra
+            </button>
+          </form>
+        </div>
 
-          <button
-            type="submit"
-            disabled={importing || !rawContent.trim()}
-            className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {importing ? 'Importando...' : 'Importar al padrón local'}
-          </button>
-        </form>
-
+        {/* Buscador */}
         <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-          <div className="font-semibold text-slate-800">Consultar padrón DGII</div>
+          <div className="font-semibold text-slate-800">3. Consultar padrón DGII</div>
           <form onSubmit={(e) => void handleLookup(e)} className="flex gap-2">
             <input
               value={lookupQuery}
@@ -257,7 +479,7 @@ export function DgiiRncRegistryPanel() {
           </form>
 
           {lookupResults.length > 0 && (
-            <div className="max-h-48 overflow-y-auto rounded border border-slate-200 bg-white">
+            <div className="max-h-64 overflow-y-auto rounded border border-slate-200 bg-white">
               <table className="w-full text-left text-[11px]">
                 <thead className="bg-slate-100 text-slate-600">
                   <tr>
