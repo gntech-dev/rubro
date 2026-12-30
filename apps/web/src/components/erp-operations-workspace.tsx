@@ -6,6 +6,7 @@ import { apiGet, apiPost } from '../lib/api';
 import { useAuthSession } from './auth-gate';
 import { InventoryPanel } from './inventory-panel';
 import { QueryTabSync } from './query-tab-sync';
+import { TreasuryPanel } from './treasury-panel';
 
 type OperationsTab = 'inventory' | 'payments' | 'dgii';
 const VALID_OPERATIONS_TABS: readonly OperationsTab[] = ['inventory', 'payments', 'dgii'];
@@ -377,174 +378,14 @@ export function ErpOperationsWorkspace() {
       )}
 
       {tab === 'payments' && (
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <form
-              onSubmit={handleCreateAccount}
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-            >
-              <div className="font-semibold text-slate-800">Nueva Cuenta / Caja Chica</div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  required
-                  placeholder="Código (BPD-1)"
-                  value={accCode}
-                  onChange={(e) => setAccCode(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-                <input
-                  required
-                  placeholder="Nombre cuenta"
-                  value={accName}
-                  onChange={(e) => setAccName(e.target.value)}
-                  className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-                <select
-                  value={accType}
-                  onChange={(e) => setAccType(e.target.value as 'BANK' | 'PETTY_CASH')}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="BANK">Banco</option>
-                  <option value="PETTY_CASH">Caja Chica</option>
-                </select>
-                <select
-                  value={accCurrency}
-                  onChange={(e) => setAccCurrency(e.target.value as 'DOP' | 'USD')}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="DOP">DOP</option>
-                  <option value="USD">USD</option>
-                </select>
-                <input
-                  placeholder="Saldo inicial"
-                  value={accOpening}
-                  onChange={(e) => setAccOpening(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-              </div>
-              <div className="flex gap-2">
-                {accType === 'BANK' && (
-                  <input
-                    placeholder="Banco (Popular, Reservas...)"
-                    value={accBank}
-                    onChange={(e) => setAccBank(e.target.value)}
-                    className="flex-1 rounded border border-slate-300 bg-white px-2 py-1.5"
-                  />
-                )}
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  Crear cuenta
-                </button>
-              </div>
-            </form>
-
-            <form
-              onSubmit={handleRecordPayment}
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-            >
-              <div className="font-semibold text-slate-800">Registrar Cobro o Pago</div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  required
-                  value={payAccId}
-                  onChange={(e) => setPayAccId(e.target.value)}
-                  className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="">Cuenta de tesorería...</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.code} — {a.name} ({a.currency} {a.currentBalance})
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={payDir}
-                  onChange={(e) => setPayDir(e.target.value as 'INCOMING' | 'OUTGOING')}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="INCOMING">Cobro (Entrada)</option>
-                  <option value="OUTGOING">Pago (Salida)</option>
-                </select>
-                <select
-                  value={payMethod}
-                  onChange={(e) =>
-                    setPayMethod(e.target.value as 'CASH' | 'BANK_TRANSFER' | 'CARD' | 'CHECK')
-                  }
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="BANK_TRANSFER">Transferencia</option>
-                  <option value="CASH">Efectivo</option>
-                  <option value="CARD">Tarjeta</option>
-                  <option value="CHECK">Cheque</option>
-                </select>
-                <input
-                  required
-                  placeholder="Monto"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-                <input
-                  placeholder="Referencia / Comprobante"
-                  value={payRef}
-                  onChange={(e) => setPayRef(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting || !payAccId}
-                className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                Registrar movimiento
-              </button>
-            </form>
-          </div>
-
-          <div className="overflow-x-auto rounded border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="px-2 py-1.5">Número</th>
-                  <th className="px-2 py-1.5">Dirección</th>
-                  <th className="px-2 py-1.5">Método</th>
-                  <th className="px-2 py-1.5">Fecha</th>
-                  <th className="px-2 py-1.5 text-right">Monto</th>
-                  <th className="px-2 py-1.5">Referencia</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {payments.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-2 py-3 text-center text-slate-400">
-                      Sin cobros o pagos registrados.
-                    </td>
-                  </tr>
-                ) : (
-                  payments.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-2 py-1.5 font-mono">{p.paymentNumber}</td>
-                      <td className="px-2 py-1.5">
-                        <Badge tone={p.direction === 'INCOMING' ? 'success' : 'warning'}>
-                          {p.direction === 'INCOMING' ? 'Entrada' : 'Salida'}
-                        </Badge>
-                      </td>
-                      <td className="px-2 py-1.5">{p.method}</td>
-                      <td className="px-2 py-1.5">{p.paymentDate}</td>
-                      <td className="px-2 py-1.5 text-right font-mono">
-                        {p.currency} {p.amount}
-                      </td>
-                      <td className="px-2 py-1.5 text-slate-500">{p.reference ?? '—'}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TreasuryPanel
+          companyId={resolvedCompanyId}
+          accounts={accounts}
+          payments={payments}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       )}
 
       {tab === 'dgii' && (

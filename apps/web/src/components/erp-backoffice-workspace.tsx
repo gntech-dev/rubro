@@ -3,7 +3,9 @@
 import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
+import { AccountingPanel } from './accounting-panel';
 import { useAuthSession } from './auth-gate';
+import { EmployeesPanel } from './employees-panel';
 import { QueryTabSync } from './query-tab-sync';
 import { SuppliersPanel } from './suppliers-panel';
 
@@ -226,208 +228,24 @@ export function ErpBackofficeWorkspace() {
       ) : null}
 
       {tab === 'employees' ? (
-        <div className="space-y-4">
-          <form
-            onSubmit={(e) => void handleCreateEmployee(e)}
-            className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Nombre *</label>
-              <input
-                required
-                value={empFirst}
-                onChange={(e) => setEmpFirst(e.target.value)}
-                placeholder="Juan"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Apellido *</label>
-              <input
-                required
-                value={empLast}
-                onChange={(e) => setEmpLast(e.target.value)}
-                placeholder="Pérez"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Cédula JCE (11 dígitos) *</label>
-              <input
-                required
-                value={empCedula}
-                onChange={(e) => setEmpCedula(e.target.value)}
-                placeholder="001-0000000-1"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Cargo *</label>
-              <input
-                required
-                value={empPos}
-                onChange={(e) => setEmpPos(e.target.value)}
-                placeholder="Contador"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Salario mensual (DOP) *</label>
-              <input
-                required
-                value={empSalary}
-                onChange={(e) => setEmpSalary(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Frecuencia</label>
-              <select
-                value={empFreq}
-                onChange={(e) => setEmpFreq(e.target.value as 'MONTHLY' | 'BIWEEKLY')}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="BIWEEKLY">Quincenal</option>
-                <option value="MONTHLY">Mensual</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2 lg:col-span-3 flex justify-end">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                {submitting ? 'Guardando...' : 'Registrar empleado'}
-              </button>
-            </div>
-          </form>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Empleado</th>
-                  <th className="py-2 pr-3 font-medium">Cédula</th>
-                  <th className="py-2 pr-3 font-medium">Cargo</th>
-                  <th className="py-2 pr-3 font-medium">Frecuencia</th>
-                  <th className="py-2 font-medium text-right">Salario mensual</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {employees.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-slate-500">
-                      No hay empleados registrados aún.
-                    </td>
-                  </tr>
-                ) : (
-                  employees.map((e) => (
-                    <tr key={e.id} className="text-slate-700">
-                      <td className="py-2 pr-3 font-semibold text-slate-900">
-                        {e.firstName} {e.lastName}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-[11px]">{e.cedula}</td>
-                      <td className="py-2 pr-3">{e.position}</td>
-                      <td className="py-2 pr-3">
-                        <Badge tone="neutral">
-                          {e.payFrequency === 'BIWEEKLY' ? 'Quincenal' : 'Mensual'}
-                        </Badge>
-                      </td>
-                      <td className="py-2 text-right font-mono">
-                        RD${Number(e.monthlySalaryDop).toFixed(2)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <EmployeesPanel
+          companyId={companyId || 'default-company'}
+          employees={employees}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       ) : null}
 
       {tab === 'accounting' ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-            <span className="text-slate-600">
-              Catálogo estándar PyME RD ({accounts.length} cuentas cargadas) y Libro Diario (
-              {entries.length} asientos).
-            </span>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleSeedAccounts()}
-              className="rounded-md bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              Inicializar catálogo RD
-            </button>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="overflow-x-auto">
-              <div className="mb-2 text-xs font-semibold text-slate-700">Catálogo de cuentas</div>
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th className="py-1.5 pr-2 font-medium">Código</th>
-                    <th className="py-1.5 pr-2 font-medium">Nombre</th>
-                    <th className="py-1.5 font-medium">Tipo</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {accounts.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-3 text-center text-slate-500">
-                        Haz clic en &quot;Inicializar catálogo RD&quot;.
-                      </td>
-                    </tr>
-                  ) : (
-                    accounts.map((a) => (
-                      <tr key={a.id} className="text-slate-700">
-                        <td className="py-1.5 pr-2 font-mono text-[11px]">{a.code}</td>
-                        <td className="py-1.5 pr-2 font-medium text-slate-900">{a.name}</td>
-                        <td className="py-1.5">
-                          <Badge tone="neutral">{a.category}</Badge>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="overflow-x-auto">
-              <div className="mb-2 text-xs font-semibold text-slate-700">Libro Diario</div>
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th className="py-1.5 pr-2 font-medium">Asiento</th>
-                    <th className="py-1.5 pr-2 font-medium">Descripción</th>
-                    <th className="py-1.5 font-medium text-right">Débito / Crédito</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {entries.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-3 text-center text-slate-500">
-                        Sin asientos registrados todavía.
-                      </td>
-                    </tr>
-                  ) : (
-                    entries.map((entry) => (
-                      <tr key={entry.id} className="text-slate-700">
-                        <td className="py-1.5 pr-2 font-mono text-[11px]">{entry.entryNumber}</td>
-                        <td className="py-1.5 pr-2">{entry.description}</td>
-                        <td className="py-1.5 text-right font-mono">
-                          RD${entry.totalDebit} / RD${entry.totalCredit}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <AccountingPanel
+          companyId={companyId || 'default-company'}
+          accounts={accounts}
+          entries={entries}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       ) : null}
     </Card>
   );
