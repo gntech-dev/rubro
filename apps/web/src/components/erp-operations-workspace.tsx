@@ -4,6 +4,11 @@ import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 import { useAuthSession } from './auth-gate';
+import {
+  type DgiiReportFormat,
+  type DgiiReportResponse,
+  DgiiReportsPanel,
+} from './dgii-reports-panel';
 import { InventoryPanel } from './inventory-panel';
 import { QueryTabSync } from './query-tab-sync';
 import { TreasuryPanel } from './treasury-panel';
@@ -81,19 +86,6 @@ interface PaymentRecord {
   paymentDate: string;
   reference?: string;
   status: string;
-}
-
-interface DgiiReportResponse {
-  format?: string;
-  period?: string;
-  filename?: string;
-  recordCount?: number;
-  excludedEcfCount?: number;
-  headerLine?: string;
-  txtContent?: string;
-  content?: string;
-  lines?: string[];
-  totals?: Record<string, string | number>;
 }
 
 function defaultPeriod(): string {
@@ -389,105 +381,16 @@ export function ErpOperationsWorkspace() {
       )}
 
       {tab === 'dgii' && (
-        <div className="space-y-4 text-xs">
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <label className="space-y-1">
-              <div className="font-semibold text-slate-700">Formato</div>
-              <select
-                value={reportType}
-                onChange={(e) => setReportType(e.target.value as '606' | '607' | '608' | '609')}
-                className="rounded border border-slate-300 bg-white px-2 py-1.5"
-              >
-                <option value="606">606 — Compras de Bienes y Servicios</option>
-                <option value="607">607 — Ventas de Bienes y Servicios</option>
-                <option value="608">608 — Comprobantes Anulados</option>
-                <option value="609">609 — Pagos al Exterior</option>
-              </select>
-            </label>
-            <label className="space-y-1">
-              <div className="font-semibold text-slate-700">Período (YYYYMM)</div>
-              <input
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                placeholder="202612"
-                maxLength={6}
-                className="w-28 rounded border border-slate-300 bg-white px-2 py-1.5 font-mono"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => void handleGenerateReport()}
-              disabled={reportLoading || period.length !== 6}
-              className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {reportLoading ? 'Generando...' : 'Generar reporte'}
-            </button>
-            {reportResult && (
-              <button
-                type="button"
-                onClick={downloadReportTxt}
-                className="rounded border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Descargar TXT
-              </button>
-            )}
-          </div>
-
-          {reportResult && (
-            <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="success">Formato {reportType}</Badge>
-                <span className="text-slate-600">
-                  Registros: <strong>{reportResult.recordCount ?? 0}</strong>
-                </span>
-                {typeof reportResult.excludedEcfCount === 'number' && reportResult.excludedEcfCount > 0 && (
-                  <span className="text-amber-700">
-                    e-CF excluidos: <strong>{reportResult.excludedEcfCount}</strong>
-                  </span>
-                )}
-                {reportResult.filename && (
-                  <span className="font-mono text-slate-500">{reportResult.filename}</span>
-                )}
-              </div>
-              {reportResult.totals && Object.keys(reportResult.totals).length > 0 && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {Object.entries(reportResult.totals).map(([key, value]) => (
-                    <div key={key} className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-                      <div className="text-[10px] text-slate-500">
-                        {{
-                          servicesTotal: 'Servicios',
-                          goodsTotal: 'Bienes',
-                          billedTotal: 'Total facturado',
-                          invoicedTotal: 'Total facturado',
-                          itbisBilledTotal: 'ITBIS facturado',
-                          itbisRetainedTotal: 'ITBIS retenido',
-                          itbisCarriedToCostTotal: 'ITBIS al costo',
-                          itbisToAdvanceTotal: 'ITBIS por adelantar',
-                          isrRetainedTotal: 'ISR retenido',
-                          grossAmountDop: 'Monto bruto (RD$)',
-                          isrRetainedDop: 'ISR retenido (RD$)',
-                        }[key] ?? key}
-                      </div>
-                      <div className="font-mono font-semibold text-slate-900">RD${String(value)}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {(reportResult.recordCount ?? 0) === 0 && (
-                <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                  No se encontraron documentos para el formato {reportType} en el período {period}. Verifica que existan facturas o compras emitidas en ese mes (YYYYMM).
-                </p>
-              )}
-              <pre className="max-h-60 overflow-auto rounded bg-slate-900 p-3 font-mono text-[11px] text-emerald-300">
-                {reportResult.txtContent ??
-                  reportResult.content ??
-                  (Array.isArray(reportResult.lines) && reportResult.lines.length > 0
-                    ? reportResult.lines.join('\n')
-                    : reportResult.headerLine ?? JSON.stringify(reportResult, null, 2))}
-              </pre>
-            </div>
-          )}
-        </div>
+        <DgiiReportsPanel
+          reportType={reportType}
+          period={period}
+          reportResult={reportResult}
+          reportLoading={reportLoading}
+          onSelectType={(next: DgiiReportFormat) => setReportType(next)}
+          onChangePeriod={setPeriod}
+          onGenerate={() => void handleGenerateReport()}
+          onDownload={downloadReportTxt}
+        />
       )}
     </Card>
   );
