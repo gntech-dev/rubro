@@ -1,6 +1,7 @@
 import { Badge, Card } from '@rubro/ui';
 import { ApiConnectionBar } from '../components/api-connection-bar';
 import { AuthPanel } from '../components/auth-panel';
+import { DgiiRncRegistryPanel } from '../components/dgii-rnc-registry-panel';
 import { EcfInvoicePreview } from '../components/ecf-invoice-preview';
 import { ErpBackofficeWorkspace } from '../components/erp-backoffice-workspace';
 import { ErpCoreWorkspace } from '../components/erp-core-workspace';
@@ -55,6 +56,7 @@ export default function HomePage() {
           <Badge tone="success">Conectado a API</Badge>
         </div>
         <FiscalSequenceManager />
+        <DgiiRncRegistryPanel />
         <ErpCoreWorkspace />
         <ErpBackofficeWorkspace />
         <ErpOperationsWorkspace />

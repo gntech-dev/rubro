@@ -69,7 +69,7 @@ La Ley núm. 32-23 establece la obligatoriedad de emitir **Comprobantes Fiscales
   - `GET /v1/fiscal/rnc/:rnc`: consulta exacta por RNC/Cédula (`ACTIVO`, `SUSPENDIDO`, `DADO DE BAJA`, régimen y actividad económica).
   - `GET /v1/fiscal/rnc?q=...`: búsqueda por razón social.
   - `GET /v1/fiscal/rnc/stats`: total de contribuyentes cargados y modo (`postgresql` / `in-memory`).
-  - `POST /v1/fiscal/rnc/import`: carga/actualización por lotes en JSON (`{ "content": "...", "format": "TXT_PIPE" | "CSV" }`, permiso `fiscal:configure`). *(Nota: hoy la carga del archivo TXT/CSV se hace vía API; la UI web incluye el botón **Buscar DGII** en Clientes para autocompletar.)*
+  - `POST /v1/fiscal/rnc/import`: carga/actualización por lotes en JSON (`{ "content": "...", "format": "TXT_PIPE" | "CSV" }`, permiso `fiscal:configure`). *(Disponible desde el panel **Padrón DGII (RNC)** en la Web y vía API; en **Clientes** el botón **Buscar DGII** autocompleta los datos.)*
 
 ---
 
