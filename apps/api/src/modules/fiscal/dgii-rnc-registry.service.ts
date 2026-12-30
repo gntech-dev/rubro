@@ -3,7 +3,6 @@ import { createWriteStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import {
@@ -14,6 +13,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  decodeDgiiRegistryBuffer,
   detectDgiiRegistryFormat,
   parseDgiiTaxpayerLine,
   parseDgiiTaxpayerRegistry,
@@ -236,12 +236,13 @@ export class DgiiRncRegistryService {
   }
 
   private async ingestStream(stream: NodeJS.ReadableStream): Promise<void> {
-    const rl = createInterface({ input: stream, crlfDelay: Infinity });
     let format: 'TXT_PIPE' | 'CSV' | undefined;
     let batch: DgiiTaxpayerRecord[] = [];
+    let pendingBytes: Buffer = Buffer.alloc(0);
 
-    for await (const line of rl) {
-      if (!line.trim()) continue;
+    const handleLine = async (rawLineBytes: Buffer) => {
+      const line = decodeDgiiRegistryBuffer(rawLineBytes);
+      if (!line.trim()) return;
       if (!format) {
         format = detectDgiiRegistryFormat(line);
         this.syncStatus.format = format;
@@ -249,9 +250,9 @@ export class DgiiRncRegistryService {
 
       this.syncStatus.processed++;
       const parsed = parseDgiiTaxpayerLine(line, format);
-      if (!parsed) {
+      if (!parsed || parsed.status !== 'ACTIVO') {
         this.syncStatus.skipped++;
-        continue;
+        return;
       }
 
       batch.push(parsed);
@@ -262,6 +263,29 @@ export class DgiiRncRegistryService {
         // Ceder el event loop para mantener la API responsiva en archivos de 25 MB+
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
+    };
+
+    for await (const chunk of stream) {
+      const buf = Buffer.isBuffer(chunk)
+        ? chunk
+        : typeof chunk === 'string'
+          ? Buffer.from(chunk, 'utf8')
+          : Buffer.from(chunk);
+      pendingBytes = pendingBytes.length === 0 ? buf : Buffer.concat([pendingBytes, buf]);
+
+      let start = 0;
+      while (true) {
+        const nlIdx = pendingBytes.indexOf(0x0a, start);
+        if (nlIdx === -1) break;
+        const lineEnd = nlIdx > start && pendingBytes[nlIdx - 1] === 0x0d ? nlIdx - 1 : nlIdx;
+        await handleLine(pendingBytes.subarray(start, lineEnd));
+        start = nlIdx + 1;
+      }
+      pendingBytes = pendingBytes.subarray(start);
+    }
+
+    if (pendingBytes.length > 0) {
+      await handleLine(pendingBytes);
     }
 
     if (batch.length > 0) {
@@ -311,7 +335,10 @@ export class DgiiRncRegistryService {
     const explicitFormat =
       payload.format === 'TXT_PIPE' || payload.format === 'CSV' ? payload.format : undefined;
 
-    const parsed = parseDgiiTaxpayerRegistry(payload.content, explicitFormat);
+    const parsed = parseDgiiTaxpayerRegistry(payload.content, {
+      format: explicitFormat,
+      activeOnly: true,
+    });
     if (parsed.records.length === 0) {
       if (payload.allowEmpty === true) {
         return { format: parsed.format, imported: 0, skipped: parsed.skipped };

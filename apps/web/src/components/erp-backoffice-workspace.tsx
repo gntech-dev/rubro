@@ -171,8 +171,8 @@ export function ErpBackofficeWorkspace() {
 
   return (
     <Card
-      title="Back-Office ERP Conectado (Proveedores, Nómina RD y Contabilidad)"
-      subtitle="Conectado en vivo a /v1/suppliers, /v1/hr/employees y /v1/accounting/* con persistencia en PostgreSQL."
+      title="Proveedores, Empleados y Contabilidad"
+      subtitle="Gestiona proveedores, nómina base y catálogo/libro diario con persistencia en PostgreSQL."
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">

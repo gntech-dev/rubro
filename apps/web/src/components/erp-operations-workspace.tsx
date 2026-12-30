@@ -312,7 +312,7 @@ export function ErpOperationsWorkspace() {
             onClick={() => setTab('inventory')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
               tab === 'inventory'
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -323,7 +323,7 @@ export function ErpOperationsWorkspace() {
             onClick={() => setTab('payments')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
               tab === 'payments'
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -334,7 +334,7 @@ export function ErpOperationsWorkspace() {
             onClick={() => setTab('dgii')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
               tab === 'dgii'
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >

@@ -174,7 +174,7 @@ export function FiscalSequenceManager() {
   return (
     <Card
       title="Rangos Manuales de Comprobantes Fiscales (NCF Serie B y e-CF)"
-      subtitle="Conectado en vivo a /v1/fiscal/sequences. Permite cargar rangos tradicionales serie B (gracia DGII) y e-CF serie E."
+      subtitle="Carga rangos tradicionales serie B (gracia DGII) y comprobantes electrónicos serie E (e-CF)."
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
@@ -195,25 +195,25 @@ export function FiscalSequenceManager() {
       <form onSubmit={(e) => void handleAddSequence(e)} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="block text-xs font-medium text-slate-700">Serie</label>
-          <div className="mt-1 flex gap-2">
+          <div className="mt-1 inline-flex w-full rounded-md border border-slate-300 bg-white p-0.5">
             <button
               type="button"
               onClick={() => handleSeriesChange('B')}
-              className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold ${
+              className={`flex-1 whitespace-nowrap rounded px-2 py-1 text-xs font-semibold transition ${
                 series === 'B'
-                  ? 'border-amber-500 bg-amber-50 text-amber-900'
-                  : 'border-slate-300 bg-white text-slate-600'
+                  ? 'bg-amber-100 text-amber-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Serie B (Gracia)
+              Serie B
             </button>
             <button
               type="button"
               onClick={() => handleSeriesChange('E')}
-              className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold ${
+              className={`flex-1 whitespace-nowrap rounded px-2 py-1 text-xs font-semibold transition ${
                 series === 'E'
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-300 bg-white text-slate-600'
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Serie E (e-CF)

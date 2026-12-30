@@ -146,11 +146,21 @@ export function DgiiRncRegistryPanel() {
     let totalSkipped = 0;
     let detectedFormat: 'TXT_PIPE' | 'CSV' | undefined = format === 'AUTO' ? undefined : format;
 
+    const utf8Fatal = new TextDecoder('utf-8', { fatal: true });
+    const win1252 = new TextDecoder('windows-1252');
+    const decodeChunk = (buf: ArrayBuffer): string => {
+      try {
+        return utf8Fatal.decode(buf).normalize('NFC');
+      } catch {
+        return win1252.decode(buf).normalize('NFC');
+      }
+    };
+
     try {
       while (offset < selectedFile.size) {
         const end = Math.min(offset + UPLOAD_CHUNK_BYTES, selectedFile.size);
         const slice = selectedFile.slice(offset, end);
-        const chunkText = leftover + (await slice.text());
+        const chunkText = leftover + decodeChunk(await slice.arrayBuffer());
 
         const isLast = end >= selectedFile.size;
         let payloadText: string;
@@ -381,16 +391,25 @@ export function DgiiRncRegistryPanel() {
           <div className="font-semibold text-slate-800">
             2. Subir archivo local grande por lotes (.txt / .csv)
           </div>
+          <p className="text-[11px] text-slate-500">
+            Solo se guardan contribuyentes <strong>ACTIVO</strong>. Soporta UTF-8 y Windows-1252
+            (Ñ y acentos en español).
+          </p>
           <div className="grid gap-2 sm:grid-cols-3">
-            <label className="sm:col-span-2">
-              <span className="block text-[11px] font-medium text-slate-600">
-                Archivo (se divide en trozos de 250 KB)
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-3 py-3 text-center transition hover:border-emerald-400 hover:bg-emerald-50/30 sm:col-span-2">
+              <span className="text-xs font-semibold text-slate-700">
+                {selectedFile ? selectedFile.name : 'Seleccionar archivo .txt o .csv'}
+              </span>
+              <span className="mt-0.5 text-[10px] text-slate-500">
+                {selectedFile
+                  ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB · listo para subir en lotes de 250 KB`
+                  : 'Haz clic para elegir desde tu equipo (trozos de 250 KB)'}
               </span>
               <input
                 type="file"
                 accept=".txt,.csv,text/plain,text/csv"
                 onChange={handleFileChange}
-                className="mt-1 block w-full text-[11px] text-slate-700 file:mr-2 file:rounded file:border-0 file:bg-slate-900 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white hover:file:bg-slate-800"
+                className="sr-only"
               />
             </label>
             <label>
@@ -398,7 +417,7 @@ export function DgiiRncRegistryPanel() {
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as typeof format)}
-                className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-2 text-xs"
               >
                 <option value="AUTO">Auto-detectar</option>
                 <option value="TXT_PIPE">TXT (|)</option>

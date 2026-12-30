@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDgiiTaxpayerRegistry } from '../src/index.js';
+import { decodeDgiiRegistryBuffer, parseDgiiTaxpayerRegistry } from '../src/index.js';
 
 describe('parseDgiiTaxpayerRegistry', () => {
   it('parses pipe-delimited DGII TXT format (11 columns)', () => {
@@ -24,6 +24,30 @@ describe('parseDgiiTaxpayerRegistry', () => {
     });
     expect(result.records[1]?.status).toBe('SUSPENDIDO');
     expect(result.records[1]?.paymentRegime).toBe('RST');
+  });
+
+  it('filters to ACTIVO taxpayers only when activeOnly is true', () => {
+    const sample = [
+      '101000001|ACTIVA SRL||COMERCIO|||||01/01/2020|ACTIVO|NORMAL',
+      '130123456|SUSPENDIDA EIRL||COMERCIO|||||15/06/2018|SUSPENDIDO|RST',
+      '131234567|BAJA SA||COMERCIO|||||10/01/2015|DADO DE BAJA|NORMAL',
+    ].join('\n');
+
+    const result = parseDgiiTaxpayerRegistry(sample, { activeOnly: true });
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]?.taxId).toBe('101000001');
+    expect(result.skipped).toBe(2);
+  });
+
+  it('decodes Windows-1252 / Latin-1 Spanish characters without corruption', () => {
+    // "COMPAÑÍA DE CONSTRUCCIÓN Y DISEÑO" en bytes Windows-1252/ISO-8859-1
+    const latin1Line = Buffer.from(
+      '101001577|COMPA\xD1\xCDA DE CONSTRUCCI\xD3N Y DISE\xD1O||COMERCIO|||||01/01/2020|ACTIVO|NORMAL',
+      'latin1',
+    );
+    const decoded = decodeDgiiRegistryBuffer(latin1Line);
+    expect(decoded).toContain('COMPAÑÍA DE CONSTRUCCIÓN Y DISEÑO');
+    expect(decoded).not.toContain('\uFFFD');
   });
 
   it('parses DGII CSV format with header and quoted fields', () => {

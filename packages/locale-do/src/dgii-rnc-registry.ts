@@ -48,9 +48,25 @@ function parseCsvLine(line: string): string[] {
   return fields;
 }
 
+const utf8FatalDecoder = new TextDecoder('utf-8', { fatal: true });
+const win1252Decoder = new TextDecoder('windows-1252');
+
+/**
+ * Decodifica bytes del padrón DGII respetando caracteres especiales en español (Ñ, á, é, í, ó, ú, ü).
+ * Los archivos oficiales de la DGII suelen venir en Windows-1252 / ISO-8859-1.
+ * Intenta UTF-8 estricto primero y, si detecta bytes inválidos, decodifica como Windows-1252.
+ */
+export function decodeDgiiRegistryBuffer(bytes: Uint8Array): string {
+  try {
+    return utf8FatalDecoder.decode(bytes).normalize('NFC');
+  } catch {
+    return win1252Decoder.decode(bytes).normalize('NFC');
+  }
+}
+
 function cleanOptional(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  const trimmed = value.trim().replace(/\s+/g, ' ');
+  const trimmed = value.trim().replace(/\s+/g, ' ').normalize('NFC');
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
@@ -79,7 +95,7 @@ export function parseDgiiTaxpayerLine(
   rawLine: string,
   format: 'TXT_PIPE' | 'CSV',
 ): DgiiTaxpayerRecord | null {
-  const line = rawLine.trim();
+  const line = rawLine.replace(/^\uFEFF/, '').trim();
   if (!line) return null;
 
   const cols = format === 'TXT_PIPE' ? line.split('|').map((c) => c.trim()) : parseCsvLine(line);
@@ -130,17 +146,29 @@ export function parseDgiiTaxpayerLine(
   };
 }
 
+export interface DgiiRegistryParseOptions {
+  format?: 'TXT_PIPE' | 'CSV';
+  /** Si es `true`, solo conserva contribuyentes con estado `ACTIVO`. */
+  activeOnly?: boolean;
+}
+
 /**
  * Parsea el padrón diario de contribuyentes de la DGII en formato TXT (delimitado por `|`)
  * o CSV (`RNC_CONTRIBUYENTES.csv`).
  */
 export function parseDgiiTaxpayerRegistry(
   content: string,
-  explicitFormat?: 'TXT_PIPE' | 'CSV',
+  explicitFormatOrOptions?: 'TXT_PIPE' | 'CSV' | DgiiRegistryParseOptions,
 ): DgiiRegistryParseResult {
+  const options: DgiiRegistryParseOptions =
+    typeof explicitFormatOrOptions === 'string'
+      ? { format: explicitFormatOrOptions }
+      : (explicitFormatOrOptions ?? {});
+  const activeOnly = options.activeOnly ?? false;
+
   const lines = content.split(/\r?\n/);
   const firstNonEmpty = lines.find((l) => l.trim().length > 0) ?? '';
-  const format = explicitFormat ?? detectDgiiRegistryFormat(firstNonEmpty);
+  const format = options.format ?? detectDgiiRegistryFormat(firstNonEmpty);
 
   const records: DgiiTaxpayerRecord[] = [];
   let skipped = 0;
@@ -148,7 +176,7 @@ export function parseDgiiTaxpayerRegistry(
   for (const rawLine of lines) {
     if (!rawLine.trim()) continue;
     const parsed = parseDgiiTaxpayerLine(rawLine, format);
-    if (!parsed) {
+    if (!parsed || (activeOnly && parsed.status !== 'ACTIVO')) {
       skipped++;
       continue;
     }
