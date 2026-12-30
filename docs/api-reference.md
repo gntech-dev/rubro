@@ -164,3 +164,7 @@ Envía `POST /v1/accounting/pos/receipts/:number/return-preview` con `{"lineInde
 Responde 201 con `preview: true`, número de ticket, índice, cantidad y los importes decimales `subtotal`, `taxTotal`, `grandTotal` y `discount`. El subtotal ya incluye el descuento. Se prorratean los importes originales, sin consultar precios actuales. La consulta no registra devoluciones ni modifica saldos.
 
 Una cantidad superior a la vendida o línea inexistente devuelve 400. Un rol sin autorización devuelve 403 y un ticket ajeno o inexistente devuelve 404. Los tickets sin `items[].lineTax` o con cantidades fraccionarias devuelven 409 al consultar esa línea.
+
+### Edición del catálogo desde otro origen
+
+La API anuncia PATCH en la respuesta OPTIONS para permitir cambios desde la web en otro puerto. La edición conserva los requisitos de autenticación y permisos del endpoint.

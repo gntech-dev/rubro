@@ -33,6 +33,10 @@ La [API](api-reference.md) calcula importes por línea sin modificar caja, inven
 
 [Prueba de regresión](../apps/api/test/rnc-sync.test.ts) con ZIP local, descompresor real y escritura simulada con demora. Cubre finalización, segunda ejecución y ZIP corrupto. Pendiente de confirmar con la descarga de la VM.
 
+## CAT-01 · Edición de productos
+
+[Prueba de catálogo](../apps/api/test/pos01-catalog.test.ts) con OPTIONS y PATCH. Chromium envió solicitudes autenticadas desde el puerto 3000 al 3001 con datos ficticios en memoria. Se comprobó el cambio de nombre y precio. Pendiente de verificar en la VM.
+
 ## Límites del corte
 
 - La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

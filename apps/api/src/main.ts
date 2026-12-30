@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { configureCors } from './cors';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -10,10 +11,7 @@ async function bootstrap() {
     new FastifyAdapter({ logger: true }),
   );
 
-  app.enableCors({
-    origin: true,
-    credentials: true,
-  });
+  configureCors(app);
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Rubro ERP API')

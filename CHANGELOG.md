@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Se corrigió el bloqueo de edición de productos cuando la web y la API usan puertos diferentes.
 - El padrón RNC ahora finaliza cuando el descompresor termina antes de que se guarde el último lote. Un ZIP inválido muestra un fallo y permite reintentar.
 - OPS-02 añade `./scripts/update.sh` para actualizar instalaciones Compose y `--check` para consultar migraciones pendientes.
 - POS-06 en curso. Los tickets nuevos conservan el ITBIS por línea para consultar devoluciones por API. La consulta no devuelve dinero.
