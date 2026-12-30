@@ -54,6 +54,22 @@ export function createRubroRepositories(db: RubroDatabase) {
         const [row] = await db.insert(companies).values(input).returning();
         return row!;
       },
+      update: async (
+        id: string,
+        input: Partial<
+          Pick<
+            typeof companies.$inferInsert,
+            'legalName' | 'tradeName' | 'taxId' | 'taxRegime' | 'defaultCurrency' | 'timezone'
+          >
+        >,
+      ) => {
+        const [row] = await db
+          .update(companies)
+          .set({ ...input, updatedAt: new Date() })
+          .where(eq(companies.id, id))
+          .returning();
+        return row ?? null;
+      },
       ensureDefault: async () => {
         const [existing] = await db
           .select()
@@ -433,6 +449,21 @@ export function createRubroRepositories(db: RubroDatabase) {
     memberships: {
       listByCompany: (companyId: string) =>
         db.select().from(memberships).where(eq(memberships.companyId, companyId)),
+      listByCompanyWithUsers: (companyId: string) =>
+        db
+          .select({
+            id: memberships.id,
+            companyId: memberships.companyId,
+            userId: memberships.userId,
+            role: memberships.role,
+            isActive: memberships.isActive,
+            createdAt: memberships.createdAt,
+            userName: users.name,
+            userEmail: users.email,
+          })
+          .from(memberships)
+          .innerJoin(users, eq(memberships.userId, users.id))
+          .where(eq(memberships.companyId, companyId)),
       findByCompanyAndUser: async (companyId: string, userId: string) => {
         const [row] = await db
           .select()
@@ -445,9 +476,27 @@ export function createRubroRepositories(db: RubroDatabase) {
         const [row] = await db.insert(memberships).values(input).returning();
         return row!;
       },
+      updateRole: async (
+        id: string,
+        companyId: string,
+        patch: Partial<Pick<typeof memberships.$inferInsert, 'role' | 'isActive'>>,
+      ) => {
+        const [row] = await db
+          .update(memberships)
+          .set(patch)
+          .where(and(eq(memberships.id, id), eq(memberships.companyId, companyId)))
+          .returning();
+        return row ?? null;
+      },
     },
 
     branches: {
+      listByCompany: (companyId: string) =>
+        db.select().from(branches).where(eq(branches.companyId, companyId)),
+      create: async (input: typeof branches.$inferInsert) => {
+        const [row] = await db.insert(branches).values(input).returning();
+        return row!;
+      },
       ensureDefault: async (companyId: string) => {
         const [existing] = await db
           .select()
