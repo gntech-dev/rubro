@@ -4,6 +4,7 @@ import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 import { useAuthSession } from './auth-gate';
+import { InventoryPanel } from './inventory-panel';
 import { QueryTabSync } from './query-tab-sync';
 
 type OperationsTab = 'inventory' | 'payments' | 'dgii';
@@ -363,197 +364,16 @@ export function ErpOperationsWorkspace() {
       )}
 
       {tab === 'inventory' && (
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <form
-              onSubmit={handleCreateWarehouse}
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-            >
-              <div className="font-semibold text-slate-800">Nuevo Almacén</div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  required
-                  placeholder="Código (ALM-1)"
-                  value={whCode}
-                  onChange={(e) => setWhCode(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-                <input
-                  required
-                  placeholder="Nombre del almacén"
-                  value={whName}
-                  onChange={(e) => setWhName(e.target.value)}
-                  className="col-span-2 rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                Guardar almacén
-              </button>
-            </form>
-
-            <form
-              onSubmit={handleAdjustStock}
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-            >
-              <div className="font-semibold text-slate-800">Ajuste de Inventario (Kárdex)</div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  required
-                  value={adjWhId}
-                  onChange={(e) => setAdjWhId(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="">Almacén...</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.code} — {w.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  required
-                  value={adjItemId}
-                  onChange={(e) => setAdjItemId(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="">Artículo...</option>
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.sku} — {i.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={adjType}
-                  onChange={(e) =>
-                    setAdjType(e.target.value as 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT')
-                  }
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5"
-                >
-                  <option value="ADJUSTMENT_IN">Entrada (+)</option>
-                  <option value="ADJUSTMENT_OUT">Salida (-)</option>
-                </select>
-                <div className="flex gap-2">
-                  <input
-                    required
-                    placeholder="Cant."
-                    value={adjQty}
-                    onChange={(e) => setAdjQty(e.target.value)}
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5"
-                  />
-                  {adjType === 'ADJUSTMENT_IN' && (
-                    <input
-                      required
-                      placeholder="Costo"
-                      value={adjCost}
-                      onChange={(e) => setAdjCost(e.target.value)}
-                      className="w-full rounded border border-slate-300 bg-white px-2 py-1.5"
-                    />
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  required
-                  placeholder="Motivo del ajuste"
-                  value={adjReason}
-                  onChange={(e) => setAdjReason(e.target.value)}
-                  className="flex-1 rounded border border-slate-300 bg-white px-2 py-1.5"
-                />
-                <button
-                  type="submit"
-                  disabled={submitting || !adjWhId || !adjItemId}
-                  className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  Registrar
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-slate-700">
-                Existencias actuales ({balances.length})
-              </div>
-              <div className="overflow-x-auto rounded border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="px-2 py-1.5">Almacén</th>
-                      <th className="px-2 py-1.5">Artículo</th>
-                      <th className="px-2 py-1.5 text-right">Stock</th>
-                      <th className="px-2 py-1.5 text-right">Costo prom.</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {balances.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="px-2 py-3 text-center text-slate-400">
-                          Sin existencias registradas.
-                        </td>
-                      </tr>
-                    ) : (
-                      balances.map((b) => (
-                        <tr key={`${b.warehouseId}-${b.itemId}`}>
-                          <td className="px-2 py-1.5">{warehouseName(b.warehouseId)}</td>
-                          <td className="px-2 py-1.5">{itemName(b.itemId)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">
-                            {b.quantityOnHand}{' '}
-                            {b.belowMinimum && <Badge tone="warning">Bajo</Badge>}
-                          </td>
-                          <td className="px-2 py-1.5 text-right font-mono">{b.averageUnitCost}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-slate-700">
-                Últimos movimientos Kárdex ({kardex.length})
-              </div>
-              <div className="overflow-x-auto rounded border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="px-2 py-1.5">Tipo</th>
-                      <th className="px-2 py-1.5">Artículo</th>
-                      <th className="px-2 py-1.5 text-right">Delta</th>
-                      <th className="px-2 py-1.5 text-right">Saldo</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {kardex.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="px-2 py-3 text-center text-slate-400">
-                          Sin movimientos en Kárdex.
-                        </td>
-                      </tr>
-                    ) : (
-                      kardex.slice(0, 10).map((entry) => (
-                        <tr key={entry.id}>
-                          <td className="px-2 py-1.5 font-mono text-[11px]">{entry.movementType}</td>
-                          <td className="px-2 py-1.5">{itemName(entry.itemId)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{entry.quantityDelta}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">
-                            {entry.balanceQuantityAfter}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
+        <InventoryPanel
+          companyId={resolvedCompanyId}
+          warehouses={warehouses}
+          items={items}
+          balances={balances}
+          kardex={kardex}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       )}
 
       {tab === 'payments' && (
