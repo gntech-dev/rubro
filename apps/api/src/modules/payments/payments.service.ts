@@ -151,7 +151,7 @@ export class PaymentsService {
     return companyId ? all.filter((a) => a.companyId === companyId) : all;
   }
 
-  recordPayment(rawBody: unknown): PaymentRecord {
+  async recordPayment(rawBody: unknown): Promise<PaymentRecord> {
     const parsed = recordPaymentSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -161,8 +161,30 @@ export class PaymentsService {
     }
 
     const data = parsed.data;
-    const account = this.phase3Store.treasuryAccounts.get(data.treasuryAccountId);
-    if (!account || account.companyId !== data.companyId) {
+    const repos = this.database.repositories;
+    const companyId = repos ? await this.database.resolveCompanyId(data.companyId) : data.companyId;
+    let account = this.phase3Store.treasuryAccounts.get(data.treasuryAccountId);
+    if (repos && (!account || account.companyId !== companyId)) {
+      const dbAcc = await repos.treasuryAccounts.findById(data.treasuryAccountId);
+      if (dbAcc && dbAcc.companyId === companyId) {
+        account = {
+          id: dbAcc.id,
+          companyId: dbAcc.companyId,
+          code: dbAcc.code,
+          name: dbAcc.name,
+          accountType: dbAcc.accountType,
+          bankName: dbAcc.bankName ?? undefined,
+          accountNumberMasked: dbAcc.accountNumberMasked ?? undefined,
+          currency: dbAcc.currency,
+          currentBalance: new Decimal(dbAcc.currentBalance).toFixed(4),
+          isActive: dbAcc.isActive,
+          createdAt: dbAcc.createdAt.toISOString(),
+          updatedAt: dbAcc.updatedAt.toISOString(),
+        };
+        this.phase3Store.treasuryAccounts.set(account.id, account);
+      }
+    }
+    if (!account || account.companyId !== companyId) {
       throw new NotFoundException('Cuenta de tesorería no encontrada.');
     }
 
@@ -278,12 +300,13 @@ export class PaymentsService {
         : currentAccBal.minus(amountDec);
 
     const now = new Date().toISOString();
-    account.currentBalance = updatedAccBal.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4);
+    const updatedAccBalFixed = updatedAccBal.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4);
+    account.currentBalance = updatedAccBalFixed;
     account.updatedAt = now;
 
     const record: PaymentRecord = {
       id: randomUUID(),
-      companyId: data.companyId,
+      companyId,
       treasuryAccountId: account.id,
       paymentNumber: this.phase3Store.nextPaymentNumber(),
       direction: data.direction,
@@ -303,11 +326,79 @@ export class PaymentsService {
       createdAt: now,
     };
 
+    if (repos) {
+      const created = await repos.payments.createWithAllocations(
+        {
+          id: record.id,
+          companyId,
+          treasuryAccountId: record.treasuryAccountId,
+          paymentNumber: record.paymentNumber,
+          direction: record.direction,
+          counterpartyId: record.counterpartyId ?? null,
+          method: record.method,
+          status: record.status,
+          currency: record.currency,
+          exchangeRate: record.exchangeRate,
+          amount: record.amount,
+          baseAmountDop: record.baseAmountDop,
+          fxDifferenceDop: record.fxDifferenceDop,
+          isAdvance: record.isAdvance,
+          paymentDate: record.paymentDate,
+          reference: record.reference ?? null,
+          notes: record.notes ?? null,
+        },
+        record.allocations.map((alloc) => ({
+          documentType: alloc.documentType,
+          documentId: alloc.documentId,
+          amountApplied: alloc.amountApplied,
+          fxDifferenceDop: alloc.fxDifferenceDop,
+        })),
+        updatedAccBalFixed,
+      );
+      record.createdAt = created.createdAt.toISOString();
+    }
+
     this.phase3Store.payments.set(record.id, record);
     return record;
   }
 
-  listPayments(companyId?: string): PaymentRecord[] {
+  async listPayments(companyId?: string): Promise<PaymentRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
+      const rows = await repos.payments.listByCompany(resolvedCompanyId);
+      return rows.map((row) => {
+        const mapped: PaymentRecord = {
+          id: row.id,
+          companyId: row.companyId,
+          treasuryAccountId: row.treasuryAccountId,
+          paymentNumber: row.paymentNumber,
+          direction: row.direction,
+          counterpartyId: row.counterpartyId ?? undefined,
+          method: row.method,
+          status: row.status,
+          currency: row.currency,
+          exchangeRate: new Decimal(row.exchangeRate).toFixed(4),
+          amount: new Decimal(row.amount).toFixed(4),
+          baseAmountDop: new Decimal(row.baseAmountDop).toFixed(4),
+          fxDifferenceDop: new Decimal(row.fxDifferenceDop).toFixed(4),
+          isAdvance: row.isAdvance,
+          paymentDate: row.paymentDate,
+          reference: row.reference ?? undefined,
+          notes: row.notes ?? undefined,
+          allocations: row.allocations.map((a) => ({
+            documentType: a.documentType,
+            documentId: a.documentId,
+            amountApplied: new Decimal(a.amountApplied).toFixed(4),
+            fxDifferenceDop: new Decimal(a.fxDifferenceDop).toFixed(4),
+          })),
+          createdAt: row.createdAt.toISOString(),
+        };
+        this.phase3Store.payments.set(mapped.id, mapped);
+        return mapped;
+      });
+    }
+
     const all = Array.from(this.phase3Store.payments.values());
     return companyId ? all.filter((p) => p.companyId === companyId) : all;
   }

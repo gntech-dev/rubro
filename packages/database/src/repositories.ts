@@ -10,15 +10,19 @@ import {
   digitalCertificates,
   employees,
   fiscalSequences,
+  inventoryLedger,
   invoiceLines,
   invoices,
   items,
   journalEntries,
   journalEntryLines,
   memberships,
+  paymentAllocations,
+  payments,
   quoteLines,
   quotes,
   sessions,
+  stockBalances,
   suppliers,
   treasuryAccounts,
   users,
@@ -523,6 +527,130 @@ export function createRubroRepositories(db: RubroDatabase) {
           .returning();
         return row ?? null;
       },
+    },
+
+    stockBalances: {
+      find: async (warehouseId: string, itemId: string) => {
+        const [row] = await db
+          .select()
+          .from(stockBalances)
+          .where(
+            and(
+              eq(stockBalances.warehouseId, warehouseId),
+              eq(stockBalances.itemId, itemId),
+            ),
+          )
+          .limit(1);
+        return row ?? null;
+      },
+      list: async (filters: { companyId?: string; warehouseId?: string; itemId?: string } = {}) => {
+        const conditions = [];
+        if (filters.companyId) conditions.push(eq(stockBalances.companyId, filters.companyId));
+        if (filters.warehouseId) conditions.push(eq(stockBalances.warehouseId, filters.warehouseId));
+        if (filters.itemId) conditions.push(eq(stockBalances.itemId, filters.itemId));
+        return conditions.length > 0
+          ? db
+              .select()
+              .from(stockBalances)
+              .where(and(...conditions))
+          : db.select().from(stockBalances);
+      },
+      upsert: async (input: typeof stockBalances.$inferInsert) => {
+        const [existing] = await db
+          .select()
+          .from(stockBalances)
+          .where(
+            and(
+              eq(stockBalances.warehouseId, input.warehouseId),
+              eq(stockBalances.itemId, input.itemId),
+            ),
+          )
+          .limit(1);
+        if (existing) {
+          const [updated] = await db
+            .update(stockBalances)
+            .set({
+              quantityOnHand: input.quantityOnHand ?? existing.quantityOnHand,
+              averageUnitCost: input.averageUnitCost ?? existing.averageUnitCost,
+              minStockLevel: input.minStockLevel ?? existing.minStockLevel,
+              updatedAt: new Date(),
+            })
+            .where(eq(stockBalances.id, existing.id))
+            .returning();
+          return updated!;
+        }
+        const [created] = await db.insert(stockBalances).values(input).returning();
+        return created!;
+      },
+    },
+
+    inventoryLedger: {
+      append: async (input: typeof inventoryLedger.$inferInsert) => {
+        const [row] = await db.insert(inventoryLedger).values(input).returning();
+        return row!;
+      },
+      list: async (filters: { warehouseId?: string; itemId?: string; limit?: number } = {}) => {
+        const conditions = [];
+        if (filters.warehouseId) {
+          conditions.push(eq(inventoryLedger.warehouseId, filters.warehouseId));
+        }
+        if (filters.itemId) {
+          conditions.push(eq(inventoryLedger.itemId, filters.itemId));
+        }
+        const query =
+          conditions.length > 0
+            ? db
+                .select()
+                .from(inventoryLedger)
+                .where(and(...conditions))
+            : db.select().from(inventoryLedger);
+        return query.orderBy(desc(inventoryLedger.createdAt)).limit(filters.limit ?? 200);
+      },
+    },
+
+    payments: {
+      listByCompany: async (companyId: string) => {
+        const rows = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.companyId, companyId))
+          .orderBy(desc(payments.createdAt));
+        const results = [];
+        for (const row of rows) {
+          const allocs = await db
+            .select()
+            .from(paymentAllocations)
+            .where(eq(paymentAllocations.paymentId, row.id));
+          results.push({ ...row, allocations: allocs });
+        }
+        return results;
+      },
+      createWithAllocations: async (
+        paymentInput: typeof payments.$inferInsert,
+        allocationsInput: Array<Omit<typeof paymentAllocations.$inferInsert, 'paymentId'>>,
+        newTreasuryBalance?: string,
+      ) =>
+        db.transaction(async (tx) => {
+          const [created] = await tx.insert(payments).values(paymentInput).returning();
+          const createdAllocs = [];
+          for (const alloc of allocationsInput) {
+            const [row] = await tx
+              .insert(paymentAllocations)
+              .values({
+                ...alloc,
+                paymentId: created!.id,
+              })
+              .returning();
+            createdAllocs.push(row!);
+          }
+          if (newTreasuryBalance !== undefined) {
+            await tx
+              .update(treasuryAccounts)
+              .set({ currentBalance: newTreasuryBalance, updatedAt: new Date() })
+              .where(eq(treasuryAccounts.id, paymentInput.treasuryAccountId));
+          }
+          return { ...created!, allocations: createdAllocs };
+        }),
     },
 
     auditLogs: {

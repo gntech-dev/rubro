@@ -126,13 +126,42 @@ export class InventoryService {
     return wh;
   }
 
-  setMinStock(payload: unknown): StockBalanceRecord {
+  async setMinStock(payload: unknown): Promise<StockBalanceRecord> {
     const parsed = setMinStockSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Stock mínimo inválido', issues: parsed.error.issues });
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const existingWh = await repos.warehouses.findById(data.warehouseId);
+      if (!existingWh) {
+        throw new NotFoundException(`Almacén ${data.warehouseId} no encontrado.`);
+      }
+      const existingBal = await repos.stockBalances.find(data.warehouseId, data.itemId);
+      const row = await repos.stockBalances.upsert({
+        companyId,
+        warehouseId: data.warehouseId,
+        itemId: data.itemId,
+        quantityOnHand: existingBal?.quantityOnHand ?? '0.0000',
+        averageUnitCost: existingBal?.averageUnitCost ?? '0.0000',
+        minStockLevel: new Decimal(data.minStockLevel).toFixed(4),
+      });
+      const record: StockBalanceRecord = {
+        companyId: row.companyId,
+        warehouseId: row.warehouseId,
+        itemId: row.itemId,
+        quantityOnHand: new Decimal(row.quantityOnHand).toFixed(4),
+        averageUnitCost: new Decimal(row.averageUnitCost).toFixed(4),
+        minStockLevel: new Decimal(row.minStockLevel).toFixed(4),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+      this.store.stockBalances.set(this.store.balanceKey(row.warehouseId, row.itemId), record);
+      return record;
+    }
+
     this.getWarehouseById(data.warehouseId);
     const current = this.getOrInitBalance(data.companyId, data.warehouseId, data.itemId);
     current.minStockLevel = new Decimal(data.minStockLevel).toFixed(4);
@@ -140,27 +169,78 @@ export class InventoryService {
     return current;
   }
 
-  listBalances(filters: { companyId?: string; warehouseId?: string; itemId?: string } = {}) {
-    return Array.from(this.store.stockBalances.values())
-      .filter((b) => {
+  async listBalances(filters: { companyId?: string; warehouseId?: string; itemId?: string } = {}) {
+    const repos = this.database.repositories;
+    let source: StockBalanceRecord[];
+    if (repos) {
+      const resolvedCompanyId = filters.companyId
+        ? await this.database.resolveCompanyId(filters.companyId)
+        : undefined;
+      const rows = await repos.stockBalances.list({
+        companyId: resolvedCompanyId,
+        warehouseId: filters.warehouseId,
+        itemId: filters.itemId,
+      });
+      source = rows.map((row) => {
+        const mapped: StockBalanceRecord = {
+          companyId: row.companyId,
+          warehouseId: row.warehouseId,
+          itemId: row.itemId,
+          quantityOnHand: new Decimal(row.quantityOnHand).toFixed(4),
+          averageUnitCost: new Decimal(row.averageUnitCost).toFixed(4),
+          minStockLevel: new Decimal(row.minStockLevel).toFixed(4),
+          updatedAt: row.updatedAt.toISOString(),
+        };
+        this.store.stockBalances.set(this.store.balanceKey(row.warehouseId, row.itemId), mapped);
+        return mapped;
+      });
+    } else {
+      source = Array.from(this.store.stockBalances.values()).filter((b) => {
         if (filters.companyId && b.companyId !== filters.companyId) return false;
         if (filters.warehouseId && b.warehouseId !== filters.warehouseId) return false;
         if (filters.itemId && b.itemId !== filters.itemId) return false;
         return true;
-      })
-      .map((b) => ({
-        ...b,
-        belowMinimum:
-          new Decimal(b.minStockLevel).greaterThan(0) &&
-          new Decimal(b.quantityOnHand).lessThanOrEqualTo(new Decimal(b.minStockLevel)),
+      });
+    }
+
+    return source.map((b) => ({
+      ...b,
+      belowMinimum:
+        new Decimal(b.minStockLevel).greaterThan(0) &&
+        new Decimal(b.quantityOnHand).lessThanOrEqualTo(new Decimal(b.minStockLevel)),
+    }));
+  }
+
+  async getLowStockAlerts(companyId?: string) {
+    const balances = await this.listBalances({ companyId });
+    return balances.filter((b) => b.belowMinimum);
+  }
+
+  async getKardex(filters: { warehouseId?: string; itemId?: string } = {}): Promise<InventoryLedgerRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      const rows = await repos.inventoryLedger.list({
+        warehouseId: filters.warehouseId,
+        itemId: filters.itemId,
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        warehouseId: row.warehouseId,
+        itemId: row.itemId,
+        movementType: row.movementType,
+        quantityDelta: new Decimal(row.quantityDelta).toFixed(4),
+        unitCostApplied: new Decimal(row.unitCostApplied).toFixed(4),
+        balanceQuantityAfter: new Decimal(row.balanceQuantityAfter).toFixed(4),
+        averageUnitCostAfter: new Decimal(row.averageUnitCostAfter).toFixed(4),
+        lotCode: row.lotCode ?? undefined,
+        referenceType: row.referenceType,
+        referenceId: row.referenceId,
+        notes: row.notes ?? undefined,
+        createdAt: row.createdAt.toISOString(),
       }));
-  }
+    }
 
-  getLowStockAlerts(companyId?: string) {
-    return this.listBalances({ companyId }).filter((b) => b.belowMinimum);
-  }
-
-  getKardex(filters: { warehouseId?: string; itemId?: string } = {}): InventoryLedgerRecord[] {
     return this.store.ledger.filter((entry) => {
       if (filters.warehouseId && entry.warehouseId !== filters.warehouseId) return false;
       if (filters.itemId && entry.itemId !== filters.itemId) return false;
@@ -168,13 +248,75 @@ export class InventoryService {
     });
   }
 
-  adjustStock(payload: unknown): InventoryLedgerRecord {
+  async adjustStock(payload: unknown): Promise<InventoryLedgerRecord> {
     const parsed = stockAdjustmentSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Ajuste de inventario inválido', issues: parsed.error.issues });
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const wh = await repos.warehouses.findById(data.warehouseId);
+      if (!wh) {
+        throw new NotFoundException(`Almacén ${data.warehouseId} no encontrado.`);
+      }
+      const existingBal = await repos.stockBalances.find(data.warehouseId, data.itemId);
+      if (existingBal) {
+        this.store.stockBalances.set(this.store.balanceKey(data.warehouseId, data.itemId), {
+          companyId: existingBal.companyId,
+          warehouseId: existingBal.warehouseId,
+          itemId: existingBal.itemId,
+          quantityOnHand: new Decimal(existingBal.quantityOnHand).toFixed(4),
+          averageUnitCost: new Decimal(existingBal.averageUnitCost).toFixed(4),
+          minStockLevel: new Decimal(existingBal.minStockLevel).toFixed(4),
+          updatedAt: existingBal.updatedAt.toISOString(),
+        });
+      }
+      const entry = this.applyMovement({
+        companyId,
+        warehouseId: data.warehouseId,
+        itemId: data.itemId,
+        movementType: data.movementType,
+        quantity: data.quantity,
+        unitCost: data.unitCost,
+        lotCode: data.lotCode,
+        expirationDate: data.expirationDate,
+        referenceType: 'ADJUSTMENT',
+        referenceId: randomUUID(),
+        notes: data.reason,
+      });
+      const updatedBal = this.getOrInitBalance(companyId, data.warehouseId, data.itemId);
+      await repos.stockBalances.upsert({
+        companyId,
+        warehouseId: data.warehouseId,
+        itemId: data.itemId,
+        quantityOnHand: updatedBal.quantityOnHand,
+        averageUnitCost: updatedBal.averageUnitCost,
+        minStockLevel: updatedBal.minStockLevel,
+      });
+      const ledgerRow = await repos.inventoryLedger.append({
+        id: entry.id,
+        companyId,
+        warehouseId: entry.warehouseId,
+        itemId: entry.itemId,
+        movementType: entry.movementType,
+        quantityDelta: entry.quantityDelta,
+        unitCostApplied: entry.unitCostApplied,
+        balanceQuantityAfter: entry.balanceQuantityAfter,
+        averageUnitCostAfter: entry.averageUnitCostAfter,
+        lotCode: entry.lotCode ?? null,
+        referenceType: entry.referenceType,
+        referenceId: entry.referenceId,
+        notes: entry.notes ?? null,
+      });
+      return {
+        ...entry,
+        createdAt: ledgerRow.createdAt.toISOString(),
+      };
+    }
+
     this.getWarehouseById(data.warehouseId);
     return this.applyMovement({
       companyId: data.companyId,
