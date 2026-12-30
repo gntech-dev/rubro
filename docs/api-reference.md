@@ -81,6 +81,8 @@ curl -X POST http://localhost:3001/v1/fiscal/sequences \
 
 ## Pagos, Tesorería y Conciliación (`/v1/payments`)
 
+En PostgreSQL, cada pago toma el siguiente número PAG por empresa en la misma transacción que registra las aplicaciones y modifica el saldo. La numeración continúa después de reiniciar la API. Una segunda solicitud de pago constituye otra operación. Verifica el historial antes de repetir una solicitud sin respuesta.
+
 - `POST` / `GET /v1/payments/accounts` (bancos `DOP`/`USD` y cajas chicas).
 - `POST` / `GET /v1/payments` (abonos parciales, anticipos y diferencial cambiario).
 - `GET /v1/payments/aging/receivables` y `GET /v1/payments/aging/payables`.

@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Tesorería conserva la numeración PAG por empresa tras reiniciar la API y actualiza el saldo en la misma transacción para evitar pérdidas con movimientos simultáneos. Sin migración.
+
 - QA-03 corrige el menú móvil, los PDF autenticados, el cierre de sesión, los períodos DGII, el catálogo contable, los anticipos y los formularios de inventario, nómina y proveedores. [Pruebas por página](docs/UI-AUDIT.md). Sin migración.
 
 - Modernizadas las pantallas de **Auditoría** (`AuditLogPanel` en `/auditoria` con 3 KPIs, buscador, filtro por entidad y badges por tipo de acción), **Cuenta y acceso** (`/cuenta`) y **Simuladores** (`/simuladores` con aviso informativo compacto), eliminando encabezados `<h1>` duplicados respecto a `HeaderTitle`. No requiere migración de base de datos.

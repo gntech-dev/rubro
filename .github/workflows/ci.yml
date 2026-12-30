@@ -138,3 +138,4 @@ jobs:
           pnpm --filter @rubro/database db:migrate
           pnpm --filter @rubro/api exec vitest run test/purchasing-postgres.test.ts
           pnpm --filter @rubro/api exec vitest run test/pos-postgres.test.ts
+          pnpm --filter @rubro/api exec vitest run test/payments-postgres.test.ts

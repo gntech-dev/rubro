@@ -304,14 +304,12 @@ export class PaymentsService {
 
     const now = new Date().toISOString();
     const updatedAccBalFixed = updatedAccBal.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4);
-    account.currentBalance = updatedAccBalFixed;
-    account.updatedAt = now;
 
     const record: PaymentRecord = {
       id: randomUUID(),
       companyId,
       treasuryAccountId: account.id,
-      paymentNumber: this.phase3Store.nextPaymentNumber(),
+      paymentNumber: repos ? '' : this.phase3Store.nextPaymentNumber(),
       direction: data.direction,
       counterpartyId: data.counterpartyId,
       method: data.method,
@@ -335,7 +333,6 @@ export class PaymentsService {
           id: record.id,
           companyId,
           treasuryAccountId: record.treasuryAccountId,
-          paymentNumber: record.paymentNumber,
           direction: record.direction,
           counterpartyId: record.counterpartyId ?? null,
           method: record.method,
@@ -356,10 +353,14 @@ export class PaymentsService {
           amountApplied: alloc.amountApplied,
           fxDifferenceDop: alloc.fxDifferenceDop,
         })),
-        updatedAccBalFixed,
       );
+      record.paymentNumber = created.paymentNumber;
+      account.currentBalance = created.currentBalance;
       record.createdAt = created.createdAt.toISOString();
+    } else {
+      account.currentBalance = updatedAccBalFixed;
     }
+    account.updatedAt = now;
 
     this.phase3Store.payments.set(record.id, record);
     return record;

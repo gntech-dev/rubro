@@ -34,6 +34,8 @@ Las altas y ediciones se ejecutaron en escritorio. El segundo recorrido usó los
 
 Tras reiniciar la API se compararon los recuentos de artículos, clientes, almacenes, Kárdex, proveedores, órdenes, facturas de compra, cuentas de tesorería, pagos, cuentas contables, empleados, sucursales y facturas de venta. Coincidieron los 13 y se conservó la aprobación de la orden.
 
+La repetición tras reiniciar reveló un conflicto al volver a emitir PAG-000001. Se corrigió con numeración transaccional por empresa en PostgreSQL. La [prueba de tesorería](../apps/api/test/payments-postgres.test.ts) verifica dos reinicios, tres números únicos y el saldo 14.1500 al sumar 10.10 y 5.20 y restar 1.15 con los dos últimos movimientos simultáneos. Se requiere actualizar la API junto con la web. No cambia el esquema.
+
 ## Repetir en laboratorio
 
 Usar una instancia vacía y desechable. La prueba crea usuarios, datos comerciales, movimientos y comprobantes ficticios, y consume secuencias. No usar una conexión a producción ni servicios externos. Seguir [desarrollo](DEVELOPMENT.md) con NEXT_PUBLIC_API_URL=http://127.0.0.1:3001 al compilar, API en 3001, registro local habilitado, web en 3000 y autenticación activa. En un entorno virtual de Python con Chromium disponible se puede indicar CHROMIUM_PATH o instalarlo con Playwright.
