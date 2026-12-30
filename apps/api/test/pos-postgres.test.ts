@@ -75,9 +75,39 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     const entries = await request('accounting/journal-entries?companyId=default-company');
     expect(entries.filter((e: { referenceId: string }) => e.referenceId === a.receiptNumber))
       .toEqual([expect.objectContaining({ id: a.journalEntryId, totalDebit: '812.00', totalCredit: '812.00' })]);
+    expect(card.ticket80mm).toContain('TARJETA');
+    const warehouse = await request('inventory/warehouses', { companyId, code: 'POS-TEST', name: 'Mostrador' });
+    const article = await request('items', {
+      companyId, sku: 'POS-TEST', barcode: '7891234567890', name: 'Café molido', itemType: 'PRODUCT',
+      unitPrice: '118.00', taxCategory: 'STANDARD', priceIncludesTax: true,
+    });
+    await request('inventory/adjustments', {
+      companyId, warehouseId: warehouse.id, itemId: article.id, quantity: '3', unitCost: '60',
+      movementType: 'ADJUSTMENT_IN', reason: 'Apertura POS',
+    });
+    const line = {
+      itemId: article.id, sku: article.sku, name: article.name, quantity: '2',
+      unitPrice: '118', taxRatePercent: '18', priceIncludesTax: true,
+    };
+    const cart = { ...sale, warehouseId: warehouse.id, items: [line], paymentMethod: 'TRANSFER', amountTendered: '236' };
+    await request(checkout, { ...cart, items: [{ ...line, unitPrice: '1' }], amountTendered: '2' }, randomUUID(), 409);
+    const cartKey = randomUUID();
+    const product = await request(checkout, cart, cartKey);
+    expect(product).toMatchObject({ subtotal: '200.0000', taxTotal: '36.0000' });
+    expect(await request(checkout, cart, cartKey)).toEqual(product);
+    await request(checkout, cart, randomUUID(), 409);
+    const filter = '?warehouseId=' + warehouse.id + '&itemId=' + article.id;
+    const journals = await request('accounting/journal-entries?companyId=default-company');
+    const posted = journals.find((e: { id: string }) => e.id === product.journalEntryId);
+    expect(posted.totalDebit).toBe('356.00');
+    expect(posted.totalCredit).toBe('356.00');
+    expect(posted.lines).toContainEqual(expect.objectContaining({ accountCode: '5101', debit: '120.00' }));
     await request(turn + '/close', { countedCashDop: '5810' });
     await app.close();
     app = await start();
+    expect((await request('inventory/balances' + filter))[0].quantityOnHand).toBe('1.0000');
+    const ledger = await request('inventory/kardex' + filter);
+    expect(ledger.filter((m: { movementType: string }) => m.movementType === 'SALE_DISPATCH')).toHaveLength(1);
     expect(await request(turn)).toMatchObject({ status: 'CLOSED', differenceDop: '-2.0000' });
     await request(checkout, sale, randomUUID(), 400);
     expect(await request(checkout, sale, key)).toEqual(a);

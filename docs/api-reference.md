@@ -137,4 +137,10 @@ Configure `DATABASE_URL` y `RUBRO_ENFORCE_AUTH=true`. Todas las rutas requieren 
 
 En cada venta genere un UUID y envíelo en la cabecera `Idempotency-Key`. Si la respuesta se pierde, repita el mismo cuerpo y clave, incluso después del cierre. Otro contenido con la misma clave devuelve 409. La clave es opcional por compatibilidad. Omitirla permite que un reintento registre una segunda venta. El modo en memoria rechaza la cabecera.
 
-El ticket interno no emite un comprobante fiscal ni descuenta existencias. El registro de un pago electrónico no procesa cargos con una pasarela.
+El ticket interno no emite un comprobante fiscal. El registro de un pago electrónico no procesa cargos con una pasarela.
+
+### Cobro de catálogo
+
+En `POST /v1/accounting/pos/checkout`, envíe `Idempotency-Key` y, en cada línea, `itemId`, `sku`, `name`, `quantity`, `unitPrice`, `priceIncludesTax` y `taxRatePercent`. Para productos incluya también `warehouseId` en el cuerpo de la venta. Agrupe cada artículo en una sola línea. Se requiere PostgreSQL.
+
+La API valida los datos contra el catálogo activo y rechaza precios desactualizados o existencias insuficientes con HTTP 409. La misma transacción registra ticket, asiento, salida a costo promedio, lotes y arqueo. Los lotes con fecha de vencimiento más próxima se consumen primero. Los servicios no generan salidas. El flujo anterior de líneas libres sin identificadores sigue disponible para compatibilidad y no modifica inventario.

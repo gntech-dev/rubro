@@ -277,7 +277,7 @@ Rubro está diseñado como un **monolito modular** con 10 dominios de negocio:
 | 3 | **`suppliers`** | `/v1/suppliers/*` | Proveedores formales, informales y del exterior con reglas de retención ITBIS/ISR. |
 | 4 | **`inventory`** | `/v1/inventory/*` | Catálogo, múltiples almacenes, **Kárdex inmutable** (Costo Promedio / FIFO), lotes/vencimientos y alertas. |
 | 5 | **`purchasing`** | `/v1/purchasing/*` | Requisiciones, órdenes de compra, recepciones parciales/totales, cotejo de 3 vías y `E41`/`E43`. |
-| 6 | **`sales`** | `/v1/sales/*` | Cotizaciones, facturas **NCF serie `B`** (`B01`/`B02`/`B14`/`B15`) y **`e-CF`** (`E31`/`E32`), notas de crédito (`B04`/`E34`), PDF/RI y POS ligero. |
+| 6 | **`sales`** | `/v1/sales/*` | Cotizaciones, facturas **NCF serie `B`** (`B01`/`B02`/`B14`/`B15`) y **`e-CF`** (`E31`/`E32`), notas de crédito (`B04`/`E34`), PDF/RI. |
 | 7 | **`payments`** | `/v1/payments/*` | CxC/CxP con *aging* en 5 tramos, abonos parciales, multi-moneda `DOP`/`USD`, conciliación CSV/OFX y adaptadores **Azul / CardNET**. |
 | 8 | **`hr-payroll`** | `/v1/hr/*` | Expediente JCE, nómina quincenal/mensual (`AFP`, `SFS`, `SRL`, `INFOTEP`, `ISR 2026`), recibos PDF, ACH, **SUIR+**, **DGT-3/DGT-4** y Ley 16-92. |
 | 9 | **`fiscal-compliance`** | `/v1/fiscal/*` | Custodia cifrada `AES-256-GCM` de `.p12`/`.pfx`, rangos manuales `B`/`E`, XMLDSig, padrón RNC DGII (`TXT`/`CSV`), Formatos **`606`–`609`** y borradores **`IT-1`/`IR-17`**. |
@@ -364,7 +364,7 @@ rubro/
 | **Fase 3 — Pagos, Tesorería y 606/608** | ✅ Completada | CxC/CxP, abonos, cajas/bancos, conciliación, Azul/CardNET y `E41`/`E43`. |
 | **Fase 4 — Empleados y Nómina RD** | ✅ Completada | Nómina quincenal/mensual, TSS/INFOTEP, ISR 2026, SUIR+, DGT-3/DGT-4 y Ley 16-92. |
 | **Fase 5 — Contabilidad, POS y SDK LATAM** | En curso | Partida doble automática, estados financieros, API y simulador de caja. |
-| **Rubro POS** | Planificado | Caja web en `/pos`, cobro, inventario, impresión y conciliación por turno. |
+| **Rubro POS** | En curso | [Caja web y guía de uso](docs/user-guide-rd.md#punto-de-venta-en-pos), cobro, inventario, impresión desde el navegador y arqueo. |
 | **Extras post-`v0.1.0`** | ✅ Completados | Rangos manuales NCF serie `B` (gracia DGII), despliegue con Cloudflare Tunnel, modo sin proxy para pruebas y Wiki. |
 
 Detalle completo en [`docs/roadmap.md`](docs/roadmap.md).

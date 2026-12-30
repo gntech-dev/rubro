@@ -428,6 +428,10 @@ export class AccountingService {
     }
     const d = parsed.data;
     this.validateSessionId(d.sessionId);
+    const catalog = !!d.warehouseId || d.items.some(i => i.itemId);
+    if (catalog && (!this.database.repositories || !key || d.items.some(i => !i.itemId))) {
+      throw new BadRequestException('Se requiere PostgreSQL, clave de venta y artículos del catálogo.');
+    }
     if (key !== undefined && !this.database.repositories) {
       throw new BadRequestException('Idempotency-Key requiere PostgreSQL.');
     }
@@ -440,14 +444,16 @@ export class AccountingService {
       const qty = new Decimal(item.quantity);
       if (qty.lte(0)) throw new BadRequestException('Cantidad inválida.');
       const price = new Decimal(item.unitPrice);
-      const lineSub = qty.times(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      const lineTax = lineSub
-        .times(item.taxRatePercent)
-        .dividedBy(100)
-        .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      const amount = qty.times(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      const lineSub = item.priceIncludesTax
+        ? amount.times(100).dividedBy(new Decimal(item.taxRatePercent).plus(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : amount;
+      const lineTax = item.priceIncludesTax ? amount.minus(lineSub)
+        : lineSub.times(item.taxRatePercent).dividedBy(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
       subtotal = subtotal.plus(lineSub);
       taxTotal = taxTotal.plus(lineTax);
       return {
+        ...(item.itemId ? { itemId: item.itemId, warehouseId: d.warehouseId, priceIncludesTax: !!item.priceIncludesTax } : {}),
         sku: item.sku,
         name: item.name,
         quantity: qty.toString(),
@@ -477,9 +483,9 @@ export class AccountingService {
     if (d.paymentMethod !== 'CASH') {
       lines[0] = { ...lines[0]!, accountCode: '1102', description: 'Cobro electrónico POS' };
     }
-    const render = (receiptNumber: string) => {
+    const render = (receiptNumber: string, company?: { legalName: string; taxId: string }) => {
       const base = {
-        companyName: d.companyName, rnc: d.rnc, receiptNumber, date: now, items: computedItems,
+        paymentMethod: d.paymentMethod, companyName: company?.legalName ?? d.companyName, rnc: company?.taxId ?? d.rnc, receiptNumber, date: now, items: computedItems,
         subtotal: subtotal.toFixed(2), taxTotal: taxTotal.toFixed(2), grandTotal: grandTotal.toFixed(2),
         tendered: tendered.toFixed(2), change: change.toFixed(2),
       };
@@ -502,7 +508,9 @@ export class AccountingService {
         requestHash: key ? createHash('sha256').update(JSON.stringify({ ...d, companyId })).digest('hex') : undefined,
       }, actor, lines.map(l => ({
         accountCode: l.accountCode, description: l.description, debit: String(l.debit), credit: String(l.credit),
-      })), render);
+      })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined);
+      if (result === 'catalog') throw new ConflictException('El catálogo cambió. Actualiza la lista y revisa los precios.');
+      if (result === 'stock') throw new ConflictException('Existencias insuficientes o almacén no disponible.');
       if (result === 'missing') throw new NotFoundException('Turno no encontrado.');
       if (result === 'closed') throw new BadRequestException('El turno está cerrado.');
       if (result === 'conflict') throw new ConflictException('La clave ya corresponde a otra venta.');

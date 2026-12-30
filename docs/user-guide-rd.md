@@ -107,7 +107,16 @@ Cuando obtengas tu certificado digital `.p12`/`.pfx` de una entidad autorizada p
 1. Inicializa el catálogo estándar PyME RD (17 cuentas) con `POST /v1/accounting/accounts/seed`.
 2. Registra asientos manuales o automáticos desde ventas, compras, pagos y nómina; Rubro exige **partida doble exacta** (`Débitos = Créditos`).
 3. Consulta **Libro Diario**, **Mayor General**, **Balance de Comprobación** y **Estado de Resultados**.
-4. En el **POS ligero**:
-   - Abre caja con el fondo inicial (`POST /v1/accounting/pos/sessions/open`).
-   - Cobra con lector de código de barras o teclado (`POST /v1/accounting/pos/checkout`), generando automáticamente el asiento contable y tickets térmicos de **`58mm`** y **`80mm`**.
-   - Al final del turno realiza el **arqueo y cierre de caja** (`POST /v1/accounting/pos/sessions/:id/close`) registrando cualquier sobrante o faltante.
+
+### Punto de venta en `/pos`
+
+Para vender, inicia sesión con un rol de caja, administración o propietario. La caja utiliza PostgreSQL. Configura los artículos y las existencias del almacén antes del primer turno. Trabaja en una pestaña por caja.
+
+1. En **Punto de venta**, pulsa **Abrir caja**, escribe el código de la terminal y el fondo inicial. Si ya tienes un turno abierto con ese código, Rubro lo recupera y conserva el fondo original.
+2. Elige el almacén antes de agregar productos. Escanea el código en la búsqueda con un lector que envíe Enter o selecciona un artículo. Usa los botones de cantidad para agregar o quitar unidades enteras. El importe incluye el ITBIS que corresponda.
+3. Selecciona **Cobrar**. Para efectivo, registra el monto recibido y entrega la devuelta indicada. Para tarjeta o transferencia, confirma primero el pago fuera de Rubro. Se admite un método por venta.
+4. Confirma una sola vez. Si la respuesta se pierde, vuelve a la misma cuenta y navegador y usa **Recuperar cobro**. La caja guarda la petición pendiente en el almacenamiento local hasta resolverla. No borres los datos del navegador ni cobres de nuevo mientras haya dudas.
+5. En **Tickets** puedes buscar el número de una venta propia e imprimirla otra vez en formato de 58 u 80 mm mediante el navegador. Elige el tamaño de papel correspondiente en el controlador. El ticket es interno y no sustituye al NCF ni al e-CF.
+6. Termina o vacía el carrito, pulsa **Cerrar caja** y registra el efectivo contado. La diferencia compara el conteo con el fondo inicial más las ventas en efectivo.
+
+Las ventas de productos generan salidas por almacén en el Kárdex. Los servicios no consumen existencias. Si se rechaza una venta por cambios de precio o disponibilidad, actualiza el catálogo y revisa el carrito.

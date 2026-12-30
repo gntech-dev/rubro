@@ -122,6 +122,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Operación ERP',
     items: [
+      { href: '/pos', label: 'Punto de venta', icon: 'sales' },
       { href: '/ventas', label: 'Ventas y Clientes', icon: 'sales' },
       { href: '/compras', label: 'Compras', icon: 'ops' },
       { href: '/operaciones', label: 'Inventario y Pagos', icon: 'ops' },
@@ -142,6 +143,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Resumen Ejecutivo',
+  '/pos': 'Punto de venta',
   '/ventas': 'Ventas y Clientes',
   '/compras': 'Compras y Cotejo 3 Vías',
   '/operaciones': 'Inventario, Tesorería y DGII',
@@ -193,6 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <ul className="space-y-0.5">
             {group.items.map((item) => {
+              if (item.href === '/pos' && !['OWNER', 'ADMIN', 'CASHIER'].includes(session?.role ?? '')) return null;
               const active =
                 item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
               return (
