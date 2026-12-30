@@ -140,13 +140,53 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
       itemId: article.id, sku: article.sku, name: article.name, quantity: '2',
       unitPrice: '118', taxRatePercent: '18', priceIncludesTax: true,
     };
-    const cart = { ...sale, warehouseId: warehouse.id, items: [line], paymentMethod: 'TRANSFER', amountTendered: '236' };
+    const held = pos + 'held-carts';
+    const draft = {
+      label: 'Mostrador', sessionId: session.id, warehouseId: warehouse.id, customerId: customer.id,
+      lines: [{ itemId: article.id, quantity: 2 }],
+    };
+    const first = await request(held, draft);
+    const saved = await request(held, { ...draft, replaceId: first.id });
+    const waiting = await request(held, { ...draft, label: 'Otra venta' });
+    const resume = held + '/' + saved.id + '/resume';
+    await request(held + '/' + first.id + '/resume', { sessionId: session.id }, undefined, 404);
+    expect(await request('accounting/journal-entries?companyId=default-company')).toHaveLength(entries.length);
+    await app.close();
+    app = await start();
+    token = other.token;
+    expect(await request(held)).toEqual([]);
+    const second = await request(pos + 'sessions/open', { ...opening, registerCode: 'CAJA-02' });
+    await request(resume, { sessionId: second.id }, undefined, 404);
+    await request(held + '/' + saved.id + '/discard', {}, undefined, 404);
+    token = cashier.token;
+    expect(await request(held)).toHaveLength(2);
+    const changePrice = async (unitPrice: string) => {
+      const res = await app.inject({
+        method: 'PATCH', url: '/v1/items/' + article.id,
+        headers: { authorization: 'Bearer ' + token }, payload: { unitPrice },
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    await changePrice('125');
+    const current = await request(resume, { sessionId: session.id });
+    expect(current.changed).toEqual([article.name]);
+    expect(current.lines[0].unitPrice).toBe('125.0000');
+    expect(current.customerId).toBe(customer.id);
+    await changePrice('118');
+    expect((await request(resume, { sessionId: session.id })).changed).toEqual([]);
+    expect((await request('inventory/balances?warehouseId=' + warehouse.id))[0].quantityOnHand).toBe('3.0000');
+    const cart = { ...sale, heldCartId: saved.id, warehouseId: warehouse.id, items: [line], paymentMethod: 'TRANSFER', amountTendered: '236' };
     await request(checkout, { ...cart, items: [{ ...line, unitPrice: '1' }], amountTendered: '2' }, randomUUID(), 409);
     const cartKey = randomUUID();
     const product = await request(checkout, cart, cartKey);
     expect(product).toMatchObject({ subtotal: '200.0000', taxTotal: '36.0000' });
     expect(await request(checkout, cart, cartKey)).toEqual(product);
     await request(checkout, cart, randomUUID(), 409);
+    expect(await request(held)).toHaveLength(1);
+    await request(held + '/' + waiting.id + '/resume', { sessionId: session.id }, undefined, 409);
+    expect((await request(held))[0].id).toBe(waiting.id);
+    await request(held + '/' + waiting.id + '/discard', {});
+    expect(await request(held)).toEqual([]);
     const filter = '?warehouseId=' + warehouse.id + '&itemId=' + article.id;
     const journals = await request('accounting/journal-entries?companyId=default-company');
     const posted = journals.find((e: { id: string }) => e.id === product.journalEntryId);

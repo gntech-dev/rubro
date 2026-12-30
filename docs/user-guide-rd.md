@@ -110,6 +110,14 @@ Cuando obtengas tu certificado digital `.p12`/`.pfx` de una entidad autorizada p
 
 ### Punto de venta en `/pos`
 
+**Atender otra venta sin perder el carrito**
+
+1. Con el turno abierto, pulsa **Suspender**, asigna un nombre corto y pulsa **Guardar carrito**. Queda disponible solo para tu usuario. Puedes atender otra venta. No se reserva mercancía ni se registra un ingreso.
+2. Con la venta actual vacía, abre **Suspendidos** y pulsa **Reanudar**. Revisa los precios, impuestos y descuentos antes de cobrar. Si falta mercancía, el carrito sigue guardado.
+3. Para guardar modificaciones, vuelve a suspender. **Vaciar** conserva la última copia guardada. Al cobrar se elimina esa copia. Para eliminarla sin vender, pulsa **Descartar** en la lista y confirma.
+
+**Abrir y operar la caja**
+
 Para vender, inicia sesión con un rol de caja, administración o propietario. La caja utiliza PostgreSQL. Configura los artículos y las existencias del almacén antes del primer turno. Trabaja en una pestaña por caja.
 
 1. En **Punto de venta**, pulsa **Abrir caja**, escribe el código de la terminal y el fondo inicial. Si ya tienes un turno abierto con ese código, Rubro lo recupera y conserva el fondo original.

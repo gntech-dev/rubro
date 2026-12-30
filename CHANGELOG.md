@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- POS-05 permite suspender y retomar ventas por cajero, revisar precios e impuestos actualizados y comprobar existencias antes de cobrar. Requiere la migración 0011.
+
 Selección de cambios posteriores a la primera versión. Consulta la [comparación completa](https://github.com/gntech-dev/rubro/compare/v0.1.0...main).
 
 - [#37](https://github.com/gntech-dev/rubro/pull/37) añadió configuración empresarial, compras y auditoría en la web.

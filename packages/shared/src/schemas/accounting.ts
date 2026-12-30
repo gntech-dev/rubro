@@ -104,6 +104,7 @@ export const posPaymentSplitSchema = z.object({
 });
 
 export const posCheckoutSchema = z.object({
+  heldCartId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),
   customerId: z.string().uuid().nullable().optional(),
   companyId: z.string().min(1),
@@ -120,4 +121,18 @@ export const posCheckoutSchema = z.object({
 export const closeCashRegisterSchema = z.object({
   countedCashDop: z.string().regex(/^\d+(\.\d{1,4})?$/),
   notes: z.string().trim().max(300).optional(),
+});
+
+export const holdCartSchema = z.object({
+  sessionId: z.string().uuid(),
+  replaceId: z.string().uuid().optional(),
+  label: z.string().trim().min(1).max(80),
+  customerId: z.string().uuid().optional(),
+  warehouseId: z.string().uuid().optional(),
+  discountReason: z.string().trim().max(240).optional(),
+  lines: z.array(z.object({
+    itemId: z.string().uuid(),
+    quantity: z.number().int().positive().max(999999),
+    discount: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/).optional(),
+  })).min(1).max(500).refine(lines => new Set(lines.map(l => l.itemId)).size === lines.length),
 });

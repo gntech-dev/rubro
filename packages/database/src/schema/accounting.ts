@@ -147,3 +147,26 @@ export const posReceipts = pgTable(
     index('pos_receipts_company_customer_idx').on(table.companyId, table.customerId),
   ],
 );
+
+export type HeldLine = {
+  itemId: string;
+  quantity: number;
+  name: string;
+  unitPrice: string;
+  taxCategory: string;
+  priceIncludesTax: boolean;
+  discount?: string;
+};
+
+export const posHeldCarts = pgTable('pos_held_carts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  companyId: uuid('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  cashierId: text('cashier_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: uuid('session_id').notNull().references(() => posCashSessions.id),
+  label: varchar('label', { length: 80 }).notNull(),
+  warehouseId: uuid('warehouse_id'),
+  customerId: uuid('customer_id'),
+  discountReason: text('discount_reason'),
+  lines: jsonb('lines').$type<HeldLine[]>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('pos_held_owner_idx').on(table.companyId, table.cashierId, table.createdAt)]);

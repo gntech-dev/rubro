@@ -1,10 +1,11 @@
+import { ownedCart } from './held-carts.js';
 import { Money } from '@rubro/core-domain';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
   customers, inventoryLedger, inventoryLots, items, stockBalances, warehouses,
   auditLogs, chartOfAccounts, companies, journalEntries, journalEntryLines,
-  posCashSessions as sessions, posReceipts as receipts,
+  posCashSessions as sessions, posReceipts as receipts, posHeldCarts,
 } from './schema/index.js';
 
 type Session = typeof sessions.$inferInsert;
@@ -180,7 +181,7 @@ export function posRepository(db: RubroDatabase) {
         company: { legalName: string; taxId: string },
         customer?: { legalName: string; taxId: string | null },
       ) => { ticket58mm: string; ticket80mm: string },
-      cart?: CatalogCart) {
+      cart?: CatalogCart, heldCartId?: string) {
       return db.transaction(async tx => {
         const { companyId, sessionId, grandTotal, requestKey } = sale;
         // Serialize numbering and retries across terminals belonging to this company.
@@ -197,6 +198,12 @@ export function posRepository(db: RubroDatabase) {
           }
         }
         if (session.status !== 'OPEN') return 'closed' as const;
+        const held = heldCartId && actor ? ownedCart(companyId, actor, heldCartId) : undefined;
+        if (heldCartId) {
+          if (!held || !cart) return 'missing' as const;
+          const [saved] = await tx.select().from(posHeldCarts).where(held).for('update');
+          if (!saved) return 'heldMissing' as const;
+        }
         let customer: { id: string; legalName: string; taxId: string | null } | undefined;
         if (sale.customerId) {
           const [found] = await tx.select({
@@ -277,6 +284,7 @@ export function posRepository(db: RubroDatabase) {
             discountAuthorizedBy: sale.discountAuthorizedBy ?? null,
           },
         });
+        if (held) await tx.delete(posHeldCarts).where(held);
         return ticket(row!);
       });
     },

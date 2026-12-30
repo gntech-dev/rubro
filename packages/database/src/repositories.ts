@@ -1,3 +1,4 @@
+import { heldCartRepository } from './held-carts.js';
 import { posRepository } from './pos.js';
 import { supplierBillRepository } from './supplier-bills.js';
 import { purchaseOrderRepository } from './purchase-orders.js';
@@ -757,6 +758,7 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
     },
 
+    heldCarts: heldCartRepository(db),
     pos: posRepository(db),
     purchaseOrders: purchaseOrderRepository(db),
     supplierBills: supplierBillRepository(db),

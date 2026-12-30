@@ -301,3 +301,7 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 - **Error `401 Unauthorized` en endpoints protegidos:** confirma que `RUBRO_ENFORCE_AUTH=true` esté enviando el encabezado `x-rubro-role` válido (o sesión autenticada Better Auth).
 - **No se descifra un certificado `.p12`:** confirma que `CERT_ENCRYPTION_KEY` no haya cambiado desde que se cargó el certificado.
 - **Error al emitir facturas:** verifica en `GET /v1/fiscal/sequences` que exista un rango activo, no vencido y con comprobantes disponibles (`remainingCount > 0`) para el tipo solicitado (`B01`, `B02`, `E31`, `E32`, etc.).
+
+## Actualización para POS-05
+
+Respalda PostgreSQL y ejecuta `pnpm --filter @rubro/database db:migrate` antes de actualizar API y web juntas. La migración aditiva 0011 crea `pos_held_carts`. Verifica suspensión y recuperación en una caja de prueba. Para revertir, concilia cobros pendientes y vuelve a las versiones previas de API y web conservando la tabla y el registro de migraciones. Los carritos volverán a estar disponibles al reinstalar POS-05.

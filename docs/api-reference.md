@@ -141,6 +141,18 @@ El ticket interno no emite un comprobante fiscal. El registro de un pago electr�
 
 ### Cobro de catálogo
 
+#### Carritos suspendidos
+
+Bajo `/v1/accounting/pos/` se requiere PostgreSQL, usuario autenticado y permiso `pos:operate`. La empresa y el cajero se resuelven en el servidor.
+
+- `GET held-carts` lista los carritos propios, más recientes primero.
+- `POST held-carts` recibe `sessionId` de un turno propio abierto, `label` de 1 a 80 caracteres y `lines` de 1 a 500 artículos distintos con `itemId`, `quantity` entera positiva y `discount` decimal opcional como texto para OWNER o ADMIN. Admite `customerId`, `warehouseId` (necesario para productos), `discountReason` y `replaceId` para sustituir una copia propia. Devuelve un nuevo `id`.
+- `POST held-carts/:id/resume` recibe `sessionId` del turno abierto y devuelve el carrito con precios vigentes y `changed` con nombres de artículos cuyo precio o impuesto cambió. Un conflicto de existencias, artículo, almacén o cliente devuelve 409 y conserva la copia.
+- `POST held-carts/:id/discard` con cuerpo `{}` elimina una copia propia. Una copia ajena o inexistente devuelve 404.
+- Para cobrar, incluya `heldCartId` junto con la venta completa. Un cobro confirmado consume la copia en la misma transacción. Reutilice la clave original al reintentar.
+
+#### Cobro de catálogo
+
 En `POST /v1/accounting/pos/checkout`, envíe `Idempotency-Key` y, en cada línea, `itemId`, `sku`, `name`, `quantity`, `unitPrice`, `priceIncludesTax` y `taxRatePercent`. Para productos incluya también `warehouseId` en el cuerpo de la venta. Agrupe cada artículo en una sola línea. Se requiere PostgreSQL.
 
 La API valida los datos contra el catálogo activo y rechaza precios desactualizados o existencias insuficientes con HTTP 409. La misma transacción registra ticket, asiento, salida a costo promedio, lotes y arqueo. Los lotes con fecha de vencimiento más próxima se consumen primero. Los servicios no generan salidas. El flujo anterior de líneas libres sin identificadores sigue disponible para compatibilidad y no modifica inventario.
