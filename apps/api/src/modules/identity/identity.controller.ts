@@ -134,7 +134,12 @@ export class IdentityController {
         legalName: 'Rubro Demo SRL',
         tradeName: 'Rubro Demo SRL',
         taxId: '101000001',
+        address: null,
+        phone: null,
+        email: null,
+        logoUrl: null,
         taxRegime: 'ORDINARIO',
+        electronicInvoicingEnabled: true,
         countryCode: 'DO',
         defaultCurrency: 'DOP',
         timezone: 'America/Santo_Domingo',
@@ -154,6 +159,10 @@ export class IdentityController {
       legalName?: string;
       tradeName?: string;
       taxId?: string;
+      address?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      logoUrl?: string | null;
       taxRegime?: 'ORDINARIO' | 'RST_INGRESOS' | 'RST_COMPRAS' | 'EXENTO';
       defaultCurrency?: 'DOP' | 'USD';
     },
@@ -162,6 +171,21 @@ export class IdentityController {
     const taxRegime =
       body.taxRegime && validRegimes.includes(body.taxRegime) ? body.taxRegime : undefined;
 
+    const cleanLogo =
+      body.logoUrl === undefined
+        ? undefined
+        : body.logoUrl === null || body.logoUrl.trim() === ''
+          ? null
+          : body.logoUrl.trim();
+    if (
+      cleanLogo &&
+      !/^(https?:\/\/|\/(?!\/))/i.test(cleanLogo)
+    ) {
+      throw new BadRequestException(
+        'El logotipo debe ser una URL http(s):// válida o una ruta relativa que inicie con /.',
+      );
+    }
+
     const repos = this.database.repositories;
     if (!repos) {
       return {
@@ -169,7 +193,15 @@ export class IdentityController {
         legalName: body.legalName?.trim() || 'Rubro Demo SRL',
         tradeName: body.tradeName?.trim() || body.legalName?.trim() || 'Rubro Demo SRL',
         taxId: body.taxId?.replace(/\D+/g, '') || '101000001',
+        address: body.address === undefined ? null : body.address?.trim() || null,
+        phone: body.phone === undefined ? null : body.phone?.trim() || null,
+        email: body.email === undefined ? null : body.email?.trim() || null,
+        logoUrl: cleanLogo ?? null,
         taxRegime: taxRegime ?? 'ORDINARIO',
+        electronicInvoicingEnabled:
+          typeof body.electronicInvoicingEnabled === 'boolean'
+            ? body.electronicInvoicingEnabled
+            : true,
         defaultCurrency: body.defaultCurrency === 'USD' ? 'USD' : 'DOP',
         timezone: 'America/Santo_Domingo',
       };
@@ -177,10 +209,15 @@ export class IdentityController {
     const current = await repos.companies.ensureDefault();
     const updated = await repos.companies.update(current.id, {
       ...(typeof body.electronicInvoicingEnabled === 'boolean'
-        ? { electronicInvoicingEnabled: body.electronicInvoicingEnabled } : {}),
+        ? { electronicInvoicingEnabled: body.electronicInvoicingEnabled }
+        : {}),
       ...(body.legalName?.trim() ? { legalName: body.legalName.trim() } : {}),
       ...(body.tradeName !== undefined ? { tradeName: body.tradeName.trim() || null } : {}),
       ...(body.taxId?.trim() ? { taxId: body.taxId.replace(/\D+/g, '') } : {}),
+      ...(body.address !== undefined ? { address: body.address?.trim() || null } : {}),
+      ...(body.phone !== undefined ? { phone: body.phone?.trim() || null } : {}),
+      ...(body.email !== undefined ? { email: body.email?.trim() || null } : {}),
+      ...(cleanLogo !== undefined ? { logoUrl: cleanLogo } : {}),
       ...(taxRegime ? { taxRegime } : {}),
       ...(body.defaultCurrency === 'USD' || body.defaultCurrency === 'DOP'
         ? { defaultCurrency: body.defaultCurrency }

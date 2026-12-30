@@ -249,7 +249,13 @@ export class SalesService {
         currency: data.currency,
         exchangeRate: data.exchangeRate,
         paymentType: data.paymentType,
-        emitter: { ...emitter, tradeName: emitter.tradeName ?? undefined, address: undefined },
+        emitter: {
+          taxId: emitter.taxId,
+          legalName: emitter.legalName,
+          tradeName: emitter.tradeName ?? undefined,
+          address: 'address' in emitter ? (emitter.address ?? undefined) : undefined,
+          email: 'email' in emitter ? (emitter.email ?? undefined) : undefined,
+        },
         ...(customer && customer.taxId
           ? {
               buyer: {

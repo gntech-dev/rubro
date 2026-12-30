@@ -64,7 +64,17 @@ export function createRubroRepositories(db: RubroDatabase) {
         input: Partial<
           Pick<
             typeof companies.$inferInsert,
-            'legalName' | 'tradeName' | 'taxId' | 'taxRegime' | 'defaultCurrency' | 'timezone' | 'electronicInvoicingEnabled'
+            'legalName'
+              | 'tradeName'
+              | 'taxId'
+              | 'address'
+              | 'phone'
+              | 'email'
+              | 'logoUrl'
+              | 'taxRegime'
+              | 'defaultCurrency'
+              | 'timezone'
+              | 'electronicInvoicingEnabled'
           >
         >,
       ) => {
