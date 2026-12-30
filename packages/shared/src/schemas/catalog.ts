@@ -34,7 +34,7 @@ export const createItemSchema = z.object({
 export const updateItemSchema = z.object({
   name: z.string().trim().min(2).max(160).optional(),
   description: z.string().trim().max(500).optional(),
-  barcode: z.string().trim().max(64).optional(),
+  barcode: z.string().trim().max(64).nullable().optional(),
   category: z.string().trim().max(80).nullable().optional(),
   imageUrl: safeImageUrlSchema.nullable().optional(),
   unitOfMeasure: z.string().trim().min(1).max(24).optional(),
