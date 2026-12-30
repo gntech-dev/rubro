@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   DO_STANDARD_CHART_OF_ACCOUNTS,
   buildPaymentJournalLines,
@@ -25,7 +25,7 @@ import {
   posCheckoutSchema,
 } from '@rubro/shared';
 import Decimal from 'decimal.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
 import {
   Phase5StoreService,
@@ -342,18 +342,58 @@ export class AccountingService {
     );
   }
 
-  async openPosSession(rawBody: unknown): Promise<PosCashSessionRecord> {
+  private async posCompany(requested?: string) {
+    const company = await this.database.resolveCompanyId();
+    if (requested && requested !== 'default-company' && requested !== company) {
+      throw new NotFoundException('Empresa no encontrada.');
+    }
+    return company;
+  }
+
+  private validateSessionId(id: string) {
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+      throw new BadRequestException('Identificador de turno inválido.');
+    }
+  }
+
+  async posSession(filter: { id: string } | { register: string }, actor?: string) {
+    if ('register' in filter) {
+      if (!filter.register?.trim()) throw new BadRequestException('Indique la caja.');
+      filter.register = filter.register.trim().toUpperCase();
+    } else {
+      this.validateSessionId(filter.id);
+    }
+    const repo = this.database.repositories?.pos;
+    const row = repo ? await repo.session(await this.posCompany(), actor, filter)
+      : [...this.store.posSessions.values()].find(s =>
+        this.store.posOwners.get(s.id) === actor && ('id' in filter ? s.id === filter.id
+          : s.status === 'OPEN' && s.registerCode === filter.register));
+    if (!row) throw new NotFoundException('Turno no encontrado.');
+    return row;
+  }
+
+  async posReceipt(number: string, actor?: string) {
+    const repo = this.database.repositories?.pos;
+    const row = repo ? await repo.receipt(await this.posCompany(), actor, number)
+      : [...this.store.posReceipts.values()].find(r => r.receiptNumber === number && this.store.posOwners.get(r.sessionId) === actor);
+    if (!row) throw new NotFoundException('Ticket no encontrado.');
+    return row;
+  }
+
+  async openPosSession(rawBody: unknown, actor?: string) {
     const parsed = openCashRegisterSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Apertura de caja inválida', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    await this.seedStandardAccounts(d.companyId);
+    const repo = this.database.repositories?.pos;
+    const companyId = repo ? await this.posCompany(d.companyId) : d.companyId;
+    const registerCode = d.registerCode.toUpperCase();
+    if (registerCode.length > 32) throw new BadRequestException('Código de caja demasiado largo.');
     const opening = new Decimal(d.openingCashDop).toFixed(4);
     const session: PosCashSessionRecord = {
       id: randomUUID(),
-      companyId: d.companyId,
-      registerCode: d.registerCode,
+      companyId, registerCode,
       cashierName: d.cashierName,
       status: 'OPEN',
       openingCashDop: opening,
@@ -361,28 +401,44 @@ export class AccountingService {
       expectedCashDop: opening,
       openedAt: new Date().toISOString(),
     };
+    if (repo) {
+      const row = await repo.open({
+        companyId, registerCode, cashierName: d.cashierName, cashierUserId: actor,
+        openingCashDop: opening, expectedCashDop: opening,
+      }, DO_STANDARD_CHART_OF_ACCOUNTS.map(a => ({
+        companyId, code: a.code, name: a.name, category: a.category,
+        normalBalance: a.normalBalance, isSystem: a.isSystem ?? true,
+      })));
+      if (!row) throw new ConflictException('La caja ya tiene un turno abierto.');
+      return row;
+    }
+    await this.seedStandardAccounts(companyId);
+    if ([...this.store.posSessions.values()].some(s =>
+      s.companyId === companyId && s.registerCode === registerCode && s.status === 'OPEN'
+    )) throw new ConflictException('La caja ya tiene un turno abierto.');
+    if (actor) this.store.posOwners.set(session.id, actor);
     this.store.posSessions.set(session.id, session);
     return session;
   }
 
-  async posCheckout(rawBody: unknown): Promise<PosReceiptRecord> {
+  async posCheckout(rawBody: unknown, actor?: string, key?: string) {
     const parsed = posCheckoutSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Checkout POS inválido', issues: parsed.error.issues });
     }
     const d = parsed.data;
-    const session = this.store.posSessions.get(d.sessionId);
-    if (!session || session.companyId !== d.companyId) {
-      throw new NotFoundException('Sesión de caja POS no encontrada.');
+    this.validateSessionId(d.sessionId);
+    if (key !== undefined && !this.database.repositories) {
+      throw new BadRequestException('Idempotency-Key requiere PostgreSQL.');
     }
-    if (session.status !== 'OPEN') {
-      throw new BadRequestException('La sesión de caja POS ya está cerrada.');
+    if (key !== undefined && !/^[a-zA-Z0-9._:-]{1,128}$/.test(key)) {
+      throw new BadRequestException('Idempotency-Key inválida.');
     }
-
     let subtotal = new Decimal(0);
     let taxTotal = new Decimal(0);
     const computedItems = d.items.map((item) => {
       const qty = new Decimal(item.quantity);
+      if (qty.lte(0)) throw new BadRequestException('Cantidad inválida.');
       const price = new Decimal(item.unitPrice);
       const lineSub = qty.times(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
       const lineTax = lineSub
@@ -408,22 +464,62 @@ export class AccountingService {
         `El efectivo recibido (${tendered.toFixed(2)}) es menor al total (${grandTotal.toFixed(2)}).`,
       );
     }
+    if (d.paymentMethod !== 'CASH' && !tendered.eq(grandTotal)) {
+      throw new BadRequestException('El cobro electrónico debe coincidir con el total.');
+    }
     const change = d.paymentMethod === 'CASH' ? tendered.minus(grandTotal) : new Decimal(0);
 
     const now = new Date().toISOString();
-    const receiptNumber = this.store.nextReceiptNumber();
+    if (grandTotal.lte(0)) throw new BadRequestException('El total debe ser positivo.');
+    const lines = buildSaleJournalLines({
+      subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), isCash: d.paymentMethod === 'CASH',
+    });
+    if (d.paymentMethod !== 'CASH') {
+      lines[0] = { ...lines[0]!, accountCode: '1102', description: 'Cobro electrónico POS' };
+    }
+    const render = (receiptNumber: string) => {
+      const base = {
+        companyName: d.companyName, rnc: d.rnc, receiptNumber, date: now, items: computedItems,
+        subtotal: subtotal.toFixed(2), taxTotal: taxTotal.toFixed(2), grandTotal: grandTotal.toFixed(2),
+        tendered: tendered.toFixed(2), change: change.toFixed(2),
+      };
+      return {
+        ticket58mm: formatThermalTicket({ ...base, width: '58mm' }),
+        ticket80mm: formatThermalTicket({ ...base, width: '80mm' }),
+      };
+    };
+    const sale = {
+      id: randomUUID(), sessionId: d.sessionId, paymentMethod: d.paymentMethod,
+      subtotal: subtotal.toFixed(4), taxTotal: taxTotal.toFixed(4), grandTotal: grandTotal.toFixed(4),
+      amountTendered: tendered.toFixed(4), changeAmount: change.toFixed(4),
+    };
+    const repo = this.database.repositories?.pos;
+    if (repo) {
+      if (!validateBalancedJournalEntry(lines).isValid) throw new BadRequestException('Asiento inválido.');
+      const companyId = await this.posCompany(d.companyId);
+      const result = await repo.checkout({
+        ...sale, companyId, itemsJson: computedItems, createdAt: new Date(now), requestKey: key,
+        requestHash: key ? createHash('sha256').update(JSON.stringify({ ...d, companyId })).digest('hex') : undefined,
+      }, actor, lines.map(l => ({
+        accountCode: l.accountCode, description: l.description, debit: String(l.debit), credit: String(l.credit),
+      })), render);
+      if (result === 'missing') throw new NotFoundException('Turno no encontrado.');
+      if (result === 'closed') throw new BadRequestException('El turno está cerrado.');
+      if (result === 'conflict') throw new ConflictException('La clave ya corresponde a otra venta.');
+      return result;
+    }
+    const session = this.store.posSessions.get(d.sessionId);
+    if (!session || this.store.posOwners.get(session.id) !== actor || session.companyId !== d.companyId) {
+      throw new NotFoundException('Sesión de caja POS no encontrada.');
+    }
+    if (session.status !== 'OPEN') {
+      throw new BadRequestException('La sesión de caja POS ya está cerrada.');
+    }
 
+    const receiptNumber = this.store.nextReceiptNumber();
     const journalEntry = await this.persistEntry({
-      companyId: d.companyId,
-      entryDate: now.slice(0, 10),
-      sourceType: 'POS',
-      referenceId: receiptNumber,
-      description: `Venta POS ${receiptNumber}`,
-      lines: buildSaleJournalLines({
-        subtotal: subtotal.toFixed(4),
-        taxTotal: taxTotal.toFixed(4),
-        isCash: d.paymentMethod === 'CASH',
-      }),
+      companyId: d.companyId, entryDate: now.slice(0, 10), sourceType: 'POS',
+      referenceId: receiptNumber, description: `Venta POS ${receiptNumber}`, lines,
     });
 
     if (d.paymentMethod === 'CASH') {
@@ -432,54 +528,34 @@ export class AccountingService {
       session.expectedCashDop = new Decimal(session.openingCashDop).plus(nextCashSales).toFixed(4);
     }
 
-    const ticketBase = {
-      companyName: d.companyName,
-      rnc: d.rnc,
-      receiptNumber,
-      date: now,
-      items: computedItems,
-      subtotal: subtotal.toFixed(2),
-      taxTotal: taxTotal.toFixed(2),
-      grandTotal: grandTotal.toFixed(2),
-      tendered: tendered.toFixed(2),
-      change: change.toFixed(2),
-    };
-
     const receipt: PosReceiptRecord = {
-      id: randomUUID(),
-      companyId: d.companyId,
-      sessionId: session.id,
-      receiptNumber,
-      paymentMethod: d.paymentMethod,
-      subtotal: subtotal.toFixed(4),
-      taxTotal: taxTotal.toFixed(4),
-      grandTotal: grandTotal.toFixed(4),
-      amountTendered: tendered.toFixed(4),
-      changeAmount: change.toFixed(4),
-      items: computedItems,
-      ticket58mm: formatThermalTicket({ ...ticketBase, width: '58mm' }),
-      ticket80mm: formatThermalTicket({ ...ticketBase, width: '80mm' }),
-      journalEntryId: journalEntry.id,
-      createdAt: now,
+      ...sale, companyId: d.companyId, receiptNumber, items: computedItems,
+      ...render(receiptNumber), journalEntryId: journalEntry.id, createdAt: now,
     };
-
     this.store.posReceipts.set(receipt.id, receipt);
     return receipt;
   }
 
-  closePosSession(sessionId: string, rawBody: unknown): PosCashSessionRecord {
-    const session = this.store.posSessions.get(sessionId);
-    if (!session) {
-      throw new NotFoundException('Sesión de caja POS no encontrada.');
-    }
-    if (session.status !== 'OPEN') {
-      throw new BadRequestException('La sesión de caja POS ya está cerrada.');
-    }
+  async closePosSession(sessionId: string, rawBody: unknown, actor?: string) {
+    this.validateSessionId(sessionId);
     const parsed = closeCashRegisterSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Cierre de caja inválido', issues: parsed.error.issues });
     }
     const counted = new Decimal(parsed.data.countedCashDop);
+    const repo = this.database.repositories?.pos;
+    if (repo) {
+      const row = await repo.close(await this.posCompany(), actor, sessionId, counted.toFixed(4), parsed.data.notes);
+      if (!row) throw new NotFoundException('Turno abierto no encontrado.');
+      return row;
+    }
+    const session = this.store.posSessions.get(sessionId);
+    if (!session || this.store.posOwners.get(sessionId) !== actor) {
+      throw new NotFoundException('Sesión de caja POS no encontrada.');
+    }
+    if (session.status !== 'OPEN') {
+      throw new BadRequestException('La sesión de caja POS ya está cerrada.');
+    }
     const expected = new Decimal(session.expectedCashDop);
     const diff = counted.minus(expected);
 

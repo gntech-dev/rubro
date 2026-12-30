@@ -118,3 +118,23 @@ La recepción actualiza el costo promedio ponderado, las existencias, los lotes 
 En `POST /v1/purchasing/bills`, un comprobante fiscal repetido para el mismo proveedor y empresa devuelve HTTP 409. Las facturas sin número fiscal requieren control manual de duplicados.
 
 La actualización registra operaciones nuevas. No reconstruye movimientos históricos que existían solamente en memoria. Concilie las existencias anteriores antes de operar.
+
+
+### Turnos persistentes del POS
+
+Aplique la migración `0006_pos_sessions` con `pnpm --filter @rubro/database db:migrate` antes de iniciar la nueva API. Cierre y concilie los turnos en memoria antes de actualizar. La migración no recupera operaciones perdidas. Compruebe que no haya dos turnos abiertos de la misma empresa con códigos equivalentes al ignorar espacios exteriores y mayúsculas.
+
+Configure `DATABASE_URL` y `RUBRO_ENFORCE_AUTH=true`. Todas las rutas requieren `pos:operate`. El usuario autenticado que abre el turno conserva el acceso a sus tickets y al cierre. El nombre visible del cajero no concede permisos.
+
+| Método | Ruta bajo `/v1/accounting/pos` | Uso |
+| --- | --- | --- |
+| POST | `/sessions/open` | Abra una caja con `companyId`, `registerCode`, `cashierName` y `openingCashDop`. Una segunda apertura devuelve 409. |
+| GET | `/sessions/active?registerCode=CAJA-01` | Recupere el turno abierto tras reiniciar. |
+| GET | `/sessions/:id` | Consulte un turno y su arqueo. |
+| POST | `/checkout` | Registre la venta y el asiento. Solo CASH incrementa el efectivo esperado. CARD y TRANSFER exigen el importe exacto y se registran en Bancos. |
+| GET | `/receipts/:number` | Recupere el ticket de 58 y 80 mm y su identificador contable sin repetir la venta. |
+| POST | `/sessions/:id/close` | Envíe `countedCashDop` y opcionalmente `notes`. La diferencia es el efectivo contado menos el esperado. |
+
+En cada venta genere un UUID y envíelo en la cabecera `Idempotency-Key`. Si la respuesta se pierde, repita el mismo cuerpo y clave, incluso después del cierre. Otro contenido con la misma clave devuelve 409. La clave es opcional por compatibilidad. Omitirla permite que un reintento registre una segunda venta. El modo en memoria rechaza la cabecera.
+
+El ticket interno no emite un comprobante fiscal ni descuenta existencias. El registro de un pago electrónico no procesa cargos con una pasarela.
