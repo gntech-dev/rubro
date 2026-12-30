@@ -204,12 +204,21 @@ export class DgiiRncRegistryService {
           stderr += chunk.toString('utf8');
         });
 
-        await this.ingestStream(unzip.stdout);
-
-        const exitCode = await new Promise<number | null>((resolve) => {
-          unzip.on('close', resolve);
+        // Capture close before reading. The final database flush can outlive unzip.
+        const closed = new Promise<number | null | Error>((resolve) => {
+          unzip.once('error', resolve);
+          unzip.once('close', resolve);
         });
-        if (exitCode !== 0 && exitCode !== null) {
+        try {
+          await this.ingestStream(unzip.stdout);
+        } catch (error) {
+          unzip.kill();
+          await closed;
+          throw error;
+        }
+        const exitCode = await closed;
+        if (exitCode instanceof Error) throw exitCode;
+        if (exitCode !== 0) {
           throw new Error(`No se pudo descomprimir el ZIP DGII (código ${exitCode}): ${stderr}`);
         }
       } else {

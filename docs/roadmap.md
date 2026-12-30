@@ -123,3 +123,4 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Operaciones
 
 - [x] OPS-02 · Actualizar una instalación Compose con respaldo y verificación de migraciones.
+- [x] RNC-01 · Finalización del padrón ZIP y reintento tras el último lote.
