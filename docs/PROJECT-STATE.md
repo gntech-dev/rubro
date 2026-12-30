@@ -21,6 +21,10 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 [Persistencia por cajero](../packages/database/src/held-carts.ts) y [prueba de integración](../apps/api/test/pos-postgres.test.ts). Se comprobó recuperación tras reinicio, aislamiento, cambio de precio, falta de stock y reintento de cobro. En Chromium a 1440 × 940 y 390 × 844 se suspendió y reanudó tras recargar. El cierre tras el cobro móvil dio RD$0.00 de diferencia.
 
+## POS-06 en curso
+
+La [API](api-reference.md) calcula importes por línea sin modificar caja, inventario ni asientos. Los tickets anteriores sin impuesto desglosado quedan fuera. Faltan el registro transaccional y la interfaz.
+
 ## Límites del corte
 
 - La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

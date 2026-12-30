@@ -128,6 +128,12 @@ export class AccountingController {
   }
 
   @RequirePermission('pos:operate')
+  @Post('pos/receipts/:number/return-preview')
+  previewReturn(@Req() req: PosRequest, @Param('number') number: string, @Body() body: unknown) {
+    return this.accounting.previewReturn(number, body, req.actorUserId, req.actorRole);
+  }
+
+  @RequirePermission('pos:operate')
   @Get('pos/receipts/:number')
   receipt(@Req() req: PosRequest, @Param('number') number: string) {
     return this.accounting.posReceipt(number, req.actorUserId);

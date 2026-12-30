@@ -9,6 +9,7 @@ import {
   computeIncomeStatement,
   computeTrialBalance,
   formatThermalTicket,
+  returnShare,
   validateBalancedJournalEntry,
   type JournalLineInput,
   type JournalSourceType,
@@ -461,6 +462,28 @@ export class AccountingService {
     };
   }
 
+  async previewReturn(number: string, body: unknown, actor?: string, role?: string) {
+    if (!actor || !['ADMIN', 'OWNER'].includes(role ?? '')) throw new ForbiddenException('Se requiere autorización.');
+    if (!body || typeof body !== 'object' || !('lineIndex' in body) || !('quantity' in body) ||
+        typeof body.lineIndex !== 'number' || !Number.isSafeInteger(body.lineIndex) || body.lineIndex < 0 ||
+        typeof body.quantity !== 'number' || !Number.isSafeInteger(body.quantity) || body.quantity <= 0) {
+      throw new BadRequestException('Indica una línea y una cantidad entera positiva.');
+    }
+    const receipt = await this.posReceipt(number, actor);
+    const line: Record<string, unknown> | undefined = receipt.items[body.lineIndex];
+    if (!line) throw new BadRequestException('Línea inexistente.');
+    const { quantity, lineTotal, lineTax, discountAmount } = line;
+    if (typeof quantity !== 'string' || !/^\d+$/.test(quantity) || typeof lineTotal !== 'string' ||
+        typeof lineTax !== 'string' || (discountAmount !== undefined && typeof discountAmount !== 'string')) {
+      throw new ConflictException('El ticket no tiene un desglose compatible.');
+    }
+    if (BigInt(body.quantity) > BigInt(quantity)) throw new BadRequestException('La cantidad supera lo vendido.');
+    return {
+      preview: true, receiptNumber: number, lineIndex: body.lineIndex, quantity: body.quantity,
+      ...returnShare({ quantity, lineTotal, lineTax, discountAmount }, body.quantity),
+    };
+  }
+
   async posReceipt(number: string, actor?: string) {
     const repo = this.database.repositories?.pos;
     const row = repo ? await repo.receipt(await this.posCompany(), actor, number)
@@ -560,6 +583,7 @@ export class AccountingService {
         ...(lineDiscount.gt(0) ? { discountAmount: lineDiscount.toFixed(2) } : {}),
         taxRatePercent: item.taxRatePercent,
         lineTotal: lineSub.toFixed(2),
+        lineTax: lineTax.toFixed(2),
       };
     });
 
