@@ -4,6 +4,7 @@ Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresp
 
 | Área | Evidencia y efecto | Acción |
 | --- | --- | --- |
+| Cobertura de interfaz | [QA-03](UI-AUDIT.md) usa Chromium y una sesión de laboratorio. Las altas de órdenes y facturas de compra se preparan por API. | OPS-01, QA-01 y QA-04 cubren permisos, caja y verificaciones pendientes. |
 | Padrón RNC | El estado del trabajo vive en la API y se pierde al reiniciar. Los lotes confirmados en PostgreSQL se conservan. | Tras una interrupción, repetir la sincronización y verificar el estado final. |
 | Inventario | [transferStock](../apps/api/src/modules/inventory/inventory.service.ts) usa el almacén de datos en memoria para transferencias. La prueba de recepción y venta no demuestra persistencia de traslados. | INV-01. Conciliar saldos antes de confiar en traslados históricos. |
 | Caja | El flujo de catálogo con identificadores descuenta existencias. El contrato anterior de líneas libres sigue disponible y no produce salidas. | Usar el [contrato de catálogo](api-reference.md) para ventas con inventario. |

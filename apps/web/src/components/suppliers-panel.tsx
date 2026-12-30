@@ -112,7 +112,7 @@ export function SuppliersPanel({
     onSuccess(null);
     setSubmitting(true);
     try {
-      const cleanedTax = taxId.replace(/[^0-9]/g, '');
+      const cleanedTax = supplierType === 'FOREIGN' ? taxId.trim() : taxId.replace(/[^0-9]/g, '');
       const created = await apiPost<SupplierListRecord>('/v1/suppliers', {
         companyId,
         legalName: legalName.trim(),
@@ -212,9 +212,10 @@ export function SuppliersPanel({
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
-              <span className="text-xs font-medium text-slate-700">RNC / Cédula</span>
+              <span className="text-xs font-medium text-slate-700">{supplierType === 'FOREIGN' ? 'Identificación extranjera' : supplierType === 'FORMAL' ? 'RNC / Cédula *' : 'RNC / Cédula'}</span>
               <div className="mt-1 flex gap-1.5">
                 <input
+                  required={supplierType === 'FORMAL'}
                   value={taxId}
                   onChange={(e) => setTaxId(e.target.value)}
                   placeholder="101001577"
@@ -223,7 +224,7 @@ export function SuppliersPanel({
                 <button
                   type="button"
                   onClick={() => void handleLookupRnc()}
-                  disabled={lookupLoading}
+                  disabled={lookupLoading || supplierType === 'FOREIGN'}
                   className="shrink-0 rounded-lg border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                 >
                   {lookupLoading ? '…' : 'Buscar DGII'}

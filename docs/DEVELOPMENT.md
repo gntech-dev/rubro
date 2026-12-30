@@ -58,6 +58,8 @@ Comprueba que ambas pruebas se ejecutaron y que ninguna fue omitida. Para cambio
 
 ## Probar la interfaz
 
+Para verificar el menú completo consulta [QA-03 y sus requisitos](UI-AUDIT.md).
+
 Para el entorno completo consulta [despliegue](deployment.md). Para ejecutar API y web tras compilar, prepara una base de laboratorio independiente, aplica las migraciones y configura `DATABASE_URL` y `RUBRO_ENFORCE_AUTH=true` en la terminal de la API. Define `NEXT_PUBLIC_API_URL` antes de compilar la web si la API no usa la dirección local predeterminada. Los comandos de inicio van en terminales separadas.
 
 ```bash

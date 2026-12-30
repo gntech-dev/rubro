@@ -1,9 +1,11 @@
 'use client';
 
+import { InvoiceDownload } from './invoice-download';
+
 import { Badge } from '@rubro/ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiGet, apiUrl } from '../lib/api';
+import { apiGet } from '../lib/api';
 import { useAuthSession } from './auth-gate';
 
 interface InvoiceSummary {
@@ -35,6 +37,8 @@ interface DashboardData {
   itemsCount: number | null;
   warehousesCount: number | null;
   taxpayersCount: number | null;
+  invoicesUnavailable?: boolean;
+  sequencesUnavailable?: boolean;
   invoices: InvoiceSummary[];
   sequences: SequenceSummary[];
 }
@@ -137,6 +141,8 @@ export function DashboardOverview() {
       apiGet<SequenceSummary[]>(`/v1/fiscal/sequences?${q}`),
     ]);
     setData({
+      invoicesUnavailable: inv.status === 'rejected',
+      sequencesUnavailable: seq.status === 'rejected',
       customersCount: cust.status === 'fulfilled' ? cust.value.length : null,
       itemsCount: items.status === 'fulfilled' ? items.value.length : null,
       warehousesCount: wh.status === 'fulfilled' ? wh.value.length : null,
@@ -277,11 +283,11 @@ export function DashboardOverview() {
             Facturado neto
           </div>
           <div className="mt-2 font-mono text-xl font-bold tabular-nums text-slate-900">
-            {rd(metrics.billedNet)}
+            {data.invoicesUnavailable ? '—' : rd(metrics.billedNet)}
           </div>
           <div className="mt-1 text-[11px] text-slate-500">
-            {data.invoices.length} comprobante{data.invoices.length === 1 ? '' : 's'} emitido
-            {data.invoices.length === 1 ? '' : 's'}
+            {data.invoicesUnavailable ? 'Facturación sin confirmar' :
+              `${data.invoices.length} ${data.invoices.length === 1 ? 'comprobante emitido' : 'comprobantes emitidos'}`}
           </div>
         </Link>
 
@@ -293,7 +299,7 @@ export function DashboardOverview() {
             ITBIS facturado
           </div>
           <div className="mt-2 font-mono text-xl font-bold tabular-nums text-emerald-700">
-            {rd(metrics.itbisNet)}
+            {data.invoicesUnavailable ? '—' : rd(metrics.itbisNet)}
           </div>
           <div className="mt-1 text-[11px] text-slate-500">
             Neto de notas de crédito · Ver 607
@@ -326,13 +332,13 @@ export function DashboardOverview() {
             {data.taxpayersCount !== null ? data.taxpayersCount.toLocaleString('es-DO') : '—'}
           </div>
           <div className="mt-1 text-[11px] text-slate-500">
-            {data.sequences.length} rango(s) fiscal(es) registrado(s)
+            {data.sequencesUnavailable ? 'Rangos sin confirmar' : `${data.sequences.length} rango(s) fiscal(es) registrado(s)`}
           </div>
         </Link>
       </section>
 
       {/* Facturas recientes + Secuencias fiscales */}
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">Últimas facturas</h2>
@@ -345,7 +351,7 @@ export function DashboardOverview() {
           </div>
           {recentInvoices.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-              Aún no hay facturas emitidas.
+              {data.invoicesUnavailable ? 'No se pudieron consultar las facturas. Pulsa Actualizar.' : 'Aún no hay facturas emitidas.'}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -385,14 +391,7 @@ export function DashboardOverview() {
                           {inv.currency === 'DOP' ? rd(inv.grandTotal) : `${inv.currency} $${inv.grandTotal}`}
                         </td>
                         <td className="py-2 text-right">
-                          <a
-                            href={apiUrl(`/v1/sales/invoices/${inv.id}/pdf`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            PDF
-                          </a>
+                          <InvoiceDownload id={inv.id} number={inv.eNcf} />
                         </td>
                       </tr>
                     );
@@ -412,7 +411,7 @@ export function DashboardOverview() {
           </div>
           {data.sequences.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-              Sin rangos fiscales configurados.
+              {data.sequencesUnavailable ? 'No se pudieron consultar los rangos. Pulsa Actualizar.' : 'Sin rangos fiscales configurados.'}
             </div>
           ) : (
             <div className="space-y-3">

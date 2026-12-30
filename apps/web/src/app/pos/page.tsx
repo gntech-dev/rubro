@@ -428,6 +428,7 @@ export default function PointOfSale() {
     </header>
     {notice && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">{notice}</p>}
     {!panel && error && <p role="alert">{error}</p>}
+    {!shift && !busy && !pending && <p role="status" className="my-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Abre la caja para habilitar la venta. Puedes consultar las existencias con la caja cerrada.</p>}
     {pending && <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950"><span>Hay un cobro sin confirmar. Recupera el resultado antes de continuar.</span> <button disabled={busy} onClick={() => void run(() => charge(pending))}>Recuperar cobro</button></div>}
     <div className="pos-layout">
       <section className="min-w-0">
@@ -450,7 +451,7 @@ export default function PointOfSale() {
             const initials = i.name.trim().slice(0, 2).toUpperCase();
             return <button className="product" key={i.id} disabled={busy || !!pending || !shift || left < 1} onClick={() => change(i, 1)}>
               <span className="flex w-full items-center justify-between gap-1.5 text-[11px] font-medium text-slate-500"><span className="truncate font-mono">{i.sku}</span>
-                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${i.itemType === 'SERVICE' ? 'bg-sky-50 text-sky-700' : left < 1 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? 'Agotado' : left + ' disp.'}</span>
+                <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${i.itemType === 'SERVICE' ? 'bg-sky-50 text-sky-700' : left < 1 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? (cart[i.id] ? 'En carrito' : 'Agotado') : left + ' disp.'}</span>
               </span>
               {showImage ? (
                 <img

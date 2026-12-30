@@ -95,9 +95,9 @@ export function InventoryPanel({
   const [adjWhId, setAdjWhId] = useState('');
   const [adjItemId, setAdjItemId] = useState('');
   const [adjType, setAdjType] = useState<'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT'>('ADJUSTMENT_IN');
-  const [adjQty, setAdjQty] = useState('10');
-  const [adjCost, setAdjCost] = useState('100.00');
-  const [adjReason, setAdjReason] = useState('Inventario inicial / conteo físico');
+  const [adjQty, setAdjQty] = useState('');
+  const [adjCost, setAdjCost] = useState('');
+  const [adjReason, setAdjReason] = useState('');
 
   const warehouseName = (id: string) =>
     warehouses.find((w) => w.id === id)?.name ?? id.slice(0, 8);
@@ -188,6 +188,9 @@ export function InventoryPanel({
         reason: adjReason.trim(),
       });
       setActiveForm('none');
+      setAdjQty('');
+      setAdjCost('');
+      setAdjReason('');
       onSuccess('Movimiento registrado en el Kárdex.');
       await onReload();
     } catch (err) {

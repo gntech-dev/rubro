@@ -71,6 +71,10 @@ function formatTotalValue(value: string | number): string {
   return `RD$${String(value)}`;
 }
 
+export function validReportPeriod(value: string) {
+  return /^\d{4}(0[1-9]|1[0-2])$/.test(value);
+}
+
 export function DgiiReportsPanel({
   reportType,
   period,
@@ -88,7 +92,7 @@ export function DgiiReportsPanel({
   onSelectType: (type: DgiiReportFormat) => void;
   onChangePeriod: (period: string) => void;
   onGenerate: () => void;
-  onDownload: () => void;
+  onDownload: (text: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -109,7 +113,7 @@ export function DgiiReportsPanel({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard API can be unavailable in non-HTTPS contexts
+      window.alert('No se pudo copiar. Descarga el TXT o selecciona el texto manualmente.');
     }
   };
 
@@ -156,17 +160,20 @@ export function DgiiReportsPanel({
               Período (YYYYMM)
             </div>
             <input
+              aria-invalid={!validReportPeriod(period)}
+              inputMode="numeric"
               value={period}
               onChange={(e) => onChangePeriod(e.target.value.replace(/\D+/g, '').slice(0, 6))}
               placeholder="202612"
               maxLength={6}
               className="w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
             />
+            {!validReportPeriod(period) && <span role="alert" className="block text-xs text-rose-700">Usa AAAAMM con mes de 01 a 12.</span>}
           </label>
           <button
             type="button"
             onClick={onGenerate}
-            disabled={reportLoading || period.length !== 6}
+            disabled={reportLoading || !validReportPeriod(period)}
             className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
           >
             {reportLoading ? 'Generando...' : `Generar ${reportType}`}
@@ -185,7 +192,7 @@ export function DgiiReportsPanel({
             </button>
             <button
               type="button"
-              onClick={onDownload}
+              onClick={() => onDownload(rawText)}
               className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
             >
               Descargar TXT

@@ -1,9 +1,11 @@
 'use client';
 
+import { InvoiceDownload } from './invoice-download';
+
 import { Badge } from '@rubro/ui';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { apiPost, apiUrl } from '../lib/api';
+import { apiPost } from '../lib/api';
 
 export interface InvoiceCustomerOption {
   id: string;
@@ -656,14 +658,7 @@ export function InvoicesPanel({
                       {inv.currency === 'DOP' ? rd(inv.grandTotal) : `${inv.currency} $${inv.grandTotal}`}
                     </td>
                     <td className="space-x-1.5 whitespace-nowrap px-3 py-2.5 text-right">
-                      <a
-                        href={apiUrl(`/v1/sales/invoices/${inv.id}/pdf`)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-block rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        PDF
-                      </a>
+                      <InvoiceDownload id={inv.id} number={inv.eNcf} />
                       {canTransmit && (
                         <button
                           type="button"

@@ -76,10 +76,13 @@ export function TreasuryPanel({
   // Nuevo movimiento
   const [payAccId, setPayAccId] = useState('');
   const [payDir, setPayDir] = useState<'INCOMING' | 'OUTGOING'>('INCOMING');
-  const [payMethod, setPayMethod] = useState<'CASH' | 'BANK_TRANSFER' | 'CARD' | 'CHECK'>(
-    'BANK_TRANSFER',
+  const [payMethod, setPayMethod] = useState<'CASH' | 'BANK_TRANSFER_ACH' | 'BANK_TRANSFER_LBTR' | 'CARD' | 'CHECK'>(
+    'BANK_TRANSFER_ACH',
   );
-  const [payAmount, setPayAmount] = useState('5000.00');
+  const [payAmount, setPayAmount] = useState('');
+  const [paymentDate, setPaymentDate] = useState(() =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santo_Domingo' }).format(new Date()),
+  );
   const [payRef, setPayRef] = useState('');
 
   const stats = useMemo(() => {
@@ -116,7 +119,7 @@ export function TreasuryPanel({
     onSuccess(null);
     setSubmitting(true);
     try {
-      const created = await apiPost<TreasuryAccountRow>('/v1/treasury/accounts', {
+      const created = await apiPost<TreasuryAccountRow>('/v1/payments/accounts', {
         companyId,
         code: accCode.trim().toUpperCase(),
         name: accName.trim(),
@@ -145,15 +148,19 @@ export function TreasuryPanel({
     setSubmitting(true);
     try {
       const account = accounts.find((a) => a.id === payAccId);
-      await apiPost('/v1/treasury/payments', {
+      await apiPost('/v1/payments', {
         companyId,
         treasuryAccountId: payAccId,
         direction: payDir,
         method: payMethod,
         currency: account?.currency ?? 'DOP',
         amount: payAmount,
+        paymentDate,
+        allocations: [],
+        isAdvance: true,
         reference: payRef.trim() || undefined,
       });
+      setPayAmount('');
       setPayRef('');
       setActiveForm('none');
       onSuccess('Movimiento de tesorería registrado.');
@@ -359,7 +366,7 @@ export function TreasuryPanel({
           className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-xs"
         >
           <h3 className="border-b border-emerald-200/70 pb-2 text-sm font-bold text-slate-900">
-            Registrar cobro o pago
+            Registrar cobro o pago como anticipo sin aplicar a factura
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block lg:col-span-2">
@@ -394,15 +401,22 @@ export function TreasuryPanel({
               <select
                 value={payMethod}
                 onChange={(e) =>
-                  setPayMethod(e.target.value as 'CASH' | 'BANK_TRANSFER' | 'CARD' | 'CHECK')
+                  setPayMethod(e.target.value as 'CASH' | 'BANK_TRANSFER_ACH' | 'BANK_TRANSFER_LBTR' | 'CARD' | 'CHECK')
                 }
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
               >
-                <option value="BANK_TRANSFER">Transferencia</option>
+                <option value="BANK_TRANSFER_ACH">Transferencia ACH</option>
+                <option value="BANK_TRANSFER_LBTR">Transferencia LBTR</option>
                 <option value="CASH">Efectivo</option>
                 <option value="CARD">Tarjeta</option>
                 <option value="CHECK">Cheque</option>
               </select>
+            </label>
+            <label className="block">
+              <span className="font-medium text-slate-700">Fecha del movimiento *</span>
+              <input required type="date" value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1.5" />
             </label>
             <label className="block">
               <span className="font-medium text-slate-700">Monto *</span>

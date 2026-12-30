@@ -4,6 +4,8 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 
 | ID | Prioridad | Estado | Alcance y criterio de aceptación |
 | --- | --- | --- | --- |
+| QA-03 | P1 | Hecha | [Auditoría de las 21 vistas](UI-AUDIT.md), navegación adaptable y pruebas de operaciones con datos de laboratorio. |
+| QA-04 | P1 | Pendiente | Ampliar QA-03 a Safari y Android físicos, configuración, usuarios, bitácora por evento, padrón y certificados en pruebas. |
 | POS-01 | P1 | Hecha | Fotos y categorías comerciales. Crear y editar artículos, conservar los antiguos, filtrar por categoría y mostrar alternativa sin imagen. Verificar tras reinicio, en móvil y escritorio. |
 | POS-02 | P1 | Hecha | Seleccionar cliente o consumidor final. Reutilizar el catálogo de clientes y respetar permisos de alta. Recuperar el vínculo al reimprimir sin duplicar clientes. |
 | POS-03 | P1 | Hecha | Descuentos autorizados. Registrar responsable, importe y motivo. Probar límites, autorización denegada y redondeo por línea. |

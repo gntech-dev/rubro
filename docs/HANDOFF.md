@@ -2,6 +2,8 @@
 
 Siguiente tarea: OPS-01
 
+QA-03 completada sobre #74. Consulta la [matriz por pantalla](UI-AUDIT.md) y repite el script de navegador con una base desechable. Para OPS-01 compara el menú, las solicitudes y los rechazos directos por rol y empresa. QA-04 conserva los límites del recorrido. Esta entrega web no agrega migraciones. Desde #55 hacen falta 0013 y 0014. Verifica la versión real antes del despliegue.
+
 `CFG-01` (migración `0013`), `FIS-01`, `POS-07` (firma XMLDSig y transmisión e-CF), reorganización del menú lateral en 6 grupos ERP (PR #61) y `POS-06` (devoluciones y anulaciones transaccionales en POS con tabla `pos_returns`, migración `0014`, vista previa descontando devoluciones previas, reversa de inventario/pagos/asiento y panel `PosReturnPanel` en `/pos`) quedaron completadas. Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
 
 ## Próximos pasos sugeridos
