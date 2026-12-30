@@ -11,7 +11,7 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | POS-05 | P1 | Hecha | Suspender y recuperar carritos por cajero. Revalidar existencias y precios al reanudar. Suspender no registra un ingreso. |
 | POS-06 | P1 | En curso | Devoluciones y anulaciones con autorización. Revertir inventario y asiento una sola vez, conservar trazabilidad y limitar cantidad al saldo vendido. |
 | POS-10 | P1 | Hecha | Buscar por RNC o cédula desde caja, reutilizar clientes y consultar el padrón local antes del alta. |
-| POS-07 | P1 | En curso | Emitir NCF o e-CF según la configuración de la empresa en POS. Vincular venta y comprobante, evitar dobles secuencias, probar rechazo y reintento en entorno de pruebas. Aplicar las reglas de contribución fiscal. |
+| POS-07 | P1 | Hecha | Emitir NCF o e-CF según la configuración de la empresa en POS. Vincular venta y comprobante, evitar dobles secuencias, firma XMLDSig y transmisión DGII (`POST /v1/fiscal/invoices/:id/transmit`) probando aceptación, rechazo, estado pendiente y recuperación. Certificación en vivo con DGII queda para despliegue con certificado real. |
 | POS-08 | P2 | Pendiente | Validar impresoras y lectores físicos. Documentar modelos, anchos, acentos, corte de papel y reimpresión. |
 | POS-09 | P2 | Pendiente | Operación sin conexión. Sincronizar dos terminales sin duplicar cobros ni asientos y resolver conflictos de inventario. |
 | RNC-01 | P1 | Hecha | Finalizar la sincronización ZIP aunque el descompresor termine durante la última escritura. |
