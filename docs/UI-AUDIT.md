@@ -1,6 +1,8 @@
 # QA-03 · Auditoría del menú del 30 de diciembre de 2026
 
 Base #74. Prueba local con PostgreSQL desechable migrado hasta 0014, API autenticada y web compilada. Se revisaron capturas y se recorrieron los 21 enlaces de 12 rutas en Chromium a 1440 × 940 y 390 × 844. Las 42 vistas pasaron las comprobaciones de destino, contenido, enlace activo y ancho de página. Las tablas anchas tienen desplazamiento interno. Se probó Escape en el menú móvil y la recuperación de una pestaña desconocida en Ventas.
+Como comprobación adicional se recorrieron los 21 destinos en 768 × 1024 y 360 × 800 sin desbordamiento de página. Se adaptó el buscador de la prueba para convivir con proveedores sin identificación fiscal.
+
 
 ## Evidencia por pantalla
 

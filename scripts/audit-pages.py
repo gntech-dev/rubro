@@ -132,7 +132,7 @@ with sync_playwright() as p:
                     expect(main).to_contain_text("creado correctamente")
                     def find_id(path, field, value):
                         rows = api.get(path, params={"companyId": company}).json()
-                        return next(row["id"] for row in rows if row[field] == value)
+                        return next(row["id"] for row in rows if row.get(field) == value)
 
                     supplier = find_id("suppliers", "taxId", "QA-"+key)
                     warehouse = find_id("inventory/warehouses", "name", "Depósito "+key)
