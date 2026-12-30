@@ -17,6 +17,9 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
+      - name: Verificar enlaces y siguiente tarea del relevo
+        run: node scripts/check-continuity.mjs
+
       - name: Validar archivos JSON
         run: |
           node -e '
