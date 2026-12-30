@@ -1,3 +1,4 @@
+import { allocateNextFiscalSequence } from './fiscal-sequence.js';
 import { heldCartRepository } from './held-carts.js';
 import { posRepository } from './pos.js';
 import { supplierBillRepository } from './supplier-bills.js';
@@ -63,7 +64,7 @@ export function createRubroRepositories(db: RubroDatabase) {
         input: Partial<
           Pick<
             typeof companies.$inferInsert,
-            'legalName' | 'tradeName' | 'taxId' | 'taxRegime' | 'defaultCurrency' | 'timezone'
+            'legalName' | 'tradeName' | 'taxId' | 'taxRegime' | 'defaultCurrency' | 'timezone' | 'electronicInvoicingEnabled'
           >
         >,
       ) => {
@@ -176,6 +177,7 @@ export function createRubroRepositories(db: RubroDatabase) {
     },
 
     fiscalSequences: {
+      allocate: (input: Parameters<typeof allocateNextFiscalSequence>[1]) => allocateNextFiscalSequence(db, input),
       listAll: () => db.select().from(fiscalSequences),
       listByCompany: (companyId: string) =>
         db.select().from(fiscalSequences).where(eq(fiscalSequences.companyId, companyId)),

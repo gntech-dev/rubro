@@ -112,7 +112,7 @@ Cuando obtengas tu certificado digital `.p12`/`.pfx` de una entidad autorizada p
 
 **Buscar cliente en caja**
 
-Pulsa **Buscar por RNC o cédula** e introduce los 9 u 11 dígitos, con o sin guiones. Comprueba la razón social. Si ya existe, pulsa **Seleccionar cliente**. Si solo aparece en el padrón local, un propietario o administrador puede pulsar **Registrar y seleccionar**. El cajero puede consultar el padrón y seleccionar clientes registrados. Revisa el cliente antes de confirmar el cobro. El ticket sigue siendo interno y no emite NCF ni e-CF.
+Pulsa **Buscar por RNC o cédula** e introduce los 9 u 11 dígitos, con o sin guiones. Comprueba la razón social. Si ya existe, pulsa **Seleccionar cliente**. Si solo aparece en el padrón local, un propietario o administrador puede pulsar **Registrar y seleccionar**. El cajero puede consultar el padrón y seleccionar clientes registrados. Revisa el cliente antes de confirmar el cobro. El ticket interno sigue disponible sin numeración fiscal.
 
 
 **Atender otra venta sin perder el carrito**
@@ -129,7 +129,7 @@ Para vender, inicia sesión con un rol de caja, administración o propietario. L
 2. Elige el almacén antes de agregar productos. Escanea el código en la búsqueda con un lector que envíe Enter o selecciona un artículo. Usa los botones de cantidad para agregar o quitar unidades enteras. El importe incluye el ITBIS que corresponda.
 3. Selecciona **Cobrar**. Para efectivo, registra el monto recibido y entrega la devuelta indicada. Para tarjeta o transferencia, confirma primero el pago fuera de Rubro. Se admite un método por venta.
 4. Confirma una sola vez. Si la respuesta se pierde, vuelve a la misma cuenta y navegador y usa **Recuperar cobro**. La caja guarda la petición pendiente en el almacenamiento local hasta resolverla. No borres los datos del navegador ni cobres de nuevo mientras haya dudas.
-5. En **Tickets** puedes buscar el número de una venta propia e imprimirla otra vez en formato de 58 u 80 mm mediante el navegador. Elige el tamaño de papel correspondiente en el controlador. El ticket es interno y no sustituye al NCF ni al e-CF.
+5. En **Tickets** puedes buscar el número de una venta propia e imprimirla otra vez en formato de 58 u 80 mm mediante el navegador. Elige el tamaño de papel correspondiente en el controlador. La reimpresión conserva el número asignado.
 6. Termina o vacía el carrito, pulsa **Cerrar caja** y registra el efectivo contado. La diferencia compara el conteo con el fondo inicial más las ventas en efectivo.
 
 Las ventas de productos generan salidas por almacén en el Kárdex. Los servicios no consumen existencias. Si se rechaza una venta por cambios de precio o disponibilidad, actualiza el catálogo y revisa el carrito.
@@ -139,3 +139,12 @@ Las ventas de productos generan salidas por almacén en el Kárdex. Los servicio
 En Cumplimiento Fiscal y DGII, pulsa **Refrescar estado** y espera **Última sync OK**. Los contadores por sí solos no confirman el cierre. Si la API se reinició, la pantalla pierde el estado anterior. Los lotes confirmados en PostgreSQL permanecen. Tras actualizar una instalación bloqueada, inicia una sincronización nueva para verificar el proceso completo.
 
 Si puedes crear un artículo pero falla la edición al usar puertos diferentes, verifica que la API esté actualizada y que el proxy permita OPTIONS y PATCH. Vuelve a abrir Productos y comprueba el cambio tras recargar.
+
+### Comprobantes en caja
+
+1. En **Configuración → Empresa**, revisa la razón social y el RNC. Elige **Comprobantes en el POS** y guarda. Verifica la serie antes de operar, ya que la columna de facturación electrónica tiene valor inicial activo.
+2. Registra el rango correspondiente en la configuración fiscal. En pruebas utiliza únicamente rangos ficticios y una base aislada.
+3. En **Cobrar**, la opción inicial es **Ticket interno sin valor fiscal**. Puedes seleccionar consumo, crédito fiscal, régimen especial o gubernamental. Salvo consumo, elige un cliente con identificación. La selección no cambia los impuestos del artículo.
+4. Si falta numeración, corrige la configuración antes de reintentar. Si se perdió la conexión, usa **Recuperar cobro**. Evita volver a facturar la venta en Ventas.
+
+La serie E reserva un número y guarda una factura pendiente. El POS todavía no firma ni envía a la DGII. No uses esa impresión como e-CF válido. El flujo de caja debe validarse en pruebas antes de utilizar rangos reales.

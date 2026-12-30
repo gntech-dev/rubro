@@ -85,6 +85,13 @@
       "when": 1798633740147,
       "tag": "0011_pos_held_carts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798638564863,
+      "tag": "0012_pos_fiscal",
+      "breakpoints": true
     }
   ]
 }

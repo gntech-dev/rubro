@@ -83,6 +83,8 @@ export const invoices = pgTable(
       .references(() => companies.id, { onDelete: 'cascade' }),
     customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
     documentType: fiscalDocumentTypeEnum('document_type').notNull().default('E32'),
+    emitterTaxId: varchar('emitter_tax_id', { length: 20 }),
+    emitterName: varchar('emitter_name', { length: 160 }),
     eNcf: varchar('e_ncf', { length: 13 }).notNull(),
     status: invoiceStatusEnum('status').notNull().default('ISSUED_PENDING_DGII'),
     currency: currencyCodeEnum('currency').notNull().default('DOP'),

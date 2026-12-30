@@ -540,7 +540,7 @@ export class AccountingService {
     }
     const d = parsed.data;
     this.validateSessionId(d.sessionId);
-    const catalog = !!d.heldCartId || !!d.warehouseId || d.items.some(i => i.itemId);
+    const catalog = !!d.fiscalKind || !!d.heldCartId || !!d.warehouseId || d.items.some(i => i.itemId);
     if (catalog && (!this.database.repositories || !key || d.items.some(i => !i.itemId))) {
       throw new BadRequestException('Se requiere PostgreSQL, clave de venta y artículos del catálogo.');
     }
@@ -728,7 +728,10 @@ export class AccountingService {
         requestHash: key ? createHash('sha256').update(JSON.stringify({ ...d, companyId })).digest('hex') : undefined,
       }, actor, lines.map(l => ({
         accountCode: l.accountCode, description: l.description, debit: String(l.debit), credit: String(l.credit),
-      })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined, d.heldCartId);
+      })), render, catalog ? { warehouseId: d.warehouseId, items: d.items } : undefined, d.heldCartId,
+        d.fiscalKind ? { kind: d.fiscalKind, lines: computedItems } : undefined);
+      if (result === 'sequence') throw new ConflictException('No hay una secuencia fiscal vigente con saldo para este comprobante. Revisa Configuración fiscal.');
+      if (result === 'invalidFiscal') throw new BadRequestException('Configura la razón social y el RNC de la empresa. Salvo para consumo, selecciona un cliente con identificación.');
       if (result === 'heldMissing') throw new ConflictException('El carrito ya fue cobrado, sustituido o descartado.');
       if (result === 'catalog') throw new ConflictException('El catálogo cambió. Actualiza la lista y revisa los precios.');
       if (result === 'stock') throw new ConflictException('Existencias insuficientes o almacén no disponible.');

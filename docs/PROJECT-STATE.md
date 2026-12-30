@@ -39,11 +39,15 @@ La [API](api-reference.md) calcula importes por línea sin modificar caja, inven
 
 ## POS-10 · Consulta local desde caja
 
-En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta y selección posterior sin duplicados con datos sintéticos en memoria. La [prueba de API](../apps/api/test/pos02-customer.test.ts) incluye consulta como cajero. Sigue pendiente POS-07 para emitir comprobantes según la empresa.
+En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta y selección posterior sin duplicados con datos sintéticos en memoria. La [prueba de API](../apps/api/test/pos02-customer.test.ts) incluye consulta como cajero.
+
+## POS-07 · Numeración y emisor
+
+[Prueba PostgreSQL](../apps/api/test/pos-postgres.test.ts) con reintento concurrente, ausencia de secuencia, reversión de stock, competencia con Ventas, cambio de emisor y reinicio. Chromium verificó B02 a 1440 × 940 y E32 pendiente a 390 × 844. Falta el ciclo electrónico de firma, transmisión y respuesta DGII.
 
 ## Límites del corte
 
-- La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
+- La última migración revisada es [0012](../packages/database/drizzle/0012_pos_fiscal.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.
 - El despliegue usado para las pruebas fue temporal. No dependas de sus procesos, credenciales, archivos ni datos. No hay evidencia aquí de un despliegue de producción.
 - La cobertura anterior se limita a los flujos indicados. Revisa los [pendientes](KNOWN-ISSUES.md) antes de ampliar el alcance.
 

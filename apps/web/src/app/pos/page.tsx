@@ -23,6 +23,7 @@ type Shift = {
   salesByMethod?: { CASH: string; CARD: string; TRANSFER: string };
 };
 type Ticket = {
+  fiscalNumber?: string | null;
   receiptNumber: string;
   ticket58mm: string;
   ticket80mm: string;
@@ -85,6 +86,7 @@ export default function PointOfSale() {
   const [label, setLabel] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todos');
+  const [fiscalKind, setFiscalKind] = useState('');
   const [method, setMethod] = useState<keyof typeof payments>('CASH');
   const [mixedAmounts, setMixedAmounts] = useState({ CASH: '', CARD: '', TRANSFER: '' });
   const [amount, setAmount] = useState('');
@@ -188,7 +190,7 @@ export default function PointOfSale() {
   }, [panel]);
 
   function show(next: Panel | null) {
-    setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setMixedAmounts({ CASH: '', CARD: '', TRANSFER: '' }); setPanel(next);
+    setFiscalKind(''); setError(''); setNotice(''); setAmount(''); setMethod('CASH'); setMixedAmounts({ CASH: '', CARD: '', TRANSFER: '' }); setPanel(next);
   }
   function change(item: Item, delta: number) {
     if (!shift || pending || busy) return;
@@ -310,7 +312,7 @@ export default function PointOfSale() {
         };
       }
       const body = {
-        companyId, sessionId: shift.id, heldCartId: resumed?.id, warehouseId: warehouse || undefined,
+        companyId, sessionId: shift.id, fiscalKind: fiscalKind || undefined, heldCartId: resumed?.id, warehouseId: warehouse || undefined,
         customerId: customerId || undefined,
         ...paymentPayload,
         ...(discountTotal > 0 ? { discountReason: discountReason.trim() } : {}),
@@ -488,7 +490,7 @@ export default function PointOfSale() {
           <div className="flex justify-between py-2 text-xl font-bold text-slate-950">Total<span>{money(total)}</span></div>
         </div>
         <button className="primary w-full" disabled={!total || busy || !shift || !!pending} onClick={() => show('pay')}>Cobrar</button>
-        <p className="mt-3 text-center text-xs text-slate-500">Ticket interno · Sin valor fiscal{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
+        <p className="mt-3 text-center text-xs text-slate-500">Elige el comprobante al cobrar{!canAuthorizeDiscount ? ' · Descuentos solo Admin' : ''}</p>
       </aside>
     </div>
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>
@@ -523,7 +525,16 @@ export default function PointOfSale() {
         {panel === 'open' && <label>Código de caja<input required maxLength={32} value={register} onChange={e => setRegister(e.target.value)}/></label>}
         {panel === 'reprint' && <label>Número de ticket<input required placeholder="POS-000001" value={number} onChange={e => setNumber(e.target.value)}/></label>}
         {panel === 'pay' && <>
-          <p className="text-sm">{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'} · Ticket interno sin valor fiscal</p>
+          <label>Comprobante
+            <select className="w-full" disabled={busy} value={fiscalKind} onChange={e => setFiscalKind(e.target.value)}>
+              <option value="">Ticket interno sin valor fiscal</option>
+              <option value="CONSUMPTION">Consumo</option>
+              <option value="CREDIT">Crédito fiscal</option>
+              <option value="SPECIAL">Régimen especial</option>
+              <option value="GOVERNMENT">Gubernamental</option>
+            </select>
+          </label>
+          {fiscalKind && <p className="text-sm">Se usará la serie de la empresa. Los e-CF quedan pendientes de firma y envío.</p>}
           <div className="text-3xl font-bold">{money(total)}</div>
           <p className="text-xs text-slate-600">
             Cliente: <strong>{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'}</strong>
@@ -596,7 +607,9 @@ export default function PointOfSale() {
             </p>
           )}
           <div className="flex gap-2">{[false,true].map(w => <button key={String(w)} type="button" aria-pressed={w===wide} onClick={() => setWide(w)}>{w?'80':'58'} mm</button>)}</div>
-          <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}SIN VALOR FISCAL</pre>
+          <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}{receipt.fiscalNumber
+            ? (receipt.fiscalNumber.startsWith('E') ? 'e-NCF ' + receipt.fiscalNumber + '\nPENDIENTE DE FIRMA Y ENVÍO\nSIN VALOR FISCAL' : 'NCF ' + receipt.fiscalNumber)
+            : 'SIN VALOR FISCAL'}</pre>
           <button type="button" onClick={() => window.print()}>Imprimir</button>
           <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
         </>}

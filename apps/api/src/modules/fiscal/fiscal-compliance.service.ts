@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { formatFiscalSequenceNumber, type AllocatableDocumentType } from '@rubro/database';
+import { SequenceUnavailable, formatFiscalSequenceNumber, type AllocatableDocumentType } from '@rubro/database';
 import { parseFiscalSequence } from '@rubro/locale-do';
 import { encryptCertificatePayload } from '@rubro/locale-do/server';
 import {
@@ -323,10 +323,7 @@ export class FiscalComplianceService {
       if (!row) {
         throw new NotFoundException(`Secuencia fiscal ${sequenceId} no encontrada.`);
       }
-      const record = this.mapSequenceRow(row);
-      const allocated = this.consumeSequence(record, now);
-      await repos.fiscalSequences.update(record.id, { currentNumber: record.currentNumber });
-      return allocated;
+      return this.allocateLocked(row.companyId, row.documentType as AllocatableDocumentType, now, sequenceId);
     }
 
     const sequence = this.store.sequences.get(sequenceId);
@@ -346,24 +343,7 @@ export class FiscalComplianceService {
 
     if (repos) {
       const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
-      const rows = await repos.fiscalSequences.listByCompany(resolvedCompanyId);
-      const candidateRow = rows
-        .filter(
-          (seq) =>
-            seq.documentType === documentType && seq.isActive && seq.expiresAt >= todayIso,
-        )
-        .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
-
-      if (!candidateRow) {
-        throw new BadRequestException(
-          `No existe una secuencia fiscal activa y vigente para ${documentType}. Cree una secuencia en /v1/fiscal/sequences antes de facturar.`,
-        );
-      }
-
-      const record = this.mapSequenceRow(candidateRow);
-      const allocated = this.consumeSequence(record, now);
-      await repos.fiscalSequences.update(record.id, { currentNumber: record.currentNumber });
-      return allocated;
+      return this.allocateLocked(resolvedCompanyId, documentType, now);
     }
 
     const candidate = Array.from(this.store.sequences.values())
@@ -383,6 +363,15 @@ export class FiscalComplianceService {
     }
 
     return this.consumeSequence(candidate, now);
+  }
+
+  private async allocateLocked(companyId: string, documentType: AllocatableDocumentType, now: Date, id?: string) {
+    try {
+      return await this.database.repositories!.fiscalSequences.allocate({ companyId, documentType, now, id });
+    } catch (error) {
+      if (error instanceof SequenceUnavailable) throw new BadRequestException(error.message);
+      throw error;
+    }
   }
 
   private consumeSequence(sequence: FiscalSequenceRecord, now: Date) {

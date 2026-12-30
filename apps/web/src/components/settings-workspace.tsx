@@ -7,6 +7,7 @@ import { apiGet, apiPost } from '../lib/api';
 type SettingsTab = 'company' | 'branches' | 'members' | 'certificates';
 
 interface CompanyView {
+  electronicInvoicingEnabled: boolean;
   id: string;
   legalName: string;
   tradeName?: string | null;
@@ -44,6 +45,7 @@ export function SettingsWorkspace() {
   const [legalName, setLegalName] = useState('');
   const [tradeName, setTradeName] = useState('');
   const [taxId, setTaxId] = useState('');
+  const [electronic, setElectronic] = useState(true);
   const [taxRegime, setTaxRegime] = useState('ORDINARIO');
   const [currency, setCurrency] = useState<'DOP' | 'USD'>('DOP');
 
@@ -69,6 +71,7 @@ export function SettingsWorkspace() {
         setLegalName(comp.value.legalName);
         setTradeName(comp.value.tradeName ?? '');
         setTaxId(comp.value.taxId);
+        setElectronic(comp.value.electronicInvoicingEnabled ?? true);
         setTaxRegime(comp.value.taxRegime);
         setCurrency(comp.value.defaultCurrency);
       }
@@ -97,6 +100,7 @@ export function SettingsWorkspace() {
         tradeName,
         taxId,
         taxRegime,
+        electronicInvoicingEnabled: electronic,
         defaultCurrency: currency,
       });
       setCompany(updated);
@@ -209,6 +213,13 @@ export function SettingsWorkspace() {
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
             />
           </div>
+          <label className="block font-medium text-slate-700">Comprobantes en el POS
+            <select className="mt-1 w-full rounded-md border p-2" value={electronic ? 'E' : 'B'}
+              onChange={e => setElectronic(e.target.value === 'E')}>
+              <option value="B">NCF tradicional (serie B)</option>
+              <option value="E">e-CF (serie E, pendiente de firma y envío)</option>
+            </select>
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block font-medium text-slate-700">Régimen fiscal</label>

@@ -150,6 +150,7 @@ export class IdentityController {
   async updateCompany(
     @Body()
     body: {
+      electronicInvoicingEnabled?: boolean;
       legalName?: string;
       tradeName?: string;
       taxId?: string;
@@ -175,6 +176,8 @@ export class IdentityController {
     }
     const current = await repos.companies.ensureDefault();
     const updated = await repos.companies.update(current.id, {
+      ...(typeof body.electronicInvoicingEnabled === 'boolean'
+        ? { electronicInvoicingEnabled: body.electronicInvoicingEnabled } : {}),
       ...(body.legalName?.trim() ? { legalName: body.legalName.trim() } : {}),
       ...(body.tradeName !== undefined ? { tradeName: body.tradeName.trim() || null } : {}),
       ...(body.taxId?.trim() ? { taxId: body.taxId.replace(/\D+/g, '') } : {}),
