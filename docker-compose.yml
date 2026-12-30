@@ -41,7 +41,7 @@ services:
       start_period: 5s
 
   minio:
-    image: minio/minio:RELEASE.2025-02-18T16-25-55Z
+    image: cgr.dev/chainguard/minio:latest
     container_name: rubro-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -54,12 +54,6 @@ services:
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - rubro_minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
 
 volumes:
   rubro_pg_data:
