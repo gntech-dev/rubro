@@ -64,6 +64,13 @@
       "when": 1798605899779,
       "tag": "0008_absent_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798607443353,
+      "tag": "0009_colossal_colossus",
+      "breakpoints": true
     }
   ]
 }

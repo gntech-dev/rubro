@@ -41,6 +41,10 @@ export interface PosReceiptRecord {
   customerId?: string | null;
   customerName?: string | null;
   customerTaxId?: string | null;
+  discountTotal?: string;
+  discountReason?: string | null;
+  discountAuthorizedBy?: string | null;
+  discountAuthorizedByName?: string | null;
   receiptNumber: string;
   paymentMethod: 'CASH' | 'CARD' | 'TRANSFER';
   subtotal: string;
@@ -48,7 +52,15 @@ export interface PosReceiptRecord {
   grandTotal: string;
   amountTendered: string;
   changeAmount: string;
-  items: Array<{ sku?: string; name: string; quantity: string; unitPrice: string; taxRatePercent: string; lineTotal: string }>;
+  items: Array<{
+    sku?: string;
+    name: string;
+    quantity: string;
+    unitPrice: string;
+    discountAmount?: string;
+    taxRatePercent: string;
+    lineTotal: string;
+  }>;
   ticket58mm: string;
   ticket80mm: string;
   journalEntryId: string;

@@ -4,7 +4,7 @@ import { RequirePermission } from '../identity/rbac.decorator';
 import { RbacGuard } from '../identity/rbac.guard';
 import { AccountingService } from './accounting.service';
 
-type PosRequest = { actorUserId?: string };
+type PosRequest = { actorUserId?: string; actorRole?: string; actorUserName?: string };
 
 @ApiTags('accounting-lite')
 @UseGuards(RbacGuard)
@@ -123,7 +123,7 @@ export class AccountingController {
     @Req() req: PosRequest, @Body() body: unknown,
     @Headers('idempotency-key') key?: string,
   ) {
-    return this.accounting.posCheckout(body, req.actorUserId, key);
+    return this.accounting.posCheckout(body, req.actorUserId, key, req.actorRole, req.actorUserName);
   }
 
   @RequirePermission('pos:operate')

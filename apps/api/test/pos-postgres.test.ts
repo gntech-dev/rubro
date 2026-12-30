@@ -76,6 +76,24 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, repla
     expect(linked).toMatchObject({ customerId: customer.id, customerName: 'Cliente POS SRL', customerTaxId: '101001577' });
     expect(linked.ticket80mm).toContain('Cliente POS SRL');
     expect(await request(pos + 'receipts/' + linked.receiptNumber)).toEqual(linked);
+    const discSale = {
+      ...sale,
+      paymentMethod: 'CARD',
+      amountTendered: '696',
+      items: [{ name: 'Café', quantity: '2', unitPrice: '350', discountAmount: '100', taxRatePercent: '16' }],
+    };
+    await request(checkout, discSale, randomUUID(), 400);
+    const discounted = await request(checkout, { ...discSale, discountReason: 'Promo QA' }, randomUUID());
+    expect(discounted).toMatchObject({
+      discountTotal: '100.0000',
+      discountReason: 'Promo QA',
+      discountAuthorizedBy: cashier.user.id,
+      subtotal: '600.0000',
+      taxTotal: '96.0000',
+      grandTotal: '696.0000',
+    });
+    expect(discounted.ticket80mm).toContain('DESCUENTO');
+    expect(await request(pos + 'receipts/' + discounted.receiptNumber)).toEqual(discounted);
     expect(await request(pos + 'sessions/active?registerCode=caja-01')).toMatchObject({
       id: session.id, cashSalesDop: '812.0000', expectedCashDop: '5812.0000',
     });
