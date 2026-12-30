@@ -19,9 +19,9 @@ export class ItemsController {
 
   @Get()
   @RequirePermission('inventory:read')
-  @ApiOperation({ summary: 'Lista productos y servicios del catálogo' })
-  list(@Query('companyId') companyId?: string) {
-    return this.itemsService.list(companyId);
+  @ApiOperation({ summary: 'Lista o filtra productos y servicios del catálogo por categoría comercial' })
+  list(@Query('companyId') companyId?: string, @Query('category') category?: string) {
+    return this.itemsService.list(companyId, category);
   }
 
   @Get(':id')

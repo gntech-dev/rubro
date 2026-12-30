@@ -1,16 +1,16 @@
 # Relevo de desarrollo
 
-Siguiente tarea: POS-01
+Siguiente tarea: POS-02
 
-El último bloque funcional integrado es [#41](https://github.com/gntech-dev/rubro/pull/41). Este relevo propone empezar el POS avanzado por el catálogo visual. Comprueba si ya existe trabajo posterior antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
+`POS-01` (fotos y categorías comerciales en catálogo y POS) quedó implementada con migración `0007_young_shinobi_shaw.sql`. Este relevo continúa con `POS-02` (seleccionar cliente o consumidor final en la caja). Comprueba `origin/main` antes de crear una rama. La prioridad del usuario prevalece sobre esta propuesta.
 
 ## Primeros pasos
 
 1. Revisa [AGENTS.md](../AGENTS.md), el [estado](PROJECT-STATE.md), el [backlog](BACKLOG.md) y los [riesgos](KNOWN-ISSUES.md). Ejecuta la preparación de [DEVELOPMENT.md](DEVELOPMENT.md).
-2. Examina el [esquema de artículos](../packages/database/src/schema/catalog.ts), los [contratos compartidos](../packages/shared/src/schemas/catalog.ts), el [servicio](../apps/api/src/modules/catalog/items.service.ts), [Ventas](../apps/web/src/components/erp-core-workspace.tsx) y [POS](../apps/web/src/app/pos/page.tsx).
-3. Hoy existen filtros de producto y servicio. `taxCategory` determina impuestos. Mantén separadas las categorías comerciales. Documenta dónde se guardarán las imágenes y cómo se preservarán artículos existentes sin imagen.
-4. Implementa una porción vertical en `feat/pos-01-catalogo`. Prueba creación, edición, lectura tras reinicio y filtrado en la caja. Comprueba que SKU, lector de barras, precio, ITBIS y salidas de inventario sigan funcionando. Verifica escritorio y móvil.
-5. Actualiza los documentos afectados, ejecuta `node scripts/check-continuity.mjs` y abre el PR con evidencia. Si se integra la tarea, mueve el puntero superior a una fila pendiente del backlog dentro del mismo cambio.
+2. Examina [pos.ts](../packages/database/src/pos.ts), [pos_receipts](../packages/database/src/schema/accounting.ts), [accounting.controller.ts](../apps/api/src/modules/accounting/accounting.controller.ts), [customers.service.ts](../apps/api/src/modules/customers/customers.service.ts) y [POS](../apps/web/src/app/pos/page.tsx).
+3. Permite seleccionar un cliente existente o mantener **Consumidor final** sin duplicar clientes. Respeta permisos de alta de cliente y conserva el vínculo `customerId` en el ticket y al reimprimir.
+4. Implementa una porción vertical en `feat/pos-02-cliente`. Añade pruebas con PostgreSQL y verifica tras reinicio de la API.
+5. Actualiza los documentos afectados, ejecuta `node scripts/check-continuity.mjs` y abre el PR con evidencia.
 
 ## Para dejar otro relevo
 

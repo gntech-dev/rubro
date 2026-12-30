@@ -6,7 +6,8 @@ import { apiGet, apiPost, ApiRequestError } from '../../lib/api';
 import './pos.css';
 
 type Item = {
-  id: string; name: string; sku: string; barcode?: string; itemType: 'PRODUCT' | 'SERVICE';
+  id: string; name: string; sku: string; barcode?: string; category?: string; imageUrl?: string;
+  itemType: 'PRODUCT' | 'SERVICE';
   taxCategory: 'STANDARD' | 'REDUCED' | 'EXEMPT' | 'ZERO'; unitPrice: string;
   priceIncludesTax: boolean; isActive: boolean;
 };
@@ -54,6 +55,7 @@ export default function PointOfSale() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(true);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const lock = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -67,9 +69,20 @@ export default function PointOfSale() {
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + l.total, 0);
   const tax = lines.reduce((n, l) => n + l.tax, 0);
-  const visible = items.filter(i =>
-    (category === 'Todos' || (category === 'Servicios' ? i.itemType === 'SERVICE' : i.itemType === 'PRODUCT')) &&
-    tidy([i.name, i.sku, i.barcode].join(' ')).includes(tidy(query)));
+  const commercialCategories = Array.from(
+    new Set(items.map(i => i.category?.trim()).filter((c): c is string => Boolean(c))),
+  ).sort((a, b) => a.localeCompare(b, 'es-DO'));
+  const categoryOptions = ['Todos', 'Productos', 'Servicios', ...commercialCategories];
+  const visible = items.filter(i => {
+    const matchesCategory =
+      category === 'Todos' ||
+      (category === 'Servicios'
+        ? i.itemType === 'SERVICE'
+        : category === 'Productos'
+          ? i.itemType === 'PRODUCT'
+          : (i.category ?? '').trim() === category);
+    return matchesCategory && tidy([i.name, i.sku, i.barcode, i.category].join(' ')).includes(tidy(query));
+  });
   const difference = cents(amount) - (panel === 'close' ? cents(shift?.expectedCashDop ?? '0') : total);
 
   async function run(task: () => Promise<void>) {
@@ -212,7 +225,7 @@ export default function PointOfSale() {
           <button disabled={busy || !!pending} onClick={() => void run(async () => { await reload(shift?.registerCode ?? register); })}>Actualizar</button>
         </div>
         <div className="my-4 flex flex-wrap items-center gap-1.5">
-          {['Todos','Productos','Servicios'].map(c => <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
+          {categoryOptions.map(c => <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
           <select aria-label="Almacén" className="ml-auto max-w-full" disabled={!!count || busy || !!pending} value={warehouse} onChange={e => setWarehouse(e.target.value)}>
             {!warehouses.length && <option value="">Sin almacén</option>}
             {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -221,11 +234,29 @@ export default function PointOfSale() {
         <div className="pos-grid">
           {visible.map(i => {
             const left = available(i) - (cart[i.id] ?? 0);
+            const showImage = Boolean(i.imageUrl && !brokenImages[i.id]);
+            const initials = i.name.trim().slice(0, 2).toUpperCase();
             return <button className="product" key={i.id} disabled={busy || !!pending || !shift || left < 1} onClick={() => change(i, 1)}>
               <span className="flex w-full items-center justify-between gap-2 text-xs font-normal text-slate-500"><span className="truncate">{i.sku}</span>
                 <span className={left < 1 ? 'text-amber-700' : 'text-emerald-700'}>{i.itemType === 'SERVICE' ? 'Servicio' : left < 1 ? 'Agotado' : left + ' disp.'}</span>
               </span>
-              <strong className="my-3 break-words text-base leading-snug">{i.name}</strong>
+              {showImage ? (
+                <img
+                  src={i.imageUrl}
+                  alt={i.name}
+                  onError={() => setBrokenImages(prev => ({ ...prev, [i.id]: true }))}
+                  className="my-2 h-24 w-full rounded-lg border border-slate-100 object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="my-2 flex h-24 w-full items-center justify-center rounded-lg border border-slate-100 bg-slate-50 text-xl font-bold tracking-wider text-slate-400"
+                >
+                  {initials}
+                </span>
+              )}
+              <strong className="mb-1 break-words text-sm leading-snug">{i.name}</strong>
+              {i.category && <span className="mb-2 text-[11px] font-normal text-slate-500">{i.category}</span>}
               <span className="mt-auto flex w-full items-center justify-between text-base">{money(price(i, 1).total)}<span className="plus">+</span></span>
             </button>;
           })}

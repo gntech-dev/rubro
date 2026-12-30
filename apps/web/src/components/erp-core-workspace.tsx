@@ -2,7 +2,7 @@
 
 import { Badge, Card } from '@rubro/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { apiGet, apiPost, apiUrl } from '../lib/api';
+import { apiGet, apiPatch, apiPost, apiUrl } from '../lib/api';
 
 type WorkspaceTab = 'customers' | 'items' | 'invoices';
 
@@ -22,6 +22,8 @@ interface ItemRecord {
   id: string;
   sku: string;
   name: string;
+  category?: string;
+  imageUrl?: string;
   itemType: 'PRODUCT' | 'SERVICE';
   unitOfMeasure: string;
   unitPrice: string;
@@ -80,6 +82,10 @@ export function ErpCoreWorkspace() {
   // Form Catálogo
   const [itemSku, setItemSku] = useState('');
   const [itemName, setItemName] = useState('');
+  const [itemCategory, setItemCategory] = useState('');
+  const [itemImageUrl, setItemImageUrl] = useState('');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [itemType, setItemType] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
   const [itemPrice, setItemPrice] = useState('1000.00');
   const [itemTax, setItemTax] = useState<ItemRecord['taxCategory']>('STANDARD');
@@ -198,26 +204,72 @@ export function ErpCoreWorkspace() {
     }
   };
 
+  const startEditItem = (it: ItemRecord) => {
+    setEditingItemId(it.id);
+    setItemSku(it.sku);
+    setItemName(it.name);
+    setItemCategory(it.category ?? '');
+    setItemImageUrl(it.imageUrl ?? '');
+    setItemType(it.itemType);
+    setItemPrice(Number(it.unitPrice).toFixed(2));
+    setItemTax(it.taxCategory);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+  };
+
+  const resetItemForm = () => {
+    setEditingItemId(null);
+    setItemSku('');
+    setItemName('');
+    setItemCategory('');
+    setItemImageUrl('');
+    setItemType('PRODUCT');
+    setItemPrice('1000.00');
+    setItemTax('STANDARD');
+  };
+
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
     setSubmitting(true);
     try {
-      const created = await apiPost<ItemRecord>('/v1/items', {
-        companyId: 'default-company',
-        sku: itemSku,
-        name: itemName,
-        itemType,
-        unitPrice: itemPrice,
-        taxCategory: itemTax,
-      });
-      setItemSku('');
-      setItemName('');
-      setSuccessMsg(`Artículo "${created.name}" (${created.sku}) guardado.`);
+      const category = itemCategory.trim();
+      const imageUrl = itemImageUrl.trim();
+      if (editingItemId) {
+        const updated = await apiPatch<ItemRecord>(`/v1/items/${editingItemId}`, {
+          name: itemName,
+          category: category || null,
+          imageUrl: imageUrl || null,
+          unitPrice: itemPrice,
+          taxCategory: itemTax,
+        });
+        setBrokenImages((prev) => ({ ...prev, [updated.id]: false }));
+        resetItemForm();
+        setSuccessMsg(`Artículo "${updated.name}" (${updated.sku}) actualizado.`);
+      } else {
+        const created = await apiPost<ItemRecord>('/v1/items', {
+          companyId: 'default-company',
+          sku: itemSku,
+          name: itemName,
+          category: category || undefined,
+          imageUrl: imageUrl || undefined,
+          itemType,
+          unitPrice: itemPrice,
+          taxCategory: itemTax,
+        });
+        resetItemForm();
+        setSuccessMsg(`Artículo "${created.name}" (${created.sku}) guardado.`);
+      }
       await loadAll();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear el artículo.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : editingItemId
+            ? 'No se pudo actualizar el artículo.'
+            : 'No se pudo crear el artículo.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -466,10 +518,11 @@ export function ErpCoreWorkspace() {
               <label className="block text-xs font-medium text-slate-700">SKU *</label>
               <input
                 required
+                disabled={Boolean(editingItemId)}
                 value={itemSku}
                 onChange={(e) => setItemSku(e.target.value)}
                 placeholder="SERV-001"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
             <div className="lg:col-span-2">
@@ -485,9 +538,10 @@ export function ErpCoreWorkspace() {
             <div>
               <label className="block text-xs font-medium text-slate-700">Tipo</label>
               <select
+                disabled={Boolean(editingItemId)}
                 value={itemType}
                 onChange={(e) => setItemType(e.target.value as 'PRODUCT' | 'SERVICE')}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs disabled:bg-slate-100"
               >
                 <option value="PRODUCT">Producto</option>
                 <option value="SERVICE">Servicio</option>
@@ -516,13 +570,46 @@ export function ErpCoreWorkspace() {
                 <option value="EXEMPT">Exento</option>
               </select>
             </div>
-            <div className="sm:col-span-1 lg:col-span-4 flex items-end justify-end">
+            <div>
+              <label className="block text-xs font-medium text-slate-700">Categoría comercial</label>
+              <input
+                value={itemCategory}
+                onChange={(e) => setItemCategory(e.target.value)}
+                placeholder="Bebidas, Ferretería..."
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <label className="block text-xs font-medium text-slate-700">
+                Foto (URL https:// o /ruta)
+              </label>
+              <input
+                value={itemImageUrl}
+                onChange={(e) => setItemImageUrl(e.target.value)}
+                placeholder="https://cdn.miempresa.com.do/producto.jpg"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+              />
+            </div>
+            <div className="flex items-end justify-end gap-2">
+              {editingItemId && (
+                <button
+                  type="button"
+                  onClick={resetItemForm}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={submitting}
                 className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
-                {submitting ? 'Guardando...' : 'Agregar al catálogo'}
+                {submitting
+                  ? 'Guardando...'
+                  : editingItemId
+                    ? 'Guardar cambios'
+                    : 'Agregar al catálogo'}
               </button>
             </div>
           </form>
@@ -531,32 +618,78 @@ export function ErpCoreWorkspace() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 text-slate-500">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">SKU</th>
                   <th className="py-2 pr-3 font-medium">Artículo</th>
+                  <th className="py-2 pr-3 font-medium">Categoría</th>
                   <th className="py-2 pr-3 font-medium">Tipo</th>
                   <th className="py-2 pr-3 font-medium">ITBIS</th>
-                  <th className="py-2 font-medium text-right">Precio (DOP)</th>
+                  <th className="py-2 pr-3 font-medium text-right">Precio (DOP)</th>
+                  <th className="py-2 font-medium text-right">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-4 text-center text-slate-500">
+                    <td colSpan={6} className="py-4 text-center text-slate-500">
                       No hay productos ni servicios registrados aún.
                     </td>
                   </tr>
                 ) : (
-                  items.map((it) => (
-                    <tr key={it.id} className="text-slate-700">
-                      <td className="py-2 pr-3 font-mono text-[11px]">{it.sku}</td>
-                      <td className="py-2 pr-3 font-semibold text-slate-900">{it.name}</td>
-                      <td className="py-2 pr-3">{it.itemType === 'PRODUCT' ? 'Producto' : 'Servicio'}</td>
-                      <td className="py-2 pr-3">
-                        <Badge tone="neutral">{TAX_LABELS[it.taxCategory]}</Badge>
-                      </td>
-                      <td className="py-2 text-right font-mono">RD${it.unitPrice}</td>
-                    </tr>
-                  ))
+                  items.map((it) => {
+                    const showImage = Boolean(it.imageUrl && !brokenImages[it.id]);
+                    const initials = it.name.trim().slice(0, 2).toUpperCase();
+                    return (
+                      <tr key={it.id} className="text-slate-700">
+                        <td className="py-2 pr-3">
+                          <div className="flex items-center gap-2.5">
+                            {showImage ? (
+                              <img
+                                src={it.imageUrl}
+                                alt={it.name}
+                                onError={() =>
+                                  setBrokenImages((prev) => ({ ...prev, [it.id]: true }))
+                                }
+                                className="h-9 w-9 shrink-0 rounded-md border border-slate-200 object-cover"
+                              />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-[10px] font-bold text-slate-500"
+                              >
+                                {initials}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold text-slate-900">{it.name}</div>
+                              <div className="font-mono text-[10px] text-slate-400">{it.sku}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2 pr-3">
+                          {it.category ? (
+                            <Badge tone="info">{it.category}</Badge>
+                          ) : (
+                            <span className="text-slate-400">Sin categoría</span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {it.itemType === 'PRODUCT' ? 'Producto' : 'Servicio'}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <Badge tone="neutral">{TAX_LABELS[it.taxCategory]}</Badge>
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono">RD${it.unitPrice}</td>
+                        <td className="py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => startEditItem(it)}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            Editar
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
