@@ -689,9 +689,9 @@ export default function PointOfSale() {
             </p>
           )}
           <div className="flex gap-2">{[false,true].map(w => <button key={String(w)} type="button" aria-pressed={w===wide} onClick={() => setWide(w)}>{w?'80':'58'} mm</button>)}</div>
-          <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{'\n'}{receipt.fiscalNumber
-            ? (receipt.fiscalNumber.startsWith('E') ? 'e-NCF ' + receipt.fiscalNumber + '\nPENDIENTE DE FIRMA Y ENVÍO\nSIN VALOR FISCAL' : 'NCF ' + receipt.fiscalNumber)
-            : 'SIN VALOR FISCAL'}</pre>
+          <pre className="pos-ticket" data-wide={wide}>{wide ? receipt.ticket80mm : receipt.ticket58mm}{receipt.fiscalNumber
+            ? (receipt.fiscalNumber.startsWith('E') ? '\nPENDIENTE DE FIRMA Y ENVÍO\nSIN VALOR FISCAL' : '')
+            : '\nSIN VALOR FISCAL'}</pre>
           <button type="button" onClick={() => window.print()}>Imprimir</button>
           <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
         </>}
