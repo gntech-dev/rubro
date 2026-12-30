@@ -280,7 +280,7 @@ export default function PointOfSale() {
             </button>;
           })}
         </div>
-        {!visible.length && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">{busy ? 'Cargando catálogo…' : items.length ? 'No hay coincidencias.' : 'Crea artículos en Ventas y Clientes para empezar.'}</p>}
+        {!visible.length && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">{busy ? 'Cargando catálogo…' : items.length ? 'No hay coincidencias.' : <>Crea artículos en <a href="/productos" className="font-semibold text-emerald-700 underline">Productos</a> para empezar.</>}</p>}
       </section>
       <aside className="pos-cart">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
