@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Inject, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../identity/rbac.decorator';
+import { RbacGuard } from '../identity/rbac.guard';
 import { FiscalReportsService } from './fiscal-reports.service';
 
 @ApiTags('fiscal-do')
+@UseGuards(RbacGuard)
+@RequirePermission('fiscal:read')
 @Controller('v1/fiscal')
 export class FiscalReportsController {
   constructor(
@@ -11,6 +15,7 @@ export class FiscalReportsController {
   ) {}
 
   @Post('special-ecf')
+  @RequirePermission('fiscal:emit')
   @ApiOperation({ summary: 'Emite comprobante electrónico E41 (Compras) o E43 (Gastos Menores)' })
   issueSpecialEcf(@Body() body: unknown) {
     return this.fiscalReports.issueSpecialEcf(body);
