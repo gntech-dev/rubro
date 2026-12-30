@@ -1,3 +1,4 @@
+import { purchaseOrderRepository } from './purchase-orders.js';
 import { and, desc, eq, ilike, sql } from 'drizzle-orm';
 import type { RubroDatabase } from './client.js';
 import {
@@ -754,6 +755,7 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
     },
 
+    purchaseOrders: purchaseOrderRepository(db),
     auditLogs: {
       append: async (input: typeof auditLogs.$inferInsert) => {
         const [row] = await db.insert(auditLogs).values(input).returning();

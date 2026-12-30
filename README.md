@@ -360,10 +360,11 @@ rubro/
 | :--- | :---: | :--- |
 | **Fase 0 — Fundación** | ✅ Completada | Esquema multi-empresa PostgreSQL, Better Auth, parámetros RD y validadores RNC/Cédula. |
 | **Fase 1 — Ventas, Clientes y e-CF base** | ✅ Completada | Clientes, catálogo, cotizaciones, facturación `E31`/`E32` y flujo XMLDSig pre-certificación. |
-| **Fase 2 — Inventarios y Compras** | ✅ Completada | Almacenes, Kárdex inmutable, órdenes de compra, recepciones y cotejo de 3 vías. |
+| **Fase 2 — Inventarios y Compras** | En curso | Almacenes, Kárdex inmutable, órdenes de compra, recepciones y cotejo de 3 vías. |
 | **Fase 3 — Pagos, Tesorería y 606/608** | ✅ Completada | CxC/CxP, abonos, cajas/bancos, conciliación, Azul/CardNET y `E41`/`E43`. |
 | **Fase 4 — Empleados y Nómina RD** | ✅ Completada | Nómina quincenal/mensual, TSS/INFOTEP, ISR 2026, SUIR+, DGT-3/DGT-4 y Ley 16-92. |
-| **Fase 5 — Contabilidad, POS y SDK LATAM** | ✅ Completada | Partida doble automática, estados financieros, POS ligero y extensibilidad regional. |
+| **Fase 5 — Contabilidad, POS y SDK LATAM** | En curso | Partida doble automática, estados financieros, API y simulador de caja. |
+| **Rubro POS** | Planificado | Caja web en `/pos`, cobro, inventario, impresión y conciliación por turno. |
 | **Extras post-`v0.1.0`** | ✅ Completados | Rangos manuales NCF serie `B` (gracia DGII), despliegue con Cloudflare Tunnel, modo sin proxy para pruebas y Wiki. |
 
 Detalle completo en [`docs/roadmap.md`](docs/roadmap.md).

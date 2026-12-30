@@ -89,18 +89,21 @@ export class AccountingController {
     return this.accounting.getIncomeStatement(companyId);
   }
 
+  @RequirePermission('pos:operate')
   @Post('pos/sessions/open')
   @ApiOperation({ summary: 'Abre una sesión de caja para el POS ligero' })
   openPosSession(@Body() body: unknown) {
     return this.accounting.openPosSession(body);
   }
 
+  @RequirePermission('pos:operate')
   @Post('pos/checkout')
   @ApiOperation({ summary: 'Registra venta POS, contabiliza automáticamente y genera tickets 58mm/80mm' })
   posCheckout(@Body() body: unknown) {
     return this.accounting.posCheckout(body);
   }
 
+  @RequirePermission('pos:operate')
   @Post('pos/sessions/:id/close')
   @ApiOperation({ summary: 'Realiza arqueo y cierre de caja POS' })
   closePosSession(@Param('id') id: string, @Body() body: unknown) {

@@ -1,5 +1,6 @@
+import { DatabaseService } from '../database/database.service';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { evaluateThreeWayMatch, Money, type ThreeWayMatchStatus } from '@rubro/core-domain';
 import { DominicanTaxCalculator } from '@rubro/locale-do';
 import {
@@ -23,12 +24,13 @@ export class PurchasingService {
   private readonly taxCalculator = new DominicanTaxCalculator();
 
   constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(Phase2StoreService) private readonly store: Phase2StoreService,
     @Inject(SuppliersService) private readonly suppliersService: SuppliersService,
     @Inject(InventoryService) private readonly inventoryService: InventoryService,
   ) {}
 
-  async createPurchaseOrder(payload: unknown): Promise<PurchaseOrderRecord> {
+  async createPurchaseOrder(payload: unknown, actorUserId?: string): Promise<PurchaseOrderRecord> {
     const parsed = createPurchaseOrderSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -38,6 +40,14 @@ export class PurchasingService {
     }
 
     const data = parsed.data;
+    const repo = this.database.repositories?.purchaseOrders;
+    const companyId = await this.database.resolveCompanyId();
+    if (repo) {
+      if (data.companyId !== 'default-company' && data.companyId !== companyId) {
+        throw new BadRequestException('Empresa inválida.');
+      }
+      await this.inventoryService.listWarehouses(companyId);
+    }
     await this.suppliersService.getById(data.supplierId);
     this.inventoryService.getWarehouseById(data.warehouseId);
 
@@ -75,7 +85,7 @@ export class PurchasingService {
       companyId: data.companyId,
       supplierId: data.supplierId,
       warehouseId: data.warehouseId,
-      poNumber: this.store.nextPoNumber(),
+      poNumber: repo ? '' : this.store.nextPoNumber(),
       status: 'PENDING_APPROVAL',
       currency: data.currency,
       expectedDate: data.expectedDate,
@@ -88,39 +98,75 @@ export class PurchasingService {
       updatedAt: now,
     };
 
+    if (repo) {
+      const number = await repo.create({
+        id: record.id, companyId, warehouseId: record.warehouseId, supplierId: record.supplierId,
+        status: record.status, currency: record.currency, expectedDate: record.expectedDate,
+        subtotal: record.subtotal, taxTotal: record.taxTotal, grandTotal: record.grandTotal,
+        notes: record.notes,
+      }, lines, actorUserId);
+      if (!number) throw new BadRequestException('Proveedor, almacén o artículo no válido para la empresa.');
+      return this.getPurchaseOrderById(record.id);
+    }
     this.store.purchaseOrders.set(record.id, record);
     return record;
   }
 
-  listPurchaseOrders(companyId?: string): PurchaseOrderRecord[] {
+  private async persistedOrders(id?: string): Promise<PurchaseOrderRecord[]> {
+    const companyId = await this.database.resolveCompanyId();
+    const rows = await this.database.repositories!.purchaseOrders.list(companyId, id);
+    return rows.map(row => ({
+      ...row, expectedDate: row.expectedDate ?? undefined, notes: row.notes ?? undefined,
+      approvedAt: row.approvedAt?.toISOString(), createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(), subtotal: new Decimal(row.subtotal).toFixed(2),
+      grandTotal: new Decimal(row.grandTotal).toFixed(2), taxTotal: new Decimal(row.taxTotal).toFixed(2),
+      lines: row.lines.map(line => ({
+        ...line, taxAmount: new Decimal(line.taxAmount).toFixed(2),
+        lineTotal: new Decimal(line.lineTotal).toFixed(2),
+      })),
+    }));
+  }
+
+  async listPurchaseOrders(companyId?: string): Promise<PurchaseOrderRecord[]> {
+    if (this.database.repositories) {
+      if (companyId && companyId !== 'default-company' && companyId !== await this.database.resolveCompanyId()) return [];
+      return this.persistedOrders();
+    }
     const all = Array.from(this.store.purchaseOrders.values());
     return companyId ? all.filter((po) => po.companyId === companyId) : all;
   }
 
-  getPurchaseOrderById(id: string): PurchaseOrderRecord {
-    const po = this.store.purchaseOrders.get(id);
+  async getPurchaseOrderById(id: string): Promise<PurchaseOrderRecord> {
+    const po = this.database.repositories ? (await this.persistedOrders(id))[0] : this.store.purchaseOrders.get(id);
     if (!po) {
       throw new NotFoundException(`Orden de compra ${id} no encontrada.`);
     }
     return po;
   }
 
-  approvePurchaseOrder(id: string): PurchaseOrderRecord {
-    const po = this.getPurchaseOrderById(id);
+  async approvePurchaseOrder(id: string, actorUserId?: string): Promise<PurchaseOrderRecord> {
+    const po = await this.getPurchaseOrderById(id);
     if (po.status !== 'DRAFT' && po.status !== 'PENDING_APPROVAL') {
       throw new BadRequestException(
         `La orden ${po.poNumber} no puede aprobarse desde el estado ${po.status}.`,
       );
     }
     const now = new Date().toISOString();
+    if (this.database.repositories) {
+      const changed = await this.database.repositories.purchaseOrders.transition(
+        { ...po, status: 'APPROVED' }, po.status, new Date(po.updatedAt), actorUserId,
+      );
+      if (!changed) throw new ConflictException('Orden modificada. Actualice la página.');
+      return this.getPurchaseOrderById(id);
+    }
     po.status = 'APPROVED';
     po.approvedAt = now;
     po.updatedAt = now;
     return po;
   }
 
-  receiveGoods(poId: string, payload: unknown): GoodsReceiptRecord {
-    const po = this.getPurchaseOrderById(poId);
+  async receiveGoods(poId: string, payload: unknown, actorUserId?: string): Promise<GoodsReceiptRecord> {
+    const po = await this.getPurchaseOrderById(poId);
     if (po.status !== 'APPROVED' && po.status !== 'PARTIALLY_RECEIVED') {
       throw new BadRequestException(
         `La orden ${po.poNumber} debe estar APPROVED o PARTIALLY_RECEIVED para recibir mercancía (estado actual: ${po.status}).`,
@@ -137,7 +183,16 @@ export class PurchasingService {
 
     const data = parsed.data;
     const warehouseId = data.warehouseId ?? po.warehouseId;
+    const previous = po.status;
+    const updatedAt = new Date(po.updatedAt);
+    if (this.database.repositories) {
+      const warehouses = await this.inventoryService.listWarehouses(po.companyId);
+      if (!warehouses.some(w => w.id === warehouseId)) throw new BadRequestException('Almacén inválido.');
+    }
     this.inventoryService.getWarehouseById(warehouseId);
+    if (new Set(data.lines.map(line => line.lineNumber)).size !== data.lines.length) {
+      throw new BadRequestException('Líneas duplicadas en la recepción.');
+    }
 
     // Validar primero que ninguna línea exceda lo pendiente por recibir
     for (const lineInput of data.lines) {
@@ -164,18 +219,6 @@ export class PurchasingService {
       const unitCost = lineInput.unitCost ?? poLine.unitCost;
 
       poLine.quantityReceived = new Decimal(poLine.quantityReceived).plus(qtyToReceive).toFixed(4);
-
-      this.inventoryService.recordPurchaseReceiptMovement({
-        companyId: po.companyId,
-        warehouseId,
-        itemId: poLine.itemId,
-        quantity: qtyToReceive.toFixed(4),
-        unitCost,
-        receiptId,
-        lotCode: lineInput.lotCode,
-        expirationDate: lineInput.expirationDate,
-        notes: data.notes ?? `Recepción contra ${po.poNumber}`,
-      });
 
       receiptLines.push({
         poLineNumber: lineInput.lineNumber,
@@ -204,6 +247,22 @@ export class PurchasingService {
       receivedAt: new Date().toISOString(),
     };
 
+    if (this.database.repositories) {
+      const { receivedAt, ...header } = receipt;
+      const changed = await this.database.repositories.purchaseOrders.transition(
+        po, previous, updatedAt, actorUserId, header,
+      );
+      if (!changed?.receiptNumber) throw new ConflictException('Orden modificada. Actualice la página.');
+      receipt.receiptNumber = changed.receiptNumber;
+    }
+    for (const line of receiptLines) {
+      this.inventoryService.recordPurchaseReceiptMovement({
+        companyId: po.companyId, warehouseId, itemId: line.itemId,
+        quantity: line.quantityReceived, unitCost: line.unitCost, receiptId,
+        lotCode: line.lotCode, expirationDate: line.expirationDate,
+        notes: data.notes ?? `Recepción contra ${po.poNumber}`,
+      });
+    }
     this.store.goodsReceipts.set(receipt.id, receipt);
     return receipt;
   }
@@ -219,7 +278,7 @@ export class PurchasingService {
 
     const data = parsed.data;
     const supplier = await this.suppliersService.getById(data.supplierId);
-    const po = data.purchaseOrderId ? this.getPurchaseOrderById(data.purchaseOrderId) : undefined;
+    const po = data.purchaseOrderId ? await this.getPurchaseOrderById(data.purchaseOrderId) : undefined;
 
     let subtotal = Money.zero(data.currency);
     let taxTotal = Money.zero(data.currency);

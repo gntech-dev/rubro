@@ -41,7 +41,9 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
   - Transferencias entre almacenes, ajustes justificados y alertas de stock mínimo.
   - Soporte opcional de lotes y fechas de vencimiento.
 - [x] Módulo `suppliers`: Maestro de proveedores formales e informales (reglas de retención).
-- [x] Módulo `purchasing`:
+- [x] Órdenes de compra en PostgreSQL con líneas, aprobación, recepciones y bitácora por usuario.
+- [ ] Persistir facturas de proveedor y movimientos de inventario en la misma transacción que su operación de origen.
+- [ ] Completar el módulo `purchasing`:
   - Requisiciones y Órdenes de Compra (OC) con flujo de aprobación.
   - Recepciones parciales y totales que alimentan el Kárdex automáticamente.
   - Registro de facturas de proveedor con **cotejo de 3 vías** (OC ↔ Recepción ↔ Factura).
@@ -86,7 +88,29 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
   - Catálogo de cuentas estándar para PyMEs en RD.
   - Asientos contables automáticos de partida doble desde ventas, compras, pagos, inventarios y nómina.
   - Libro Diario, Mayor General, Balance de Comprobación y Estado de Resultados.
-- [x] POS ligero en `apps/web`:
-  - Modo rápido en mostrador para teclado/lector de código de barras, apertura/arqueo/cierre de caja y tickets térmicos (`58mm` / `80mm`).
+- [x] API de apertura, cobro y arqueo con permiso `pos:operate`. Simulador web en `/simuladores`.
+- [ ] Caja operativa de Rubro POS. Las sesiones y los tickets actuales se guardan en memoria.
 - [x] Extensibilidad regional:
   - Documentación y SDK guía para crear nuevos paquetes `packages/locale-<iso2>` sobre `packages/fiscal-engine`.
+
+## Rubro POS — punto de venta integrado
+
+### 1. Datos y permisos antes de operar con ventas reales
+
+- [x] Separar la operación de caja del permiso de lectura de contabilidad.
+- [ ] Persistir turnos, tickets, cobros, devoluciones y asientos en PostgreSQL por empresa, sucursal, terminal y cajero.
+- [ ] Registrar un cobro, descontar inventario y contabilizar la venta en una sola transacción. Reintentar la misma petición debe devolver el mismo ticket sin duplicar cargos.
+- [ ] Verificar aislamiento entre empresas, un solo turno abierto por caja y recuperación del turno tras reiniciar la API.
+
+### 2. Mostrador en `/pos`
+
+- [ ] Pantalla completa adaptable a teclado y táctil, catálogo con fotos y categorías, búsqueda por SKU y lector de barras.
+- [ ] Carrito, cantidades, cliente, ITBIS, descuentos autorizados y ventas suspendidas recuperables.
+- [ ] Apertura con fondo inicial, efectivo, tarjeta, transferencia, pagos mixtos y cálculo de devuelta.
+- [ ] NCF y e-CF integrados con el módulo fiscal, tickets ESC/POS de 58 y 80 mm y reimpresión sin repetir la venta.
+- [ ] Arqueo, diferencias por método de pago, cierre por cajero y auditoría de anulaciones y devoluciones.
+
+### 3. Operación sin conexión
+
+- [ ] Cola local por terminal, conciliación de conflictos y sincronización al reconectar. Distinguir ventas pendientes de comprobantes fiscales emitidos.
+- [ ] Validar dos terminales concurrentes, pérdida de conexión durante el cobro y reintentos sin duplicar ventas, existencias ni asientos.
