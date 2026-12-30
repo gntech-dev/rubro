@@ -123,15 +123,18 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Operación ERP',
     items: [
       { href: '/ventas', label: 'Ventas y Clientes', icon: 'sales' },
+      { href: '/compras', label: 'Compras', icon: 'ops' },
       { href: '/operaciones', label: 'Inventario y Pagos', icon: 'ops' },
       { href: '/backoffice', label: 'Back-Office', icon: 'backoffice' },
       { href: '/fiscal', label: 'Fiscal y DGII', icon: 'fiscal', badge: 'DGII' },
     ],
   },
   {
-    title: 'Sistema',
+    title: 'Administración',
     items: [
-      { href: '/cuenta', label: 'Cuenta y Acceso', icon: 'account' },
+      { href: '/configuracion', label: 'Empresa y Usuarios', icon: 'account' },
+      { href: '/auditoria', label: 'Auditoría', icon: 'fiscal' },
+      { href: '/cuenta', label: 'Mi Cuenta', icon: 'account' },
       { href: '/simuladores', label: 'Simuladores', icon: 'sim', badge: 'Demo' },
     ],
   },
@@ -140,9 +143,12 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Resumen Ejecutivo',
   '/ventas': 'Ventas y Clientes',
+  '/compras': 'Compras y Cotejo 3 Vías',
   '/operaciones': 'Inventario, Tesorería y DGII',
   '/backoffice': 'Back-Office y Contabilidad',
   '/fiscal': 'Cumplimiento Fiscal y DGII',
+  '/configuracion': 'Configuración de Empresa y Usuarios',
+  '/auditoria': 'Bitácora de Auditoría',
   '/cuenta': 'Cuenta y Acceso',
   '/simuladores': 'Simuladores de Cálculo',
 };

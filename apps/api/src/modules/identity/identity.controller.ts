@@ -121,4 +121,148 @@ export class IdentityController {
       message: 'Acceso autorizado al registro de auditoría.',
     };
   }
+
+  @Get('company')
+  @UseGuards(RbacGuard)
+  @RequirePermission('company:manage')
+  @ApiOperation({ summary: 'Obtiene los datos fiscales de la empresa activa' })
+  async getCompany() {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return {
+        id: 'default-company',
+        legalName: 'Rubro Demo SRL',
+        tradeName: 'Rubro Demo SRL',
+        taxId: '101000001',
+        taxRegime: 'ORDINARIO',
+        countryCode: 'DO',
+        defaultCurrency: 'DOP',
+        timezone: 'America/Santo_Domingo',
+      };
+    }
+    return repos.companies.ensureDefault();
+  }
+
+  @Post('company')
+  @UseGuards(RbacGuard)
+  @RequirePermission('company:manage')
+  @ApiOperation({ summary: 'Actualiza los datos fiscales de la empresa activa' })
+  async updateCompany(
+    @Body()
+    body: {
+      legalName?: string;
+      tradeName?: string;
+      taxId?: string;
+      taxRegime?: 'ORDINARIO' | 'RST_INGRESOS' | 'RST_COMPRAS' | 'EXENTO';
+      defaultCurrency?: 'DOP' | 'USD';
+    },
+  ) {
+    const validRegimes = ['ORDINARIO', 'RST_INGRESOS', 'RST_COMPRAS', 'EXENTO'] as const;
+    const taxRegime =
+      body.taxRegime && validRegimes.includes(body.taxRegime) ? body.taxRegime : undefined;
+
+    const repos = this.database.repositories;
+    if (!repos) {
+      return {
+        id: 'default-company',
+        legalName: body.legalName?.trim() || 'Rubro Demo SRL',
+        tradeName: body.tradeName?.trim() || body.legalName?.trim() || 'Rubro Demo SRL',
+        taxId: body.taxId?.replace(/\D+/g, '') || '101000001',
+        taxRegime: taxRegime ?? 'ORDINARIO',
+        defaultCurrency: body.defaultCurrency === 'USD' ? 'USD' : 'DOP',
+        timezone: 'America/Santo_Domingo',
+      };
+    }
+    const current = await repos.companies.ensureDefault();
+    const updated = await repos.companies.update(current.id, {
+      ...(body.legalName?.trim() ? { legalName: body.legalName.trim() } : {}),
+      ...(body.tradeName !== undefined ? { tradeName: body.tradeName.trim() || null } : {}),
+      ...(body.taxId?.trim() ? { taxId: body.taxId.replace(/\D+/g, '') } : {}),
+      ...(taxRegime ? { taxRegime } : {}),
+      ...(body.defaultCurrency === 'USD' || body.defaultCurrency === 'DOP'
+        ? { defaultCurrency: body.defaultCurrency }
+        : {}),
+    });
+    return updated ?? current;
+  }
+
+  @Get('branches')
+  @UseGuards(RbacGuard)
+  @RequirePermission('company:manage')
+  @ApiOperation({ summary: 'Lista las sucursales de la empresa' })
+  async listBranches() {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return [
+        {
+          id: 'main-branch',
+          code: 'MAIN',
+          name: 'Sucursal Principal',
+          isMain: true,
+          isActive: true,
+        },
+      ];
+    }
+    const company = await repos.companies.ensureDefault();
+    await repos.branches.ensureDefault(company.id);
+    return repos.branches.listByCompany(company.id);
+  }
+
+  @Post('branches')
+  @UseGuards(RbacGuard)
+  @RequirePermission('company:manage')
+  @ApiOperation({ summary: 'Crea una nueva sucursal' })
+  async createBranch(@Body() body: { code?: string; name?: string; address?: string }) {
+    const code = body.code?.trim().toUpperCase();
+    const name = body.name?.trim();
+    if (!code || !name) {
+      throw new BadRequestException('Debe indicar código y nombre de la sucursal.');
+    }
+    const repos = this.database.repositories;
+    if (!repos) {
+      return {
+        id: `branch-${code.toLowerCase()}`,
+        code,
+        name,
+        address: body.address?.trim() || null,
+        isMain: false,
+        isActive: true,
+      };
+    }
+    const company = await repos.companies.ensureDefault();
+    return repos.branches.create({
+      companyId: company.id,
+      code,
+      name,
+      address: body.address?.trim() || null,
+      isMain: false,
+      isActive: true,
+    });
+  }
+
+  @Get('members')
+  @UseGuards(RbacGuard)
+  @RequirePermission('users:manage')
+  @ApiOperation({ summary: 'Lista los usuarios y roles (memberships) de la empresa' })
+  async listMembers() {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return [];
+    }
+    const company = await repos.companies.ensureDefault();
+    return repos.memberships.listByCompanyWithUsers(company.id);
+  }
+
+  @Get('audit-logs')
+  @UseGuards(RbacGuard)
+  @RequirePermission('audit:read')
+  @ApiOperation({ summary: 'Consulta la bitácora de auditoría de la empresa' })
+  async listAuditLogs() {
+    const repos = this.database.repositories;
+    if (!repos) {
+      return [];
+    }
+    const company = await repos.companies.ensureDefault();
+    return repos.auditLogs.listByCompany(company.id, 100);
+  }
 }
