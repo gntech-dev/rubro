@@ -6,4 +6,5 @@ export * from './payroll.js';
 export * from './ecf-xml.js';
 export * from './dgii-client.js';
 export * from './dgii-reports.js';
+export * from './dgii-rnc-registry.js';
 export * from './payroll-exports.js';

@@ -19,9 +19,9 @@ export class CustomersController {
 
   @Get()
   @RequirePermission('customers:read')
-  @ApiOperation({ summary: 'Lista los clientes registrados' })
-  list(@Query('companyId') companyId?: string) {
-    return this.customersService.list(companyId);
+  @ApiOperation({ summary: 'Lista o filtra los clientes registrados por RNC/Cédula' })
+  list(@Query('companyId') companyId?: string, @Query('taxId') taxId?: string) {
+    return this.customersService.list(companyId, taxId);
   }
 
   @Get(':id')

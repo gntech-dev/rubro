@@ -127,6 +127,49 @@ export function ErpCoreWorkspace() {
     }
   };
 
+  const [rncLookupLoading, setRncLookupLoading] = useState(false);
+
+  const handleLookupRnc = async () => {
+    const clean = custTaxId.replace(/\D+/g, '');
+    if (clean.length !== 9 && clean.length !== 11) {
+      setErrorMsg('Ingresa un RNC de 9 dígitos o una Cédula de 11 dígitos para buscar en DGII.');
+      return;
+    }
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setRncLookupLoading(true);
+    try {
+      const found = await apiGet<{
+        taxId: string;
+        legalName: string;
+        commercialName?: string;
+        status: string;
+        paymentRegime?: string;
+      }>(`/v1/fiscal/rnc/${clean}`);
+      setCustName(found.legalName);
+      if (clean.length === 9) {
+        setCustClass('CREDITO_FISCAL');
+      }
+      if (found.status !== 'ACTIVO') {
+        setErrorMsg(
+          `⚠️ Atención: ${found.legalName} (${found.taxId}) figura con estado "${found.status}" en el padrón DGII.`,
+        );
+      } else {
+        setSuccessMsg(
+          `DGII: ${found.legalName} (${found.status}${found.paymentRegime ? ` · ${found.paymentRegime}` : ''}).`,
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No se encontró el RNC/Cédula en el padrón DGII sincronizado.',
+      );
+    } finally {
+      setRncLookupLoading(false);
+    }
+  };
+
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -318,12 +361,22 @@ export function ErpCoreWorkspace() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">RNC o Cédula</label>
-              <input
-                value={custTaxId}
-                onChange={(e) => setCustTaxId(e.target.value)}
-                placeholder="131000001 (obligatorio para B01/E31)"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-              />
+              <div className="mt-1 flex gap-1.5">
+                <input
+                  value={custTaxId}
+                  onChange={(e) => setCustTaxId(e.target.value)}
+                  placeholder="131000001 (B01/E31)"
+                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleLookupRnc()}
+                  disabled={rncLookupLoading}
+                  className="shrink-0 rounded-md border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  {rncLookupLoading ? '...' : 'Buscar DGII'}
+                </button>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">Clasificación fiscal</label>
