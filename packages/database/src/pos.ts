@@ -26,7 +26,7 @@ function scope(companyId: string, actor?: string) {
 
 function ticket(row: typeof receipts.$inferSelect) {
   const { requestKey, requestHash, itemsJson, paymentsJson, ...data } = row;
-  return { ...data, items: itemsJson, payments: paymentsJson };
+  return { ...data, items: itemsJson, payments: paymentsJson, returns: [] as Array<Record<string, unknown>>, returnedByLine: {} as Record<number, number> };
 }
 
 type CatalogCart = {
