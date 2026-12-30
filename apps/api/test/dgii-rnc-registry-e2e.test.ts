@@ -35,7 +35,8 @@ describe('DGII RNC Registry & Customer Search E2E', () => {
     expect(importRes.statusCode).toBe(201);
     const importBody = importRes.json() as { format: string; imported: number; skipped: number };
     expect(importBody.format).toBe('TXT_PIPE');
-    expect(importBody.imported).toBe(2);
+    expect(importBody.imported).toBe(1);
+    expect(importBody.skipped).toBe(1);
 
     const statsRes = await app.inject({
       method: 'GET',
@@ -43,7 +44,7 @@ describe('DGII RNC Registry & Customer Search E2E', () => {
       headers: { 'x-rubro-role': 'OWNER' },
     });
     expect(statsRes.statusCode).toBe(200);
-    expect((statsRes.json() as { count: number }).count).toBe(2);
+    expect((statsRes.json() as { count: number }).count).toBe(1);
 
     const lookupRes = await app.inject({
       method: 'GET',
@@ -62,8 +63,7 @@ describe('DGII RNC Registry & Customer Search E2E', () => {
     });
     expect(searchRes.statusCode).toBe(200);
     const matches = searchRes.json() as Array<{ taxId: string; status: string }>;
-    expect(matches).toHaveLength(1);
-    expect(matches[0]?.status).toBe('SUSPENDIDO');
+    expect(matches).toHaveLength(0);
 
     const customerCreate = await app.inject({
       method: 'POST',

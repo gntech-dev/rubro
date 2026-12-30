@@ -277,8 +277,8 @@ export function ErpCoreWorkspace() {
 
   return (
     <Card
-      title="Operación ERP Conectada (Clientes, Catálogo y Facturación)"
-      subtitle="Conectado en vivo a /v1/customers, /v1/items y /v1/sales/invoices con asignación real de NCF / e-CF y descarga de PDF."
+      title="Clientes, Catálogo y Facturación"
+      subtitle="Administra tus clientes, productos/servicios y emite facturas NCF o e-CF con descarga de PDF."
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
