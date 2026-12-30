@@ -69,7 +69,7 @@ const INVOICE_TYPES = [
 ] as const;
 
 export function ErpCoreWorkspace() {
-  const { companyId } = useAuthSession();
+  const { companyId, session } = useAuthSession();
   const [tab, setTab] = useState<WorkspaceTab>('customers');
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [items, setItems] = useState<ItemRecord[]>([]);
@@ -110,9 +110,9 @@ export function ErpCoreWorkspace() {
     setLoading(true);
     try {
       const [custData, itemData, invData] = await Promise.all([
-        apiGet<CustomerRecord[]>('/v1/customers?companyId=default-company'),
+        session?.role === 'WAREHOUSE' ? [] : apiGet<CustomerRecord[]>('/v1/customers?companyId=default-company'),
         apiGet<ItemRecord[]>('/v1/items?companyId=default-company'),
-        apiGet<InvoiceRecord[]>('/v1/sales/invoices?companyId=default-company'),
+        session?.branchId ? [] : apiGet<InvoiceRecord[]>('/v1/sales/invoices?companyId=default-company'),
       ]);
       setCustomers(custData);
       setItems(itemData);
@@ -123,7 +123,7 @@ export function ErpCoreWorkspace() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     void loadAll();

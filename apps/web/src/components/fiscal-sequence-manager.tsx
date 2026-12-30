@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { parseFiscalSequence } from '@rubro/locale-do';
 import { Badge, Card } from '@rubro/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -71,6 +73,7 @@ function formatNcf(documentType: string, seq: number): string {
 type FilterMode = 'ALL' | 'B' | 'E' | 'ALERT';
 
 export function FiscalSequenceManager() {
+  const canWrite = usePermission('fiscal:configure');
   const { companyId } = useAuthSession();
   const resolvedCompanyId = companyId || 'default-company';
 
@@ -316,7 +319,7 @@ export function FiscalSequenceManager() {
             </button>
             <button
               type="button"
-              onClick={() => setShowForm((v) => !v)}
+              hidden={!canWrite} onClick={() => setShowForm((v) => !v)}
               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
             >
               {showForm ? 'Cerrar formulario' : '+ Nuevo rango fiscal'}
@@ -568,7 +571,7 @@ export function FiscalSequenceManager() {
                       <td className="px-3 py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => void handleToggleActive(seq)}
+                          hidden={!canWrite} onClick={() => void handleToggleActive(seq)}
                           className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                         >
                           {seq.isActive ? 'Pausar' : 'Activar'}

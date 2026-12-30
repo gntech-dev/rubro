@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { Badge } from '@rubro/ui';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -39,6 +41,7 @@ export function CustomersPanel({
   onError: (msg: string | null) => void;
   onSuccess: (msg: string | null) => void;
 }) {
+  const canWrite = usePermission('customers:write');
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('ALL');
@@ -201,7 +204,7 @@ export function CustomersPanel({
 
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          hidden={!canWrite} onClick={() => setShowForm((v) => !v)}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
             showForm
               ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'

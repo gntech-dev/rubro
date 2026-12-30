@@ -1,5 +1,6 @@
 'use client';
 
+import { COMPANY_ROLES, hasPermission, type CompanyRole, type Permission } from '@rubro/core-domain';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -200,7 +201,7 @@ interface NavItem {
   label: string;
   icon: IconName;
   badge?: string;
-  roles?: readonly string[];
+  permission?: Permission;
 }
 
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
@@ -213,13 +214,14 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/pos',
+        permission: 'pos:operate',
         pathname: '/pos',
         label: 'Punto de venta',
         icon: 'pos',
-        roles: ['OWNER', 'ADMIN', 'CASHIER'],
       },
       {
         href: '/ventas?tab=invoices',
+        permission: 'sales:read',
         pathname: '/ventas',
         tab: 'invoices',
         label: 'Facturación',
@@ -227,6 +229,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/ventas?tab=customers',
+        permission: 'customers:read',
         pathname: '/ventas',
         tab: 'customers',
         defaultTab: true,
@@ -240,12 +243,14 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/productos',
+        permission: 'inventory:read',
         pathname: '/productos',
         label: 'Productos y servicios',
         icon: 'ops',
       },
       {
         href: '/operaciones?tab=inventory',
+        permission: 'inventory:read',
         pathname: '/operaciones',
         tab: 'inventory',
         defaultTab: true,
@@ -259,6 +264,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/backoffice?tab=suppliers',
+        permission: 'suppliers:read',
         pathname: '/backoffice',
         tab: 'suppliers',
         defaultTab: true,
@@ -267,6 +273,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/compras?tab=orders',
+        permission: 'purchasing:read',
         pathname: '/compras',
         tab: 'orders',
         defaultTab: true,
@@ -275,6 +282,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/compras?tab=bills',
+        permission: 'purchasing:read',
         pathname: '/compras',
         tab: 'bills',
         label: 'Facturas de proveedores',
@@ -287,6 +295,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/operaciones?tab=payments',
+        permission: 'payments:read',
         pathname: '/operaciones',
         tab: 'payments',
         label: 'Tesorería y pagos',
@@ -294,6 +303,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/backoffice?tab=accounting',
+        permission: 'accounting:read',
         pathname: '/backoffice',
         tab: 'accounting',
         label: 'Contabilidad',
@@ -301,6 +311,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/backoffice?tab=employees',
+        permission: 'hr:read',
         pathname: '/backoffice',
         tab: 'employees',
         label: 'Nómina y empleados',
@@ -313,6 +324,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/fiscal',
+        permission: 'fiscal:read',
         pathname: '/fiscal',
         label: 'Secuencias y padrón RNC',
         icon: 'fiscal',
@@ -320,6 +332,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/operaciones?tab=dgii',
+        permission: 'fiscal:read',
         pathname: '/operaciones',
         tab: 'dgii',
         label: 'Reportes 606–609',
@@ -332,6 +345,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       {
         href: '/configuracion?tab=company',
+        permission: 'company:manage',
         pathname: '/configuracion',
         tab: 'company',
         defaultTab: true,
@@ -340,6 +354,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/configuracion?tab=branches',
+        permission: 'company:manage',
         pathname: '/configuracion',
         tab: 'branches',
         label: 'Sucursales',
@@ -347,6 +362,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/configuracion?tab=members',
+        permission: 'users:manage',
         pathname: '/configuracion',
         tab: 'members',
         label: 'Usuarios y permisos',
@@ -354,6 +370,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/configuracion?tab=certificates',
+        permission: 'fiscal:configure',
         pathname: '/configuracion',
         tab: 'certificates',
         label: 'Certificado digital e-CF',
@@ -361,6 +378,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         href: '/auditoria',
+        permission: 'audit:read',
         pathname: '/auditoria',
         label: 'Auditoría',
         icon: 'shield',
@@ -414,27 +432,62 @@ function isNavItemActive(item: NavItem, pathname: string, currentTab: string | n
   return Boolean(item.defaultTab);
 }
 
+function useVisibleMenu() {
+  const { session } = useAuthSession();
+  const role = session?.role as CompanyRole;
+  return NAV_GROUPS.map(group => ({
+    ...group,
+    items: group.items.filter(item => {
+      if (!item.permission) return true;
+      if (session?.branchId && !['/pos', '/productos', '/operaciones?tab=inventory', '/ventas?tab=customers'].includes(item.href)) return false;
+      return COMPANY_ROLES.includes(role) && hasPermission(role, item.permission);
+    }),
+  })).filter(group => group.items.length);
+}
+
+function AuthorizedPage({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const tab = useSearchParams().get('tab');
+  const groups = useVisibleMenu();
+  const { session } = useAuthSession();
+  if (path === '/' && !['OWNER', 'ADMIN'].includes(session?.role ?? '')) {
+    return <section>
+      <h1 className="text-xl font-bold">Hola, {session?.user.name}</h1>
+      <p className="my-3 text-sm text-slate-600">Accesos disponibles para tu rol{session?.branchId ? ' y sucursal' : ''}</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {groups.flatMap(group => group.items.filter(item => item.href !== '/').map(item =>
+          <Link key={item.href} href={item.href} className="rounded-xl border bg-white p-4 hover:border-emerald-500">
+            <span className="block text-xs text-slate-500">{group.title}</span>
+            <strong className="text-sm">{item.label}</strong>
+          </Link>))}
+      </div>
+    </section>;
+  }
+  if (!groups.some(group => group.items.some(item => isNavItemActive(item, path, tab)))) {
+    return <p role="alert">Tu rol o sucursal no tiene acceso a esta pantalla. <Link className="underline" href="/">Volver al resumen</Link></p>;
+  }
+  return children;
+}
+
 function SidebarNav({
-  role,
   onNavigate,
 }: {
-  role?: string;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentTab = searchParams.get('tab');
+  const groups = useVisibleMenu();
 
   return (
     <nav aria-label="Menú principal" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.title}>
           <div className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             {group.title}
           </div>
           <ul className="space-y-0.5">
             {group.items.map((item) => {
-              if (item.roles && !item.roles.includes(role ?? '')) return null;
               const active = isNavItemActive(item, pathname, currentTab);
               return (
                 <li key={item.href}>
@@ -543,7 +596,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const renderNav = (onNavigate?: () => void) => (
     <Suspense fallback={<nav className="flex-1" />}>
-      <SidebarNav role={session?.role} onNavigate={onNavigate} />
+      <SidebarNav onNavigate={onNavigate} />
     </Suspense>
   );
 
@@ -680,7 +733,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+          <Suspense fallback={null}><AuthorizedPage>{children}</AuthorizedPage></Suspense>
         </main>
       </div>
     </div>

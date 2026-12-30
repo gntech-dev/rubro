@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Body,
   Controller,
   Get,
@@ -33,18 +34,39 @@ export class IdentityController {
   ) {}
 
   @Post('auth/register')
-  @ApiOperation({ summary: 'Registra un nuevo usuario administrador con contraseña cifrada (scrypt)' })
-  register(
-    @Body()
-    body: {
-      name?: string;
-      email?: string;
-      password?: string;
-      companyName?: string;
-      taxId?: string;
-    },
-  ) {
+  @ApiOperation({ summary: 'Crea el primer propietario de la instalación' })
+  register(@Body() body: { name?: string; email?: string; password?: string }) {
     return this.authService.register(body);
+  }
+
+  @Post('members')
+  @UseGuards(RbacGuard)
+  @RequirePermission('users:manage')
+  @ApiOperation({ summary: 'Agrega un usuario sin iniciar una sesión a su nombre' })
+  async createMember(@Body() body: {
+    name?: string; email?: string; password?: string; role?: CompanyRole; branchId?: string;
+  }) {
+    const actor = this.database.scope.getStore();
+    if (!actor || actor.branchId) throw new ForbiddenException();
+    const role = body?.role;
+    if (!role || !COMPANY_ROLES.includes(role) || role === 'OWNER') throw new BadRequestException('Rol inválido.');
+    const branchId = body.branchId;
+    if (branchId !== undefined) {
+      const branches = await this.database.repositories?.branches.listByCompany(actor.companyId);
+      if (!branches?.some(branch => branch.isActive && branch.id === branchId) ||
+          !['CASHIER', 'WAREHOUSE'].includes(role)) throw new BadRequestException('Sucursal o rol inválido.');
+    }
+    const created = await this.authService.register(body, { companyId: actor.companyId, role, branchId, noSession: true });
+    return { user: created.user, role, branchId };
+  }
+
+  @Get('pos-settings')
+  @UseGuards(RbacGuard)
+  @RequirePermission('pos:operate')
+  @ApiOperation({ summary: 'Consulta la modalidad fiscal de caja' })
+  async posSettings() {
+    const company = await this.getCompany();
+    return { electronicInvoicingEnabled: company.electronicInvoicingEnabled };
   }
 
   @Post('auth/login')
@@ -145,7 +167,7 @@ export class IdentityController {
         timezone: 'America/Santo_Domingo',
       };
     }
-    return repos.companies.ensureDefault();
+    return this.database.currentCompany();
   }
 
   @Post('company')
@@ -206,7 +228,7 @@ export class IdentityController {
         timezone: 'America/Santo_Domingo',
       };
     }
-    const current = await repos.companies.ensureDefault();
+    const current = await this.database.currentCompany();
     const updated = await repos.companies.update(current.id, {
       ...(typeof body.electronicInvoicingEnabled === 'boolean'
         ? { electronicInvoicingEnabled: body.electronicInvoicingEnabled }
@@ -243,7 +265,7 @@ export class IdentityController {
         },
       ];
     }
-    const company = await repos.companies.ensureDefault();
+    const company = await this.database.currentCompany();
     await repos.branches.ensureDefault(company.id);
     return repos.branches.listByCompany(company.id);
   }
@@ -269,7 +291,7 @@ export class IdentityController {
         isActive: true,
       };
     }
-    const company = await repos.companies.ensureDefault();
+    const company = await this.database.currentCompany();
     return repos.branches.create({
       companyId: company.id,
       code,
@@ -289,7 +311,7 @@ export class IdentityController {
     if (!repos) {
       return [];
     }
-    const company = await repos.companies.ensureDefault();
+    const company = await this.database.currentCompany();
     return repos.memberships.listByCompanyWithUsers(company.id);
   }
 
@@ -302,7 +324,7 @@ export class IdentityController {
     if (!repos) {
       return [];
     }
-    const company = await repos.companies.ensureDefault();
+    const company = await this.database.currentCompany();
     return repos.auditLogs.listByCompany(company.id, 100);
   }
 }

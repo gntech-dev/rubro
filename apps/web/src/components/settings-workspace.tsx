@@ -44,6 +44,7 @@ interface MemberView {
   id: string;
   userId: string;
   userName: string;
+  branchId?: string | null;
   userEmail: string;
   role: string;
   isActive: boolean;
@@ -54,6 +55,7 @@ export function SettingsWorkspace() {
   const [tab, setTab] = useState<SettingsTab>('company');
   const [company, setCompany] = useState<CompanyView | null>(null);
   const [branches, setBranches] = useState<BranchView[]>([]);
+  const [newRole, setNewRole] = useState('CASHIER');
   const [members, setMembers] = useState<MemberView[]>([]);
 
   const [legalName, setLegalName] = useState('');
@@ -130,6 +132,29 @@ export function SettingsWorkspace() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const createMember = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = new FormData(form);
+    setSaving(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await apiPost('/v1/identity/members', {
+        name: input.get('name'), email: input.get('email'), password: input.get('password'),
+        role: newRole, branchId: input.get('branch') === 'all' ? undefined : input.get('branch') || undefined,
+      });
+      form.reset();
+      setNewRole('CASHIER');
+      setSuccessMsg('Usuario creado. Ya puede iniciar sesión con su correo.');
+      await loadAll();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'No se pudo crear el usuario.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleValidateRnc = async () => {
     const clean = taxId.replace(/\D+/g, '');
@@ -490,10 +515,41 @@ export function SettingsWorkspace() {
 
       {tab === 'members' && (
         <div className="space-y-3 text-xs">
-          <p className="text-slate-600">
-            Usuarios con acceso activo a esta empresa. Nuevos usuarios pueden registrarse desde la
-            pantalla de inicio de sesión.
-          </p>
+          <details className="rounded-lg border border-slate-200 p-4">
+            <summary className="cursor-pointer font-semibold text-emerald-800">Agregar usuario</summary>
+            <form onSubmit={createMember} className="mt-4 grid gap-3 sm:grid-cols-2 [&_input]:mt-1 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2 [&_select]:mt-1 [&_select]:w-full [&_select]:rounded [&_select]:border [&_select]:p-2">
+              <label>Nombre completo<input name="name" autoComplete="off" required minLength={2} /></label>
+              <label>Correo de acceso<input type="email" name="email" autoComplete="off" required /></label>
+              <label>Contraseña inicial<input type="password" name="password" autoComplete="new-password" required minLength={8} /></label>
+              <label>Rol del usuario
+                <select value={newRole} onChange={e => setNewRole(e.target.value)}>
+                  <option value="CASHIER">Caja</option>
+                  <option value="WAREHOUSE">Almacén</option>
+                  <option value="SALES">Ventas</option>
+                  <option value="ACCOUNTANT">Contabilidad</option>
+                  <option value="HR">Recursos humanos</option>
+                  <option value="ADMIN">Administración completa</option>
+                </select>
+              </label>
+              {['CASHIER', 'WAREHOUSE'].includes(newRole) && (
+                <label>Sucursal asignada
+                  <select required name="branch" defaultValue="">
+                    <option disabled value="">Elige el alcance</option>
+                    {branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    <option value="all">Toda la empresa</option>
+                  </select>
+                </label>
+              )}
+              <p className="self-center text-slate-600">
+                {['CASHIER', 'WAREHOUSE'].includes(newRole)
+                  ? 'Una sucursal limita los almacenes disponibles y excluye reportes globales. El catálogo sigue siendo común.'
+                  : 'Este rol aplica a toda la empresa.'}
+              </p>
+              <button disabled={saving} className="rounded-lg bg-emerald-700 p-2.5 font-semibold text-white disabled:opacity-50">
+                {saving ? 'Guardando…' : 'Crear usuario'}
+              </button>
+            </form>
+          </details>
           <div className="overflow-x-auto rounded border border-slate-200">
             <table className="w-full text-left">
               <thead className="bg-slate-50 text-slate-600">
@@ -518,6 +574,9 @@ export function SettingsWorkspace() {
                       <td className="px-3 py-2 text-slate-600">{m.userEmail}</td>
                       <td className="px-3 py-2">
                         <Badge tone="info">{m.role}</Badge>
+                        <div className="mt-1 text-slate-600">{m.branchId
+                          ? branches.find(b => b.id === m.branchId)?.name ?? 'Sucursal asignada'
+                          : 'Toda la empresa'}</div>
                       </td>
                       <td className="px-3 py-2">
                         <Badge tone={m.isActive ? 'success' : 'warning'}>

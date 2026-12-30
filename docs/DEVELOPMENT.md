@@ -56,6 +56,8 @@ Usa una base nueva y desechable en cada ejecución. El siguiente bloque Bash usa
 
 Comprueba que ambas pruebas se ejecutaron y que ninguna fue omitida. Para cambios de esquema, revisa el SQL, el snapshot y el registro de Drizzle. Prueba también la actualización desde la versión anterior con una copia desechable. Documenta respaldo y recuperación antes de desplegar.
 
+Con una base desechable migrada y ambas variables de prueba activas, ejecuta también `RUBRO_TEST_POSTGRES=true RUBRO_ENFORCE_AUTH=true pnpm --filter @rubro/api exec vitest run test/scope-postgres.test.ts`. No reutilices esa base en la prueba web del primer propietario.
+
 ## Probar la interfaz
 
 Para verificar el menú completo consulta [QA-03 y sus requisitos](UI-AUDIT.md).

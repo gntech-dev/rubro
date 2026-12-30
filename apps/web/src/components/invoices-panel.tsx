@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermission } from './auth-gate';
+
 import { InvoiceDownload } from './invoice-download';
 
 import { Badge } from '@rubro/ui';
@@ -130,6 +132,8 @@ export function InvoicesPanel({
   onError: (msg: string | null) => void;
   onSuccess: (msg: string | null) => void;
 }) {
+  const canEmit = usePermission('fiscal:emit');
+  const canWrite = usePermission('sales:write');
   const [showComposer, setShowComposer] = useState(false);
   const [docType, setDocType] = useState('B02');
   const [customerId, setCustomerId] = useState('');
@@ -368,7 +372,7 @@ export function InvoicesPanel({
 
         <button
           type="button"
-          onClick={() => setShowComposer((v) => !v)}
+          hidden={!canWrite} onClick={() => setShowComposer((v) => !v)}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition ${
             showComposer
               ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
@@ -663,7 +667,7 @@ export function InvoicesPanel({
                         <button
                           type="button"
                           disabled={transmittingId === inv.id}
-                          onClick={() => void handleTransmit(inv)}
+                          hidden={!canEmit} onClick={() => void handleTransmit(inv)}
                           className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50"
                         >
                           {transmittingId === inv.id ? 'Enviando…' : 'Enviar DGII'}
@@ -672,7 +676,7 @@ export function InvoicesPanel({
                       {!isCreditNote && inv.status !== 'VOIDED' && (
                         <button
                           type="button"
-                          onClick={() => void handleCreditNote(inv)}
+                          hidden={!canWrite} onClick={() => void handleCreditNote(inv)}
                           className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
                         >
                           Nota Crédito

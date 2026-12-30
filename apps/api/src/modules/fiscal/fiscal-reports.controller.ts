@@ -27,12 +27,14 @@ export class FiscalReportsController {
     return this.fiscalReports.listSpecialEcf(companyId);
   }
 
+  @RequirePermission('fiscal:emit')
   @Post('voids')
   @ApiOperation({ summary: 'Registra un comprobante fiscal anulado para el Formato 608' })
   recordVoid(@Body() body: unknown) {
     return this.fiscalReports.recordVoid(body);
   }
 
+  @RequirePermission('fiscal:emit')
   @Post('foreign-payments')
   @ApiOperation({ summary: 'Registra un pago al exterior (retención 27% ISR Art. 305) para 609' })
   recordForeignPayment(@Body() body: unknown) {

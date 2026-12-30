@@ -215,8 +215,7 @@ export default function PointOfSale() {
       apiGet<FiscalSequence[]>('/v1/fiscal/sequences' + suffix)
         .then(data => ({ ok: true as const, data }))
         .catch(e => { if (e instanceof ApiRequestError && e.status === 403) return { ok: false as const, data: [] }; throw e; }),
-      apiGet<{ electronicInvoicingEnabled?: boolean }>('/v1/identity/company')
-        .catch(() => null),
+      apiGet<{ electronicInvoicingEnabled?: boolean }>('/v1/identity/pos-settings'),
     ]);
     setItems(products.filter(i => i.isActive));
     const activeWh = locations.filter(w => w.isActive);

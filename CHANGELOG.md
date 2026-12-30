@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- OPS-01 vincula el acceso a una membresía activa, separa permisos de lectura y escritura y adapta el menú. Tras el primer propietario, las altas se realizan en Usuarios y permisos. Actualizar web y API juntas. No requiere migración.
+
 - Tesorería conserva la numeración PAG por empresa tras reiniciar la API y actualiza el saldo en la misma transacción para evitar pérdidas con movimientos simultáneos. Sin migración.
 
 - QA-03 corrige el menú móvil, los PDF autenticados, el cierre de sesión, los períodos DGII, el catálogo contable, los anticipos y los formularios de inventario, nómina y proveedores. [Pruebas por página](docs/UI-AUDIT.md). Sin migración.

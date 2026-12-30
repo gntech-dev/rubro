@@ -12,6 +12,6 @@ Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresp
 | Facturación | La serie E del POS reserva el número y registra una factura pendiente sin firmar ni enviar. El ticket interno sigue disponible. Tarjeta y transferencia registran pagos confirmados externamente. | POS-07. Separar pruebas de caja de emisión fiscal y de procesamiento bancario. |
 | Calidad | El [script web](../apps/web/package.json) delega la comprobación en compilación y tipos. Las pruebas de navegador del PR #41 fueron manuales. | QA-01. Las impresoras físicas siguen pendientes en POS-08. |
 | Cálculos | [La interfaz](../apps/web/src/app/pos/page.tsx) y [el servidor](../apps/api/src/modules/accounting/accounting.service.ts) calculan importes por separado. Falta comprobar todos los casos de redondeo. | QA-02. Comparar importes exactos antes de ampliar descuentos. |
-| Organización | La evidencia del turno comprueba separación entre cajeros. Falta demostrar aislamiento completo entre empresas y sucursales. | OPS-01 antes de producción. |
+| Organización | [OPS-01](adr/006-alcance-sesion.md) cubre empresa, almacenes por sucursal y turno por cajero. Se requiere una sola membresía activa. El código de caja es único por empresa para turnos abiertos. | OPS-03 para selector y terminales físicos. |
 
 No adjuntes datos de clientes ni detalles de seguridad sensibles en este documento público. Sigue [CONTRIBUTING](../CONTRIBUTING.md).

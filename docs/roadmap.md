@@ -128,5 +128,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] QA-03 · [Auditoría del menú web](UI-AUDIT.md) en dos tamaños.
 - [ ] QA-04 · Ampliar la verificación a dispositivos físicos y flujos externos.
 
+- [x] OPS-01 · [Permisos, empresas, sucursales y turnos](adr/006-alcance-sesion.md).
+- [ ] OPS-03 · Terminales por sucursal y selección de membresía.
 - [x] OPS-02 · Actualizar una instalación Compose con respaldo y verificación de migraciones.
 - [x] RNC-01 · Finalización del padrón ZIP y reintento tras el último lote.

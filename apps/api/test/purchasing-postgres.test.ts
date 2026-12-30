@@ -1,8 +1,10 @@
+import { DatabaseService } from '../src/modules/database/database.service';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { expect, it } from 'vitest';
+import { AuthService } from '../src/modules/identity/auth.service';
 import { AppModule } from '../src/app.module';
 
 async function start() {
@@ -29,9 +31,9 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('persists orders, receipts,
     return res.json();
   }
   try {
-    const session = await request('identity/auth/register', {
+    const session = await app.get(AuthService).register({
       name: 'Rubro QA', email: 'qa@example.invalid', password: randomUUID(),
-    });
+    }, { companyId: await app.get(DatabaseService).resolveCompanyId(), role: 'ADMIN' });
     token = session.token;
     const companyId = 'default-company';
     const warehouse = await request('inventory/warehouses', { companyId, code: 'ALM-01', name: 'Prueba' });

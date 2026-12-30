@@ -4,6 +4,10 @@ Esta guía cubre de extremo a extremo el despliegue, aseguramiento, operación, 
 
 ---
 
+## Verificación de acceso tras OPS-01
+
+Actualiza API y web juntas. Antes de actualizar revisa que el propietario tenga una sola membresía activa. Conserva los roles existentes y revisa las cuentas administrativas. Prueba el acceso del propietario y de un usuario restringido tras el despliegue. Si hay que revertir, restaura ambas imágenes correspondientes al mismo esquema y limita el acceso mientras se resuelve la incidencia. OPS-01 no requiere migración.
+
 ## 1. Requisitos de Hardware Recomendados
 
 | Perfil de Empresa | Usuarios Concurrentes | vCPU | RAM | Almacenamiento SSD |
@@ -298,7 +302,7 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 ## 7. Solución de Problemas Frecuentes (*Troubleshooting*)
 
 - **`/health` devuelve `connected: false`:** verifica que el servicio `postgres` esté en estado `healthy` y que `POSTGRES_PASSWORD` coincida con `DATABASE_URL`.
-- **Error `401 Unauthorized` en endpoints protegidos:** confirma que `RUBRO_ENFORCE_AUTH=true` esté enviando el encabezado `x-rubro-role` válido (o sesión autenticada Better Auth).
+- **Error 401** · Comprueba la sesión, una única membresía activa, la empresa y la sucursal. Mantén `RUBRO_ENFORCE_AUTH=true` en producción.
 - **No se descifra un certificado `.p12`:** confirma que `CERT_ENCRYPTION_KEY` no haya cambiado desde que se cargó el certificado.
 - **Error al emitir facturas:** verifica en `GET /v1/fiscal/sequences` que exista un rango activo, no vencido y con comprobantes disponibles (`remainingCount > 0`) para el tipo solicitado (`B01`, `B02`, `E31`, `E32`, etc.).
 

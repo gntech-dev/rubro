@@ -54,6 +54,7 @@ export interface AuthSessionView {
   };
   companyId: string;
   role: string;
+  branchId?: string;
 }
 
 interface ApiErrorPayload {

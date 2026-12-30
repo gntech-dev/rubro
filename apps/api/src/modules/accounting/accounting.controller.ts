@@ -16,12 +16,14 @@ export class AccountingController {
     private readonly accounting: AccountingService,
   ) {}
 
+  @RequirePermission('accounting:write')
   @Post('accounts/seed')
   @ApiOperation({ summary: 'Inicializa el catálogo de cuentas estándar PyME RD' })
   seedAccounts(@Body() body: { companyId: string }) {
     return this.accounting.seedStandardAccounts(body?.companyId);
   }
 
+  @RequirePermission('accounting:write')
   @Post('accounts')
   @ApiOperation({ summary: 'Crea una cuenta contable personalizada' })
   createAccount(@Body() body: unknown) {
@@ -34,6 +36,7 @@ export class AccountingController {
     return this.accounting.listAccounts(companyId);
   }
 
+  @RequirePermission('accounting:write')
   @Post('journal-entries')
   @ApiOperation({ summary: 'Registra un asiento manual validando partida doble' })
   postJournalEntry(@Body() body: unknown) {
@@ -46,24 +49,28 @@ export class AccountingController {
     return this.accounting.listJournalEntries(companyId);
   }
 
+  @RequirePermission('accounting:write')
   @Post('auto-post/sale')
   @ApiOperation({ summary: 'Genera asiento automático de venta (e-CF / contado / crédito)' })
   autoPostSale(@Body() body: unknown) {
     return this.accounting.autoPostSale(body);
   }
 
+  @RequirePermission('accounting:write')
   @Post('auto-post/purchase')
   @ApiOperation({ summary: 'Genera asiento automático de compra con retenciones ITBIS/ISR' })
   autoPostPurchase(@Body() body: unknown) {
     return this.accounting.autoPostPurchase(body);
   }
 
+  @RequirePermission('accounting:write')
   @Post('auto-post/payment')
   @ApiOperation({ summary: 'Genera asiento automático de cobro o pago' })
   autoPostPayment(@Body() body: unknown) {
     return this.accounting.autoPostPayment(body);
   }
 
+  @RequirePermission('accounting:write')
   @Post('auto-post/payroll')
   @ApiOperation({ summary: 'Genera asiento automático de nómina (TSS, INFOTEP e ISR)' })
   autoPostPayroll(@Body() body: unknown) {

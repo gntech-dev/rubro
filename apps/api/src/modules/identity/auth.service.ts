@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypt
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -19,6 +20,7 @@ export interface AuthSessionView {
   };
   companyId: string;
   role: CompanyRole;
+  branchId?: string;
 }
 
 interface MemoryUserRecord {
@@ -72,7 +74,7 @@ export class AuthService {
     password?: string;
     companyName?: string;
     taxId?: string;
-  }): Promise<AuthSessionView> {
+  }, invitation?: { companyId: string; role: CompanyRole; branchId?: string; noSession?: boolean }): Promise<AuthSessionView> {
     const name = body?.name?.trim();
     const email = body?.email?.trim().toLowerCase();
     const password = body?.password ?? '';
@@ -96,13 +98,14 @@ export class AuthService {
         throw new ConflictException(`Ya existe una cuenta registrada con el correo ${email}.`);
       }
 
-      const companyId = await this.database.resolveCompanyId();
+      const companyId = invitation?.companyId ?? await this.database.resolveCompanyId();
       const userId = randomUUID();
       const accountId = randomUUID();
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-      await repos.auth.createUserWithSession({
+      const assignedRole = await repos.auth.createUserWithSession({
+        companyId, invitedRole: invitation?.role, branchId: invitation?.branchId,
         user: {
           id: userId,
           name,
@@ -116,7 +119,7 @@ export class AuthService {
           userId,
           password: passwordHash,
         },
-        session: {
+        session: invitation?.noSession ? undefined : {
           id: randomUUID(),
           token,
           userId,
@@ -124,14 +127,7 @@ export class AuthService {
         },
       });
 
-      const existingMembers = await repos.memberships.listByCompany(companyId);
-      const assignedRole: CompanyRole = existingMembers.length === 0 ? 'OWNER' : 'ADMIN';
-      await repos.memberships.create({
-        companyId,
-        userId,
-        role: assignedRole,
-        isActive: true,
-      });
+      if (!assignedRole) throw new ForbiddenException('Solicita acceso al administrador de la empresa.');
 
       return {
         token,
@@ -139,6 +135,7 @@ export class AuthService {
         user: { id: userId, name, email },
         companyId,
         role: assignedRole,
+        branchId: invitation?.branchId,
       };
     }
 
@@ -147,7 +144,8 @@ export class AuthService {
     }
 
     const userId = randomUUID();
-    const assignedRole: CompanyRole = this.memoryUsers.size === 0 ? 'OWNER' : 'ADMIN';
+    if (this.memoryUsers.size && !invitation) throw new ForbiddenException('Solicita acceso al administrador.');
+    const assignedRole: CompanyRole = invitation?.role ?? 'OWNER';
     const user: MemoryUserRecord = {
       id: userId,
       name,
@@ -192,9 +190,9 @@ export class AuthService {
         throw new UnauthorizedException('Credenciales inválidas.');
       }
 
-      const companyId = await this.database.resolveCompanyId();
-      const membership = await repos.memberships.findByCompanyAndUser(companyId, user.id);
-      const role: CompanyRole = (membership?.role as CompanyRole) ?? 'ADMIN';
+      const membership = await repos.memberships.activeForUser(user.id);
+      if (!membership) throw new UnauthorizedException('Se requiere una membresía activa y única.');
+      const { companyId, role } = membership;
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
@@ -210,6 +208,7 @@ export class AuthService {
         expiresAt: expiresAt.toISOString(),
         user: { id: user.id, name: user.name, email: user.email },
         companyId,
+        branchId: membership.branchId ?? undefined,
         role,
       };
     }
@@ -247,14 +246,15 @@ export class AuthService {
       const user = await repos.auth.findUserById(session.userId);
       if (!user) return null;
 
-      const companyId = await this.database.resolveCompanyId();
-      const membership = await repos.memberships.findByCompanyAndUser(companyId, user.id);
-      const role: CompanyRole = (membership?.role as CompanyRole) ?? 'ADMIN';
+      const membership = await repos.memberships.activeForUser(user.id);
+      if (!membership) return null;
+      const { companyId, role } = membership;
       return {
         token: session.token,
         expiresAt: session.expiresAt.toISOString(),
         user: { id: user.id, name: user.name, email: user.email },
         companyId,
+        branchId: membership.branchId ?? undefined,
         role,
       };
     }

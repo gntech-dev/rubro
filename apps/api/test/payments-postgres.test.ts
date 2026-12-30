@@ -1,8 +1,10 @@
+import { DatabaseService } from '../src/modules/database/database.service';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { expect, it } from 'vitest';
+import { AuthService } from '../src/modules/identity/auth.service';
 import { AppModule } from '../src/app.module';
 
 async function start() {
@@ -29,9 +31,9 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('keeps unique payment numbe
     return res.json();
   }
   try {
-    token = (await request('identity/auth/register', {
+    token = (await app.get(AuthService).register({
       name: 'Tesorería QA', email: randomUUID() + '@example.invalid', password: randomUUID(),
-    })).token;
+    }, { companyId: await app.get(DatabaseService).resolveCompanyId(), role: 'ADMIN' })).token;
     const account = await request('payments/accounts', {
       companyId, code: randomUUID().slice(0, 12), name: 'Banco QA', accountType: 'BANK',
     });

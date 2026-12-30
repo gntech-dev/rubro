@@ -1,5 +1,6 @@
 'use client';
 
+import { COMPANY_ROLES, hasPermission, type CompanyRole, type Permission } from '@rubro/core-domain';
 import {
   createContext,
   useCallback,
@@ -34,6 +35,13 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function useAuthSession() {
   return useContext(AuthContext);
+}
+
+export function usePermission(permission: Permission) {
+  const { session } = useAuthSession();
+  const role = session?.role as CompanyRole;
+  if (session?.branchId && !['inventory:write', 'pos:operate'].includes(permission)) return false;
+  return COMPANY_ROLES.includes(role) && hasPermission(role, permission);
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -151,7 +159,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Crear cuenta
+              Primer acceso
             </button>
           </div>
 
@@ -206,14 +214,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
               {submitting
                 ? 'Validando...'
                 : mode === 'register'
-                  ? 'Registrar y entrar'
+                  ? 'Registrar propietario'
                   : 'Entrar al ERP'}
             </button>
           </form>
 
           {mode === 'register' && (
             <p className="mt-4 text-[11px] text-slate-500">
-              El primer usuario registrado recibe automáticamente el rol{' '}
+              Registro exclusivo para el primer usuario. Si tu empresa ya está configurada, solicita acceso al administrador. El primer usuario recibe el rol{' '}
               <strong className="text-slate-700">OWNER</strong> (propietario) de la empresa.
             </p>
           )}

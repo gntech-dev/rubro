@@ -4,6 +4,12 @@ Esta guía explica paso a paso cómo operar los módulos de **Rubro ERP** en el 
 
 ---
 
+## Accesos y sucursales
+
+Usa Primer acceso solo para registrar al primer propietario. Después, desde **Configuración → Usuarios y permisos → Agregar usuario**, indica nombre, correo, contraseña inicial y rol. Para Caja y Almacén selecciona una sucursal o Toda la empresa. El alta conserva la sesión administrativa. Comunica las credenciales por un canal privado.
+
+Un usuario limitado a una sucursal consulta los almacenes y existencias de esa sucursal. Los productos y clientes son comunes a la empresa según su rol. Las cajas abiertas usan códigos distintos dentro de la empresa. Los usuarios existentes mantienen sus permisos. Revisa sus roles antes de incorporar personal.
+
 ## 1. Configuración Inicial y Rangos Fiscales (Período de Gracia DGII)
 
 Mientras transcurre el período de gracia extendido de la DGII para la implementación obligatoria de **`e-CF`**, Rubro te permite operar en modo **híbrido o tradicional serie `B`**, y migrar progresivamente a **`e-CF` serie `E`** cuando tu empresa esté certificada.

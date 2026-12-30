@@ -1,4 +1,5 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { ForbiddenException, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import {
   createDbClient,
   createRubroRepositories,
@@ -10,6 +11,14 @@ import {
 export class DatabaseService implements OnModuleDestroy {
   private readonly client: ReturnType<typeof createDbClient> | null;
   private readonly repos: RubroRepositories | null;
+  readonly scope = new AsyncLocalStorage<{ companyId: string; branchId?: string }>();
+
+  async currentCompany() {
+    const company = await this.repos?.companies.findById(await this.resolveCompanyId());
+    if (!company?.isActive) throw new ForbiddenException();
+    return company;
+  }
+
   private defaultCompanyUuid: string | null = null;
 
   constructor() {
@@ -41,6 +50,11 @@ export class DatabaseService implements OnModuleDestroy {
    */
   async resolveCompanyId(companyId?: string): Promise<string> {
     const trimmed = companyId?.trim();
+    const scope = this.scope.getStore();
+    if (scope) {
+      if (trimmed && trimmed !== 'default-company' && trimmed !== scope.companyId) throw new ForbiddenException();
+      return scope.companyId;
+    }
     const isUuid =
       trimmed !== undefined &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);

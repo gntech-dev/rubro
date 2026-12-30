@@ -14,6 +14,7 @@ export class PaymentsController {
     private readonly payments: PaymentsService,
   ) {}
 
+  @RequirePermission('payments:write')
   @Post('accounts')
   @ApiOperation({ summary: 'Crea una cuenta bancaria o caja chica' })
   createAccount(@Body() body: unknown) {
@@ -26,6 +27,7 @@ export class PaymentsController {
     return this.payments.listAccounts(companyId);
   }
 
+  @RequirePermission('payments:write')
   @Post()
   @ApiOperation({
     summary: 'Registra un cobro o pago (abonos parciales, anticipos, DOP/USD y diferencial cambiario)',
@@ -52,12 +54,14 @@ export class PaymentsController {
     return this.payments.getPayablesAging(companyId, asOf);
   }
 
+  @RequirePermission('payments:write')
   @Post('reconciliation/import')
   @ApiOperation({ summary: 'Importa extracto CSV/OFX y concilia automáticamente contra tesorería' })
   importStatement(@Body() body: unknown) {
     return this.payments.importAndReconcileStatement(body);
   }
 
+  @RequirePermission('payments:write')
   @Post('gateways/intent')
   @ApiOperation({ summary: 'Crea intención de pago con pasarela local (Azul o CardNET)' })
   createGatewayIntent(@Body() body: unknown) {

@@ -14,6 +14,7 @@ export class HrPayrollController {
     private readonly hrPayroll: HrPayrollService,
   ) {}
 
+  @RequirePermission('hr:write')
   @Post('employees')
   @ApiOperation({ summary: 'Registra un empleado con validación de Cédula (JCE) y evento DGT-4' })
   createEmployee(@Body() body: unknown) {
@@ -26,18 +27,21 @@ export class HrPayrollController {
     return this.hrPayroll.listEmployees(companyId);
   }
 
+  @RequirePermission('hr:write')
   @Patch('employees/:id')
   @ApiOperation({ summary: 'Actualiza datos/salario/salida del empleado y registra evento DGT-4' })
   updateEmployee(@Param('id') id: string, @Body() body: unknown) {
     return this.hrPayroll.updateEmployee(id, body);
   }
 
+  @RequirePermission('hr:write')
   @Post('novelties')
   @ApiOperation({ summary: 'Registra una novedad de nómina (horas extras, bono, préstamo, etc.)' })
   addNovelty(@Body() body: unknown) {
     return this.hrPayroll.addNovelty(body);
   }
 
+  @RequirePermission('payroll:run')
   @Post('payroll-runs')
   @ApiOperation({ summary: 'Ejecuta corrida de nómina quincenal o mensual con TSS, INFOTEP e ISR' })
   runPayroll(@Body() body: unknown) {
