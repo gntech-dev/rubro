@@ -4,6 +4,7 @@ import { Badge, Card } from '@rubro/ui';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '../lib/api';
 import { useAuthSession } from './auth-gate';
+import { CustomersPanel } from './customers-panel';
 import { InvoicesPanel } from './invoices-panel';
 import { QueryTabSync } from './query-tab-sync';
 
@@ -367,116 +368,13 @@ export function ErpCoreWorkspace() {
       ) : null}
 
       {tab === 'customers' ? (
-        <div className="space-y-4">
-          <form
-            onSubmit={(e) => void handleCreateCustomer(e)}
-            className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Nombre o razón social *</label>
-              <input
-                required
-                value={custName}
-                onChange={(e) => setCustName(e.target.value)}
-                placeholder="Colmado La Esperanza SRL"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">RNC o Cédula</label>
-              <div className="mt-1 flex gap-1.5">
-                <input
-                  value={custTaxId}
-                  onChange={(e) => setCustTaxId(e.target.value)}
-                  placeholder="131000001 (B01/E31)"
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleLookupRnc()}
-                  disabled={rncLookupLoading}
-                  className="shrink-0 rounded-md border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-                >
-                  {rncLookupLoading ? '...' : 'Buscar DGII'}
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Clasificación fiscal</label>
-              <select
-                value={custClass}
-                onChange={(e) => setCustClass(e.target.value as typeof custClass)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                <option value="FINAL_CONSUMER">Consumidor Final (B02/E32)</option>
-                <option value="CREDITO_FISCAL">Crédito Fiscal (B01/E31)</option>
-                <option value="REGIMEN_ESPECIAL">Régimen Especial (B14/E44)</option>
-                <option value="GUBERNAMENTAL">Gubernamental (B15/E45)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Correo electrónico</label>
-              <input
-                type="email"
-                value={custEmail}
-                onChange={(e) => setCustEmail(e.target.value)}
-                placeholder="facturacion@cliente.com.do"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Teléfono</label>
-              <input
-                value={custPhone}
-                onChange={(e) => setCustPhone(e.target.value)}
-                placeholder="809-555-0100"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div className="flex items-end justify-end">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-md bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
-              >
-                {submitting ? 'Guardando...' : 'Crear cliente'}
-              </button>
-            </div>
-          </form>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Razón social</th>
-                  <th className="py-2 pr-3 font-medium">RNC / Cédula</th>
-                  <th className="py-2 pr-3 font-medium">Clasificación</th>
-                  <th className="py-2 pr-3 font-medium">Contacto</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {customers.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-center text-slate-500">
-                      No hay clientes registrados aún.
-                    </td>
-                  </tr>
-                ) : (
-                  customers.map((c) => (
-                    <tr key={c.id} className="text-slate-700">
-                      <td className="py-2 pr-3 font-semibold text-slate-900">{c.legalName}</td>
-                      <td className="py-2 pr-3 font-mono text-[11px]">{c.taxId ?? '—'}</td>
-                      <td className="py-2 pr-3">
-                        <Badge tone="info">{c.fiscalClassification}</Badge>
-                      </td>
-                      <td className="py-2 pr-3">{c.email ?? c.phone ?? '—'}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <CustomersPanel
+          companyId={companyId || 'default-company'}
+          customers={customers}
+          onReload={loadAll}
+          onError={setErrorMsg}
+          onSuccess={setSuccessMsg}
+        />
       ) : null}
 
       {tab === 'items' ? (
