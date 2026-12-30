@@ -24,6 +24,16 @@ describe('POS-02 Customer selection and reprint linkage', () => {
   it('links existing customer or Consumidor final on checkout and recovers link on reprint without duplicates', async () => {
     const companyId = 'default-company';
 
+    const imported = await app.inject({
+      method: 'POST', url: '/v1/fiscal/rnc/import', headers: { 'x-rubro-role': 'OWNER' },
+      payload: { content: '101001577|Cliente POS SRL|DEMO|SERVICIOS|||||01/01/2020|ACTIVO|NORMAL' },
+    });
+    expect(imported.json().imported).toBe(1);
+    const taxpayer = await app.inject({
+      method: 'GET', url: '/v1/fiscal/rnc/101001577', headers: { 'x-rubro-role': 'CASHIER' },
+    });
+    expect(taxpayer.json()).toMatchObject({ legalName: 'Cliente POS SRL', taxId: '101001577', status: 'ACTIVO' });
+
     // Create one customer using a valid RNC (OWNER has customers:write)
     const custRes = await app.inject({
       method: 'POST',
@@ -37,6 +47,12 @@ describe('POS-02 Customer selection and reprint linkage', () => {
     });
     expect(custRes.statusCode).toBe(201);
     const customer = custRes.json() as { id: string; legalName: string; taxId: string };
+
+    const directory = await app.inject({
+      method: 'GET', url: '/v1/customers?companyId=default-company&taxId=101001577',
+      headers: { 'x-rubro-role': 'CASHIER' },
+    });
+    expect(directory.json()).toEqual([expect.objectContaining({ id: customer.id })]);
 
     // Cashier cannot create customers directly (403)
     const forbiddenCreate = await app.inject({
