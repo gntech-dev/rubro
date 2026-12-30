@@ -1,0 +1,15 @@
+# Limitaciones y verificaciones pendientes
+
+Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresponden al [backlog](BACKLOG.md).
+
+| Área | Evidencia y efecto | Acción |
+| --- | --- | --- |
+| Inventario | [transferStock](../apps/api/src/modules/inventory/inventory.service.ts) usa el almacén de datos en memoria para transferencias. La prueba de recepción y venta no demuestra persistencia de traslados. | INV-01. Conciliar saldos antes de confiar en traslados históricos. |
+| Caja | El flujo de catálogo con identificadores descuenta existencias. El contrato anterior de líneas libres sigue disponible y no produce salidas. | Usar el [contrato de catálogo](api-reference.md) para ventas con inventario. |
+| Cobros | La clave de reintento y la solicitud pendiente se conservan en el navegador. Borrar los datos locales puede impedir la recuperación. La caja requiere conexión. | Una pestaña por caja. Conciliar antes de repetir un cobro incierto. POS-09. |
+| Facturación | El ticket POS es interno. Tarjeta y transferencia registran pagos confirmados externamente. | POS-07. Separar pruebas de caja de emisión fiscal y de procesamiento bancario. |
+| Calidad | El [script web](../apps/web/package.json) delega la comprobación en compilación y tipos. Las pruebas de navegador del PR #41 fueron manuales. | QA-01. Las impresoras físicas siguen pendientes en POS-08. |
+| Cálculos | [La interfaz](../apps/web/src/app/pos/page.tsx) y [el servidor](../apps/api/src/modules/accounting/accounting.service.ts) calculan importes por separado. Falta comprobar todos los casos de redondeo. | QA-02. Comparar importes exactos antes de ampliar descuentos. |
+| Organización | La evidencia del turno comprueba separación entre cajeros. Falta demostrar aislamiento completo entre empresas y sucursales. | OPS-01 antes de producción. |
+
+No adjuntes datos de clientes ni detalles de seguridad sensibles en este documento público. Sigue [CONTRIBUTING](../CONTRIBUTING.md).

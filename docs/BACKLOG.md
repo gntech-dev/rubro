@@ -1,0 +1,21 @@
+# Backlog de Rubro
+
+Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisito antes de producción. Las tareas P1 y P2 pueden desarrollarse en el laboratorio. Los IDs se conservan al cerrar una tarea. Los estados admitidos son Pendiente, En curso, Bloqueada y Hecha.
+
+| ID | Prioridad | Estado | Alcance y criterio de aceptación |
+| --- | --- | --- | --- |
+| POS-01 | P1 | Pendiente | Fotos y categorías comerciales. Crear y editar artículos, conservar los antiguos, filtrar por categoría y mostrar alternativa sin imagen. Verificar tras reinicio, en móvil y escritorio. |
+| POS-02 | P1 | Pendiente | Seleccionar cliente o consumidor final. Reutilizar el catálogo de clientes y respetar permisos de alta. Recuperar el vínculo al reimprimir sin duplicar clientes. |
+| POS-03 | P1 | Pendiente | Descuentos autorizados. Registrar responsable, importe y motivo. Probar límites, autorización denegada y redondeo por línea. |
+| POS-04 | P1 | Pendiente | Pagos mixtos. Comprobar suma, devuelta y arqueo por método. Un reintento conserva el mismo asiento y ticket. |
+| POS-05 | P1 | Pendiente | Suspender y recuperar carritos por cajero. Revalidar existencias y precios al reanudar. Suspender no registra un ingreso. |
+| POS-06 | P1 | Pendiente | Devoluciones y anulaciones con autorización. Revertir inventario y asiento una sola vez, conservar trazabilidad y limitar cantidad al saldo vendido. |
+| POS-07 | P1 | Pendiente | Integración fiscal. Vincular venta y comprobante, evitar dobles secuencias, probar rechazo y reintento en entorno de pruebas. Aplicar las reglas de contribución fiscal. |
+| POS-08 | P2 | Pendiente | Validar impresoras y lectores físicos. Documentar modelos, anchos, acentos, corte de papel y reimpresión. |
+| POS-09 | P2 | Pendiente | Operación sin conexión. Sincronizar dos terminales sin duplicar cobros ni asientos y resolver conflictos de inventario. |
+| OPS-01 | P0 | Pendiente | Validar permisos y aislamiento por empresa, sucursal y caja con dos empresas y roles distintos. Conservar evidencia privada si se descubre un problema sensible. |
+| INV-01 | P0 | Pendiente | Persistir transferencias entre almacenes. Tras un reinicio ambos saldos y movimientos deben cuadrar, incluso ante un error parcial. |
+| QA-01 | P1 | Pendiente | Automatizar el recorrido de navegador de caja, reimpresión, corte de red tras confirmar y cierre. Incluir una vista móvil en CI. |
+| QA-02 | P1 | Pendiente | Unificar cálculo y redondeo del POS con las reglas monetarias y de localización. Probar frontera de centavos, precios con y sin ITBIS y coincidencia entre pantalla, ticket y asiento. |
+
+Consulta [HANDOFF.md](HANDOFF.md) para saber por dónde empezar y [KNOWN-ISSUES.md](KNOWN-ISSUES.md) para conocer las limitaciones. Al completar una fila, enlaza la evidencia disponible en el estado del proyecto.

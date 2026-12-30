@@ -341,6 +341,8 @@ rubro/
 
 ## 📚 Documentación, Guías y Wiki
 
+**Para retomar el desarrollo**, empieza en [AGENTS.md](AGENTS.md). Consulta el [estado actual](docs/PROJECT-STATE.md), el [relevo](docs/HANDOFF.md), el [backlog](docs/BACKLOG.md), los [problemas conocidos](docs/KNOWN-ISSUES.md) y la [guía de desarrollo](docs/DEVELOPMENT.md). El [índice de ADR](docs/adr/README.md) explica las decisiones técnicas.
+
 | Recurso | Contenido |
 | :--- | :--- |
 | [**Wiki de Rubro**](https://github.com/gntech-dev/rubro/wiki) | Portada navegable sincronizada automáticamente desde [`wiki/`](wiki/). |
@@ -350,7 +352,7 @@ rubro/
 | [**Cumplimiento Normativo RD**](docs/dominican-republic-compliance.md) | Ley 32-23, gracia extendida serie `B`, Ley 11-92, Ley 87-01, INFOTEP y Ley 16-92. |
 | [**SDK de Extensibilidad LATAM**](docs/regional-extensibility-sdk.md) | Guía paso a paso para crear nuevos paquetes `packages/locale-<iso2>` sobre `@rubro/fiscal-engine`. |
 | [**Arquitectura y ADRs**](docs/architecture.md) | Diseño del monolito modular y decisiones técnicas documentadas. |
-| [**CHANGELOG**](CHANGELOG.md) | Historial de versiones y novedades (`v0.1.0`). |
+| [**CHANGELOG**](CHANGELOG.md) | Versiones publicadas y cambios pendientes de publicación. |
 
 ---
 
