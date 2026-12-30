@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+import { users } from './auth.js';
 import {
   boolean,
   date,
@@ -82,6 +84,7 @@ export const posCashSessions = pgTable(
       .notNull()
       .references(() => companies.id, { onDelete: 'cascade' }),
     registerCode: varchar('register_code', { length: 32 }).notNull(),
+    cashierUserId: text('cashier_user_id').references(() => users.id, { onDelete: 'restrict' }),
     cashierName: varchar('cashier_name', { length: 100 }).notNull(),
     status: cashRegisterSessionStatusEnum('status').notNull().default('OPEN'),
     openingCashDop: numeric('opening_cash_dop', { precision: 18, scale: 4 }).notNull(),
@@ -97,7 +100,11 @@ export const posCashSessions = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
   },
-  (table) => [index('pos_cash_sessions_company_idx').on(table.companyId)],
+  (table) => [
+    index('pos_cash_sessions_company_idx').on(table.companyId),
+    uniqueIndex('pos_one_open_register').on(table.companyId, sql`upper(trim(${table.registerCode}))`)
+      .where(sql`${table.status} = 'OPEN'`),
+  ],
 );
 
 export const posReceipts = pgTable(
@@ -110,6 +117,9 @@ export const posReceipts = pgTable(
     sessionId: uuid('session_id')
       .notNull()
       .references(() => posCashSessions.id, { onDelete: 'restrict' }),
+    journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id, { onDelete: 'restrict' }),
+    requestKey: varchar('request_key', { length: 128 }),
+    requestHash: varchar('request_hash', { length: 64 }),
     receiptNumber: varchar('receipt_number', { length: 32 }).notNull(),
     paymentMethod: varchar('payment_method', { length: 20 }).notNull(),
     subtotal: numeric('subtotal', { precision: 18, scale: 4 }).notNull(),
@@ -122,5 +132,8 @@ export const posReceipts = pgTable(
     ticket80mm: text('ticket_80mm').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('pos_receipts_company_num_uq').on(table.companyId, table.receiptNumber)],
+  (table) => [
+    uniqueIndex('pos_receipts_company_num_uq').on(table.companyId, table.receiptNumber),
+    uniqueIndex('pos_receipts_request_uq').on(table.companyId, table.requestKey),
+  ],
 );

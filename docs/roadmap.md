@@ -91,7 +91,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
   - Asientos contables automáticos de partida doble desde ventas, compras, pagos, inventarios y nómina.
   - Libro Diario, Mayor General, Balance de Comprobación y Estado de Resultados.
 - [x] API de apertura, cobro y arqueo con permiso `pos:operate`. Simulador web en `/simuladores`.
-- [ ] Caja operativa de Rubro POS. Las sesiones y los tickets actuales se guardan en memoria.
+- [ ] Caja operativa de Rubro POS. El simulador de la web aún no opera sobre la API de caja.
 - [x] Extensibilidad regional:
   - Documentación y SDK guía para crear nuevos paquetes `packages/locale-<iso2>` sobre `packages/fiscal-engine`.
 
@@ -100,9 +100,10 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ### 1. Datos y permisos antes de operar con ventas reales
 
 - [x] Separar la operación de caja del permiso de lectura de contabilidad.
-- [ ] Persistir turnos, tickets, cobros, devoluciones y asientos en PostgreSQL por empresa, sucursal, terminal y cajero.
+- [x] Persistir turnos, tickets, cobros, asientos, arqueos y auditoría en PostgreSQL por empresa, terminal y usuario.
+- [x] Probar la recuperación tras reinicios, un solo turno por caja, acceso por cajero y reintentos con `Idempotency-Key`.
+- [ ] Vincular sucursales, procesar devoluciones y validar el aislamiento multiempresa.
 - [ ] Registrar un cobro, descontar inventario y contabilizar la venta en una sola transacción. Reintentar la misma petición debe devolver el mismo ticket sin duplicar cargos.
-- [ ] Verificar aislamiento entre empresas, un solo turno abierto por caja y recuperación del turno tras reiniciar la API.
 
 ### 2. Mostrador en `/pos`
 

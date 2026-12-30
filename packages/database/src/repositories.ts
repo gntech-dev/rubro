@@ -1,3 +1,4 @@
+import { posRepository } from './pos.js';
 import { supplierBillRepository } from './supplier-bills.js';
 import { purchaseOrderRepository } from './purchase-orders.js';
 import { and, desc, eq, ilike, sql } from 'drizzle-orm';
@@ -756,6 +757,7 @@ export function createRubroRepositories(db: RubroDatabase) {
       },
     },
 
+    pos: posRepository(db),
     purchaseOrders: purchaseOrderRepository(db),
     supplierBills: supplierBillRepository(db),
     auditLogs: {

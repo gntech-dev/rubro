@@ -56,6 +56,7 @@ export interface PosReceiptRecord {
 export class Phase5StoreService {
   readonly accounts = new Map<string, StoredAccountRecord>();
   readonly journalEntries: StoredJournalEntryRecord[] = [];
+  readonly posOwners = new Map<string, string>();
   readonly posSessions = new Map<string, PosCashSessionRecord>();
   readonly posReceipts = new Map<string, PosReceiptRecord>();
 
@@ -75,6 +76,7 @@ export class Phase5StoreService {
   clear(): void {
     this.accounts.clear();
     this.journalEntries.length = 0;
+    this.posOwners.clear();
     this.posSessions.clear();
     this.posReceipts.clear();
     this.entrySeq = 0;

@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Headers, Req, Get, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../identity/rbac.decorator';
 import { RbacGuard } from '../identity/rbac.guard';
 import { AccountingService } from './accounting.service';
+
+type PosRequest = { actorUserId?: string };
 
 @ApiTags('accounting-lite')
 @UseGuards(RbacGuard)
@@ -90,23 +92,44 @@ export class AccountingController {
   }
 
   @RequirePermission('pos:operate')
+  @Get('pos/sessions/active')
+  activeSession(@Req() req: PosRequest, @Query('registerCode') register: string) {
+    return this.accounting.posSession({ register }, req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
+  @Get('pos/sessions/:id')
+  session(@Req() req: PosRequest, @Param('id') id: string) {
+    return this.accounting.posSession({ id }, req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
+  @Get('pos/receipts/:number')
+  receipt(@Req() req: PosRequest, @Param('number') number: string) {
+    return this.accounting.posReceipt(number, req.actorUserId);
+  }
+
+  @RequirePermission('pos:operate')
   @Post('pos/sessions/open')
   @ApiOperation({ summary: 'Abre una sesión de caja para el POS ligero' })
-  openPosSession(@Body() body: unknown) {
-    return this.accounting.openPosSession(body);
+  openPosSession(@Req() req: PosRequest, @Body() body: unknown) {
+    return this.accounting.openPosSession(body, req.actorUserId);
   }
 
   @RequirePermission('pos:operate')
   @Post('pos/checkout')
   @ApiOperation({ summary: 'Registra venta POS, contabiliza automáticamente y genera tickets 58mm/80mm' })
-  posCheckout(@Body() body: unknown) {
-    return this.accounting.posCheckout(body);
+  posCheckout(
+    @Req() req: PosRequest, @Body() body: unknown,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.accounting.posCheckout(body, req.actorUserId, key);
   }
 
   @RequirePermission('pos:operate')
   @Post('pos/sessions/:id/close')
   @ApiOperation({ summary: 'Realiza arqueo y cierre de caja POS' })
-  closePosSession(@Param('id') id: string, @Body() body: unknown) {
-    return this.accounting.closePosSession(id, body);
+  closePosSession(@Req() req: PosRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.accounting.closePosSession(id, body, req.actorUserId);
   }
 }

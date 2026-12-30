@@ -43,6 +43,13 @@
       "when": 1798591061955,
       "tag": "0005_striped_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798603283303,
+      "tag": "0006_pos_sessions",
+      "breakpoints": true
     }
   ]
 }

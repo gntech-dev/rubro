@@ -1,0 +1,88 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { expect, it } from 'vitest';
+import { AppModule } from '../src/app.module';
+
+async function start() {
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+    logger: false,
+  });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}
+
+// Only run against a disposable, freshly migrated database.
+it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('recovers a register, replays checkout once and closes against actual cash', async () => {
+  expect(process.env.DATABASE_URL).toBeTruthy();
+  expect(process.env.RUBRO_ENFORCE_AUTH).toBe('true');
+  let app = await start();
+  let token = '';
+  const companyId = 'default-company';
+  const pos = 'accounting/pos/';
+  async function request(url: string, payload?: Record<string, unknown>, key?: string, status = payload ? 201 : 200) {
+    const res = await app.inject({
+      method: payload ? 'POST' : 'GET', url: '/v1/' + url,
+      headers: {
+        ...(token ? { authorization: 'Bearer ' + token } : {}),
+        ...(key ? { 'idempotency-key': key } : {}),
+      }, payload,
+    });
+    expect(res.statusCode, url).toBe(status);
+    return res.json();
+  }
+  const register = (name: string) => request('identity/auth/register', {
+    name, email: randomUUID() + '@example.invalid', password: randomUUID(),
+  });
+  try {
+    const cashier = await register('Cajero QA');
+    const other = await register('Otra caja');
+    token = cashier.token;
+    const opening = { companyId, registerCode: 'CAJA-01', cashierName: 'Cajero QA', openingCashDop: '5000' };
+    const session = await request(pos + 'sessions/open', opening);
+    const turn = pos + 'sessions/' + session.id;
+    await request(pos + 'sessions/open', { ...opening, registerCode: ' caja-01 ' }, undefined, 409);
+    const sale = {
+      companyId, sessionId: session.id, paymentMethod: 'CASH', amountTendered: '1000',
+      items: [{ name: 'Café', quantity: '2', unitPrice: '350', taxRatePercent: '16' }],
+    };
+    const checkout = pos + 'checkout';
+    const key = randomUUID();
+    const [a, b] = await Promise.all([request(checkout, sale, key), request(checkout, sale, key)]);
+    expect(b).toEqual(a);
+    expect(a.changeAmount).toBe('188.0000');
+    expect(a.ticket58mm).toContain('DEVUELTA');
+    expect(a.ticket80mm).toContain(a.receiptNumber);
+    await request(checkout, { ...sale, amountTendered: '1100' }, key, 409);
+    await app.close();
+    app = await start();
+    expect(await request(checkout, sale, key)).toEqual(a);
+    const receiptPath = pos + 'receipts/' + a.receiptNumber;
+    expect(await request(receiptPath)).toEqual(a);
+    token = other.token;
+    await request(receiptPath, undefined, undefined, 404);
+    await request(turn, undefined, undefined, 404);
+    await request(turn + '/close', { countedCashDop: '0' }, undefined, 404);
+    token = cashier.token;
+    await request(checkout, { ...sale, paymentMethod: 'CARD', amountTendered: '811' }, randomUUID(), 400);
+    const card = await request(checkout, { ...sale, paymentMethod: 'CARD', amountTendered: '812' }, randomUUID());
+    expect(card.receiptNumber).not.toBe(a.receiptNumber);
+    expect(await request(pos + 'sessions/active?registerCode=caja-01')).toMatchObject({
+      id: session.id, cashSalesDop: '812.0000', expectedCashDop: '5812.0000',
+    });
+    const entries = await request('accounting/journal-entries?companyId=default-company');
+    expect(entries.filter((e: { referenceId: string }) => e.referenceId === a.receiptNumber))
+      .toEqual([expect.objectContaining({ id: a.journalEntryId, totalDebit: '812.00', totalCredit: '812.00' })]);
+    await request(turn + '/close', { countedCashDop: '5810' });
+    await app.close();
+    app = await start();
+    expect(await request(turn)).toMatchObject({ status: 'CLOSED', differenceDop: '-2.0000' });
+    await request(checkout, sale, randomUUID(), 400);
+    expect(await request(checkout, sale, key)).toEqual(a);
+    expect((await request(pos + 'sessions/open', opening)).id).not.toBe(session.id);
+  } finally {
+    await app.close();
+  }
+}, 30000);
