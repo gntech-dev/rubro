@@ -37,6 +37,10 @@ La [API](api-reference.md) calcula importes por línea sin modificar caja, inven
 
 [Prueba de catálogo](../apps/api/test/pos01-catalog.test.ts) con OPTIONS y PATCH. Chromium envió solicitudes autenticadas desde el puerto 3000 al 3001 con datos ficticios en memoria. Se comprobó el cambio de nombre y precio. Pendiente de verificar en la VM.
 
+## POS-10 · Consulta local desde caja
+
+En Chromium a 390 × 844 y 1440 × 940 se verificó búsqueda con guiones, alta y selección posterior sin duplicados con datos sintéticos en memoria. La [prueba de API](../apps/api/test/pos02-customer.test.ts) incluye consulta como cajero. Sigue pendiente POS-07 para emitir comprobantes según la empresa.
+
 ## Límites del corte
 
 - La última migración revisada es [0011](../packages/database/drizzle/0011_pos_held_carts.sql). Revisa el [registro de migraciones](../packages/database/drizzle/meta/_journal.json) antes de trabajar.

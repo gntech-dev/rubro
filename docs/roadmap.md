@@ -114,7 +114,8 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] CAT-01 · Edición de productos entre puertos distintos.
 - [x] Vista previa por API del importe a devolver por línea en tickets nuevos con cantidades enteras.
 - [ ] Confirmar devoluciones y anulaciones con reversión de pagos, asiento e inventario.
-- [ ] NCF y e-CF desde la caja, impresión directa ESC/POS y conciliación por método de pago.
+- [x] Buscar clientes desde caja por RNC o cédula en el padrón DGII local.
+- [ ] NCF y e-CF según la configuración de la empresa desde la caja, impresión directa ESC/POS y conciliación por método de pago.
 
 ### 3. Operación sin conexión
 

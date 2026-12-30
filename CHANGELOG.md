@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- El POS permite buscar clientes por RNC o cédula en el padrón descargado, confirmar su registro con permisos y verificar el cliente antes del cobro.
 - Se corrigió el bloqueo de edición de productos cuando la web y la API usan puertos diferentes.
 - El padrón RNC ahora finaliza cuando el descompresor termina antes de que se guarde el último lote. Un ZIP inválido muestra un fallo y permite reintentar.
 - OPS-02 añade `./scripts/update.sh` para actualizar instalaciones Compose y `--check` para consultar migraciones pendientes.

@@ -110,6 +110,11 @@ Cuando obtengas tu certificado digital `.p12`/`.pfx` de una entidad autorizada p
 
 ### Punto de venta en `/pos`
 
+**Buscar cliente en caja**
+
+Pulsa **Buscar por RNC o cédula** e introduce los 9 u 11 dígitos, con o sin guiones. Comprueba la razón social. Si ya existe, pulsa **Seleccionar cliente**. Si solo aparece en el padrón local, un propietario o administrador puede pulsar **Registrar y seleccionar**. El cajero puede consultar el padrón y seleccionar clientes registrados. Revisa el cliente antes de confirmar el cobro. El ticket sigue siendo interno y no emite NCF ni e-CF.
+
+
 **Atender otra venta sin perder el carrito**
 
 1. Con el turno abierto, pulsa **Suspender**, asigna un nombre corto y pulsa **Guardar carrito**. Queda disponible solo para tu usuario. Puedes atender otra venta. No se reserva mercancía ni se registra un ingreso.

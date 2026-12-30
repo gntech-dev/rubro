@@ -42,7 +42,7 @@ type Held = {
   lines: { itemId: string; name: string; quantity: number; discount?: string }[];
   changed: string[];
 };
-type Panel = 'hold' | 'held' | 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
+type Panel = 'lookup' | 'hold' | 'held' | 'open' | 'pay' | 'close' | 'ticket' | 'reprint';
 const base = '/v1/accounting/pos/';
 const payments = { CASH: 'Efectivo', CARD: 'Tarjeta', TRANSFER: 'Transferencia', MIXED: 'Mixto' };
 const format = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -74,6 +74,8 @@ export default function PointOfSale() {
   const [warehouse, setWarehouse] = useState('');
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState('');
+  const [taxQuery, setTaxQuery] = useState('');
+  const [match, setMatch] = useState<{ taxId: string; legalName: string; customer?: Customer } | null>(null);
   const [balances, setBalances] = useState<Balance[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [discounts, setDiscounts] = useState<Record<string, string>>({});
@@ -242,6 +244,29 @@ export default function PointOfSale() {
   }
 
   async function submit() {
+    if (panel === 'lookup' && !pending) {
+      const taxId = taxQuery.replace(/[\s-]/g, '');
+      if (!/^(?:\d{9}|\d{11})$/.test(taxId)) throw new Error('Indica 9 dígitos para RNC u 11 para cédula.');
+      if (!match) {
+        const directory = await apiGet<Customer[]>('/v1/customers?companyId=' + encodeURIComponent(companyId) + '&taxId=' + taxId);
+        const customer = directory.find(c => c.taxId?.replace(/\D/g, '') === taxId);
+        if (customer) {
+          if (!customer.isActive) throw new Error('El cliente está inactivo. Solicita su reactivación.');
+          setMatch({ taxId, legalName: customer.legalName, customer });
+        } else {
+          const taxpayer = await apiGet<{ legalName: string; status: string }>('/v1/fiscal/rnc/' + taxId);
+          if (taxpayer.status !== 'ACTIVO') throw new Error('El contribuyente no está activo en el padrón local.');
+          setMatch({ taxId, legalName: taxpayer.legalName });
+        }
+        return;
+      }
+      if (!match.customer && !canCreateCustomer) return;
+      const selected = match.customer ?? await apiPost<Customer>('/v1/customers', { companyId, taxId, legalName: match.legalName });
+      setCustomers(old => [...old.filter(c => c.id !== selected.id), selected]);
+      setCustomerId(selected.id);
+      show(null);
+      return;
+    }
     if (panel === 'hold' && shift && count && !pending) {
       await apiPost(base + 'held-carts', {
         sessionId: shift.id, replaceId: resumed?.id, label: label.trim(),
@@ -406,6 +431,9 @@ export default function PointOfSale() {
               </option>
             ))}
           </select>
+          <button className="mt-2 w-full" disabled={busy || !!pending} onClick={() => {
+            setTaxQuery(''); setMatch(null); show('lookup');
+          }}>Buscar por RNC o cédula</button>
         </div>
         {!lines.length && <div className="py-12 text-center text-slate-500">
           <svg className="mx-auto mb-3 text-slate-400" width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h4l4 16h15l3-12H8M15 14h8M19 10v8"/><circle cx="13" cy="26" r="2"/><circle cx="24" cy="26" r="2"/></svg>
@@ -465,8 +493,17 @@ export default function PointOfSale() {
     </div>
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); if (!busy) show(null); }}>
       <form onSubmit={e => { e.preventDefault(); void run(submit); }} className="space-y-4">
-        <header className="flex items-center justify-between"><h2>{panel && ({hold:'Suspender venta',held:'Carritos suspendidos',open:'Abrir caja',close:'Arqueo de caja',pay:'Cobrar venta',ticket:receipt?.receiptNumber,reprint:'Reimprimir ticket'})[panel]}</h2>
+        <header className="flex items-center justify-between"><h2>{panel && ({lookup:'Buscar cliente',hold:'Suspender venta',held:'Carritos suspendidos',open:'Abrir caja',close:'Arqueo de caja',pay:'Cobrar venta',ticket:receipt?.receiptNumber,reprint:'Reimprimir ticket'})[panel]}</h2>
           <button type="button" aria-label="Cerrar ventana" disabled={busy} onClick={() => show(null)}>×</button></header>
+        {panel === 'lookup' && <>
+          <label>RNC o cédula<input autoFocus inputMode="numeric" required maxLength={16} disabled={busy}
+            value={taxQuery} onChange={e => { setTaxQuery(e.target.value); setMatch(null); setError(''); }}/></label>
+          {match ? <div role="status" className="rounded-xl bg-slate-50 p-3">
+            <p className="text-xs">{match.customer ? 'Cliente registrado' : 'Padrón local DGII'}</p>
+            <strong>{match.legalName}</strong><p>{match.taxId}</p>
+            {!match.customer && !canCreateCustomer && <p>Solicita el registro a un administrador y vuelve a buscar.</p>}
+          </div> : <p>Busca en tus clientes y en el padrón DGII descargado.</p>}
+        </>}
         {panel === 'hold' && <>
           <label>Nombre del carrito<input required maxLength={80} value={label} onChange={e => setLabel(e.target.value)} placeholder="Ej. Pedido 12"/></label>
           <p className="text-sm">No se reserva inventario. {resumed && 'Se reemplazará la copia guardada.'}</p>
@@ -486,6 +523,7 @@ export default function PointOfSale() {
         {panel === 'open' && <label>Código de caja<input required maxLength={32} value={register} onChange={e => setRegister(e.target.value)}/></label>}
         {panel === 'reprint' && <label>Número de ticket<input required placeholder="POS-000001" value={number} onChange={e => setNumber(e.target.value)}/></label>}
         {panel === 'pay' && <>
+          <p className="text-sm">{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'} · Ticket interno sin valor fiscal</p>
           <div className="text-3xl font-bold">{money(total)}</div>
           <p className="text-xs text-slate-600">
             Cliente: <strong>{customers.find(c => c.id === customerId)?.legalName ?? 'Consumidor final'}</strong>
@@ -563,8 +601,8 @@ export default function PointOfSale() {
           <button type="button" className="primary w-full" onClick={() => show(null)}>Listo</button>
         </>}
         {error && <p role="alert">{error}</p>}
-        {panel && panel !== 'ticket' && panel !== 'held' && <button type="submit" disabled={busy || !!pending && panel === 'pay'} className="primary w-full">
-          {busy ? 'Procesando…' : ({hold:'Guardar carrito',open:'Abrir o recuperar turno',pay:'Confirmar cobro',close:'Confirmar cierre',reprint:'Buscar ticket'})[panel]}</button>}
+        {panel && panel !== 'ticket' && panel !== 'held' && !(panel === 'lookup' && match && !match.customer && !canCreateCustomer) && <button type="submit" disabled={busy || !!pending && panel === 'pay'} className="primary w-full">
+          {busy ? 'Procesando…' : ({lookup:!match ? 'Buscar' : match.customer ? 'Seleccionar cliente' : 'Registrar y seleccionar',hold:'Guardar carrito',open:'Abrir o recuperar turno',pay:'Confirmar cobro',close:'Confirmar cierre',reprint:'Buscar ticket'})[panel]}</button>}
       </form>
     </dialog>
   </div>;
