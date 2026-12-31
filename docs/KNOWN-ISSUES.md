@@ -1,5 +1,7 @@
 # Limitaciones y verificaciones pendientes
 
+PROD-01 no modifica datos históricos. Revisar antes de usar en producción las funciones abiertas NOM-01, FIS-02, TES-01 y PROD-02 del backlog. Los simuladores siguen siendo locales.
+
 Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresponden al [backlog](BACKLOG.md).
 
 | Área | Evidencia y efecto | Acción |

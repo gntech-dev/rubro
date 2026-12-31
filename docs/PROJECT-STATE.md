@@ -4,6 +4,8 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 ## Evidencia funcional
 
+PROD-01 · Formularios operativos revisados en Chromium a 1440 × 940 y 390 × 844 con PostgreSQL. Los ejemplos visuales no se envían como valores. El recorrido se conserva en [audit-pages.py](../scripts/audit-pages.py).
+
 OPS-01 sobre #75. Se comprobaron dos empresas, tres sucursales, los roles OWNER, WAREHOUSE, CASHIER, ACCOUNTANT y SALES, turnos y suspensión de una membresía. Consulta [alcance y límites](adr/006-alcance-sesion.md). Sin migración nueva.
 
 [QA-03 sobre #74](UI-AUDIT.md) documenta 42 recorridos de pantalla y el alcance de cada comprobación. No requiere migración adicional.

@@ -79,10 +79,10 @@ export function FiscalSequenceManager() {
 
   const [series, setSeries] = useState<'B' | 'E'>('B');
   const [documentType, setDocumentType] = useState('B01');
-  const [startInput, setStartInput] = useState('B0100000001');
-  const [endInput, setEndInput] = useState('B0100000100');
+  const [startInput, setStartInput] = useState('');
+  const [endInput, setEndInput] = useState('');
   const [lastUsed, setLastUsed] = useState('0');
-  const [expiresAt, setExpiresAt] = useState('2027-12-31');
+  const [expiresAt, setExpiresAt] = useState('');
   const [alertThreshold, setAlertThreshold] = useState('15');
   const [authorizationNumber, setAuthorizationNumber] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -149,19 +149,25 @@ export function FiscalSequenceManager() {
     });
   }, [sequences, search, filterMode]);
 
+  const clearRange = () => {
+    setStartInput('');
+    setEndInput('');
+    setExpiresAt('');
+    setLastUsed('0');
+    setAuthorizationNumber('');
+  };
+
   const handleSeriesChange = (next: 'B' | 'E') => {
     setSeries(next);
     const defaultType = next === 'B' ? 'B01' : 'E31';
     setDocumentType(defaultType);
-    setStartInput(formatNcf(defaultType, 1));
-    setEndInput(formatNcf(defaultType, 100));
+    clearRange();
     setErrorMsg(null);
   };
 
   const handleTypeChange = (nextType: string) => {
     setDocumentType(nextType);
-    setStartInput(formatNcf(nextType, 1));
-    setEndInput(formatNcf(nextType, 100));
+    clearRange();
     setErrorMsg(null);
   };
 
@@ -216,7 +222,7 @@ export function FiscalSequenceManager() {
       setSuccessMsg(
         `Rango ${formatNcf(documentType, startNum)} – ${formatNcf(documentType, endNum)} registrado correctamente.`,
       );
-      setAuthorizationNumber('');
+      clearRange();
       setShowForm(false);
       await loadSequences();
     } catch (err) {
@@ -391,6 +397,7 @@ export function FiscalSequenceManager() {
               <label className="block text-xs font-medium text-slate-700">Comprobante inicial</label>
               <input
                 type="text"
+                required
                 value={startInput}
                 onChange={(e) => setStartInput(e.target.value)}
                 placeholder={formatNcf(documentType, 1)}
@@ -402,6 +409,7 @@ export function FiscalSequenceManager() {
               <label className="block text-xs font-medium text-slate-700">Comprobante final</label>
               <input
                 type="text"
+                required
                 value={endInput}
                 onChange={(e) => setEndInput(e.target.value)}
                 placeholder={formatNcf(documentType, 100)}
@@ -426,6 +434,7 @@ export function FiscalSequenceManager() {
               <label className="block text-xs font-medium text-slate-700">Vencimiento</label>
               <input
                 type="date"
+                required
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"

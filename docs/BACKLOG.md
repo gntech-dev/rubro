@@ -23,7 +23,12 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | OPS-01 | P0 | Hecha | [Verificación con dos empresas y tres sucursales](adr/006-alcance-sesion.md), permisos de escritura, turnos por cajero, suspensión y alta administrativa. |
 | OPS-03 | P1 | Pendiente | Asociar terminales físicos a sucursales y verificar reasignaciones históricas. Incluir selector seguro para varias membresías. |
 | OPS-02 | P1 | Hecha | Actualización manual con un comando, respaldo, migraciones y comprobación de servicios. |
+| PROD-01 | P0 | Hecha | Eliminar precio, banco y autorización de ejemplo de las altas reales. |
 | INV-01 | P0 | Pendiente | Persistir transferencias entre almacenes. Tras un reinicio ambos saldos y movimientos deben cuadrar, incluso ante un error parcial. |
+| NOM-01 | P0 | Pendiente | Persistir modificaciones, eventos laborales, novedades y corridas con recibos y exportaciones tras reinicio. Retirar emisor de ejemplo. |
+| FIS-02 | P0 | Pendiente | Persistir documentos especiales y secuencia juntos, usar emisor real y recuperar anulaciones y pagos al exterior en 608 y 609. |
+| TES-01 | P0 | Pendiente | Persistir conciliación e intenciones de pago y reconstruir saldos pendientes sin cachés. |
+| PROD-02 | P1 | Pendiente | Recuperar estado del padrón, revisar almacenamiento temporal y aislar simuladores en producción. Repetir pruebas de reinicio. |
 | QA-01 | P1 | Pendiente | Automatizar el recorrido de navegador de caja, reimpresión, corte de red tras confirmar y cierre. Incluir una vista móvil en CI. |
 | QA-02 | P1 | Pendiente | Unificar cálculo y redondeo del POS con las reglas monetarias y de localización. Probar frontera de centavos, precios con y sin ITBIS y coincidencia entre pantalla, ticket y asiento. |
 

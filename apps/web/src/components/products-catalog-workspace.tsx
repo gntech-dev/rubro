@@ -67,7 +67,7 @@ export function ProductsCatalogWorkspace() {
   const [itemCategory, setItemCategory] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
   const [itemType, setItemType] = useState<'PRODUCT' | 'SERVICE'>('PRODUCT');
-  const [itemPrice, setItemPrice] = useState('1000.00');
+  const [itemPrice, setItemPrice] = useState('');
   const [itemTax, setItemTax] = useState<ItemRecord['taxCategory']>('STANDARD');
 
   const loadData = useCallback(async () => {
@@ -152,7 +152,7 @@ export function ProductsCatalogWorkspace() {
     setItemCategory('');
     setItemImageUrl('');
     setItemType('PRODUCT');
-    setItemPrice('1000.00');
+    setItemPrice('');
     setItemTax('STANDARD');
   };
 

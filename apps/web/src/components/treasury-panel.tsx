@@ -72,7 +72,7 @@ export function TreasuryPanel({
   const [accCode, setAccCode] = useState('');
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<'BANK' | 'PETTY_CASH'>('BANK');
-  const [accBank, setAccBank] = useState('Banco Popular');
+  const [accBank, setAccBank] = useState('');
   const [accCurrency, setAccCurrency] = useState<'DOP' | 'USD'>('DOP');
   const [accOpening, setAccOpening] = useState('0.00');
 
@@ -131,6 +131,7 @@ export function TreasuryPanel({
         currency: accCurrency,
         openingBalance: accOpening,
       });
+      setAccBank('');
       setAccCode('');
       setAccName('');
       setAccOpening('0.00');
