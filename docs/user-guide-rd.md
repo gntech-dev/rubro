@@ -157,6 +157,8 @@ La serie E reserva un número y guarda una factura pendiente. El POS todavía no
 
 ## Uso del menú y verificación de datos
 
+Introduce el precio del artículo y, cuando corresponda, el nombre del banco. En Fiscal indica el rango y vencimiento autorizados. Si cambias de tipo o serie, vuelve a introducir el rango y la autorización. Los ejemplos en gris son orientativos.
+
 En el celular, abre el menú y elige la pantalla. Puedes cerrarlo con Escape. En Mi cuenta, Cerrar sesión devuelve al acceso. Para vender abre la caja aunque el artículo tenga existencias. Si Productos muestra «Stock sin confirmar», actualiza antes de prometer disponibilidad. En Resumen y Facturación usa PDF con la sesión activa.
 
 En Inventario indica cantidad, costo de entrada y motivo. En Nómina indica fecha de ingreso y salario. Para proveedores formales introduce RNC o cédula. Los del exterior admiten identificaciones con letras. En Tesorería el movimiento sin factura queda como anticipo. Revisa la fecha, el sentido, la cuenta, el método y el monto antes de confirmar. En Reportes usa AAAAMM, con mes entre 01 y 12, y verifica el período antes de descargar.

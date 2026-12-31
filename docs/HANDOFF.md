@@ -2,6 +2,8 @@
 
 Siguiente tarea: INV-01
 
+PROD-01 listo. Seguir los bloques de [preparación operativa](roadmap.md) en orden. Para cada bloque actualizar estado, backlog, manual, changelog y relevo. No introducir datos de laboratorio en la VM. Revisar por separado los registros previos con el propietario.
+
 OPS-01 parte de #75. Consulta [ADR 006](adr/006-alcance-sesion.md). Para reproducir las altas del [recorrido web](UI-AUDIT.md) usa una base vacía. Las pruebas de PostgreSQL de CI usan usuarios de laboratorio y ejecutan el aislamiento al final. Actualiza la API y la web juntas. OPS-01 no añade migraciones. Desde #55 hacen falta 0013 y 0014. Confirma la versión instalada.
 
 Para INV-01 conserva los filtros por empresa y sucursal. Prueba que un usuario restringido no transfiera entre sucursales y que una operación fallida conserve saldos y Kárdex al reiniciar.

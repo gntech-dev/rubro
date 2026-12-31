@@ -147,6 +147,7 @@ with sync_playwright() as p:
                 if not mobile and i == 9:
                     page.get_by_placeholder(placeholder).fill(key)
                     page.get_by_placeholder("Cuenta Corriente Principal").fill("Banco "+key)
+                    expect(page.get_by_placeholder("Popular, Reservas…")).to_have_value("")
                     click("Crear cuenta")
                     expect(main).to_contain_text("creada correctamente")
                     click("± Registrar movimiento")
@@ -171,6 +172,7 @@ with sync_playwright() as p:
                     page.get_by_placeholder(placeholder).fill(key)
                     field = page.get_by_placeholder("Café Santo Domingo 1 lb")
                     field.fill("Artículo "+key)
+                    expect(page.get_by_placeholder("1000.00")).to_have_value("")
                     page.get_by_placeholder("1000.00").fill("100")
                     click("Crear artículo")
                     expect(main).to_contain_text("creado.")
@@ -210,6 +212,11 @@ with sync_playwright() as p:
                     assert page.evaluate("localStorage.getItem('rubro_session_token')") == token
                 expect(main.get_by_role("row").filter(has_text=cashier["email"])).to_contain_text("Sucursal "+key)
             if i == 12:
+                click("+ Nuevo rango fiscal")
+                expect(main.get_by_placeholder("B0100000001")).to_have_value("")
+                expect(main.get_by_placeholder("B0100000100")).to_have_value("")
+                expect(main.locator('input[type="date"]').first).to_have_value("")
+                click("Cerrar formulario")
                 click("Serie E")
                 click("Serie B")
                 expect(main).to_contain_text("B02")

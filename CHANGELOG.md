@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- PROD-01 · Precio, banco, rango y vencimiento fiscal comienzan vacíos. Cambiar tipo o serie limpia la autorización anterior. Sin migración.
+
 - OPS-01 vincula el acceso a una membresía activa, separa permisos de lectura y escritura y adapta el menú. Tras el primer propietario, las altas se realizan en Usuarios y permisos. Actualizar web y API juntas. No requiere migración.
 
 - Tesorería conserva la numeración PAG por empresa tras reiniciar la API y actualiza el saldo en la misma transacción para evitar pérdidas con movimientos simultáneos. Sin migración.
