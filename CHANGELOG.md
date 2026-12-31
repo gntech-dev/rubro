@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- NOM-02 · PostgreSQL conserva cambios de personal y eventos DGT-4. Se valida el emisor al exportar y se exige banco y cuenta para ACH. Sin migración.
+
 - INV-01 · Ajustes y traslados por API guardan existencias, lotes y Kárdex en una transacción de PostgreSQL. Sin migración.
 
 - PROD-01 · Precio, banco, rango y vencimiento fiscal comienzan vacíos. Cambiar tipo o serie limpia la autorización anterior. Sin migración.

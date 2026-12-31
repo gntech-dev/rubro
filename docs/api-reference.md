@@ -97,6 +97,8 @@ En PostgreSQL, cada pago toma el siguiente número PAG por empresa en la misma t
 
 ## Empleados y Nómina RD (`/v1/hr`)
 
+Con PostgreSQL, DGT-3, DGT-4, ACH y SUIR+ usan el emisor de la empresa activa e ignoran el parámetro de emisor externo. Un emisor incompleto o de ejemplo devuelve 400. ACH rechaza cuentas vacías o de solo ceros y bancos vacíos. Altas y ediciones guardan los eventos laborales asociados en la misma transacción.
+
 - `POST` / `GET /v1/hr/employees`, `PATCH /v1/hr/employees/:id` (tracking automático DGT-4).
 - `POST /v1/hr/novelties`.
 - `POST` / `GET /v1/hr/payroll-runs`, `GET /v1/hr/payroll-runs/:id/payslips/:employeeId/pdf`.

@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
 import {
   Phase4StoreService,
-  type EmployeeRecord,
+  type EmployeeRecord, type EmployeeLaborEventRecord,
   type PayrollNoveltyRecord,
   type PayrollRunLineRecord,
   type PayrollRunRecord,
@@ -98,18 +98,6 @@ export class HrPayrollService {
       });
       const record = this.mapEmployeeRow(row);
       this.store.employees.set(record.id, record);
-      this.store.laborEvents.push({
-        id: randomUUID(),
-        companyId: record.companyId,
-        employeeId: record.id,
-        cedula: record.cedula,
-        fullName: `${record.firstName} ${record.lastName}`,
-        eventType: 'HIRE',
-        effectiveDate: record.hireDate,
-        newSalaryDop: record.monthlySalaryDop,
-        notes: 'Ingreso registrado para DGT-4',
-        createdAt: record.createdAt,
-      });
       return record;
     }
 
@@ -236,12 +224,7 @@ export class HrPayrollService {
     };
   }
 
-  updateEmployee(employeeId: string, rawBody: unknown): EmployeeRecord {
-    const employee = this.store.employees.get(employeeId);
-    if (!employee) {
-      throw new NotFoundException(`Empleado ${employeeId} no encontrado.`);
-    }
-
+  async updateEmployee(employeeId: string, rawBody: unknown): Promise<EmployeeRecord> {
     const parsed = updateEmployeeSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -251,6 +234,29 @@ export class HrPayrollService {
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId();
+      const row = await repos.employees.change(companyId, employeeId, current => {
+        const events: EmployeeLaborEventRecord[] = [];
+        const updated = this.applyChanges(this.mapEmployeeRow(current), data, events);
+        const { effectiveDate, notes, terminationDate, ...patch } = data;
+        return {
+          patch: { ...patch, terminationDate: updated.status === 'TERMINATED' ? updated.terminationDate : null },
+          events: events.map(({ cedula, fullName, createdAt, ...event }) => event),
+        };
+      });
+      if (!row) throw new NotFoundException('Empleado no encontrado.');
+      const result = this.mapEmployeeRow(row);
+      this.store.employees.set(result.id, result);
+      return result;
+    }
+    const employee = this.store.employees.get(employeeId);
+    if (!employee) throw new NotFoundException('Empleado no encontrado.');
+    return this.applyChanges(employee, data, this.store.laborEvents);
+  }
+
+  private applyChanges(employee: EmployeeRecord, data: ReturnType<typeof updateEmployeeSchema.parse>, events: EmployeeLaborEventRecord[]) {
     const now = new Date().toISOString();
     const effectiveDate = (data.effectiveDate ?? now).slice(0, 10);
 
@@ -258,7 +264,7 @@ export class HrPayrollService {
       const previousSalaryDop = employee.monthlySalaryDop;
       const newSalaryDop = new Decimal(data.monthlySalaryDop).toFixed(4);
       employee.monthlySalaryDop = newSalaryDop;
-      this.store.laborEvents.push({
+      events.push({
         id: randomUUID(),
         companyId: employee.companyId,
         employeeId: employee.id,
@@ -286,7 +292,7 @@ export class HrPayrollService {
     if (data.status === 'TERMINATED' && employee.status !== 'TERMINATED') {
       employee.status = 'TERMINATED';
       employee.terminationDate = (data.terminationDate ?? effectiveDate).slice(0, 10);
-      this.store.laborEvents.push({
+      events.push({
         id: randomUUID(),
         companyId: employee.companyId,
         employeeId: employee.id,
@@ -486,16 +492,33 @@ export class HrPayrollService {
     return this.payslipPdf.renderPayslipPdf(run, line);
   }
 
-  exportAchDisbursement(runId: string, companyTaxId?: string, companyName?: string) {
+  private async issuer(companyTaxId?: string, companyName?: string) {
+    if (!this.database.repositories) {
+      return { companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+        companyName: companyName ?? 'Rubro Demo SRL' };
+    }
+    const company = await this.database.currentCompany();
+    const id = validateDominicanTaxId(company.taxId);
+    if (!id.valid || !id.normalized || id.normalized === '101000001' || !company.legalName.trim() ||
+        /^rubro demo srl$/i.test(company.legalName.trim())) {
+      throw new BadRequestException('Configura el RNC o cédula y la razón social de la empresa antes de exportar.');
+    }
+    return { companyTaxId: id.normalized, companyName: company.legalName };
+  }
+
+  async exportAchDisbursement(runId: string, companyTaxId?: string, companyName?: string) {
     const run = this.getPayrollRun(runId);
+    if (run.lines.some(line => !line.bankName?.trim() || !line.bankAccountNumber?.trim() ||
+        /^0+$/.test(line.bankAccountNumber.trim()))) {
+      throw new BadRequestException('Completa el banco y la cuenta de cada empleado antes de exportar ACH.');
+    }
     return generateAchPayrollDisbursement({
-      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
-      companyName: companyName ?? 'Rubro Demo SRL',
+      ...await this.issuer(companyTaxId, companyName),
       executionDate: run.payDate,
       batchReference: run.runNumber,
       entries: run.lines.map((line) => ({
-        bankName: line.bankName ?? 'Banco Popular',
-        accountNumber: line.bankAccountNumber ?? '000000000',
+        bankName: line.bankName!,
+        accountNumber: line.bankAccountNumber!,
         accountType: line.bankAccountType,
         cedula: line.cedula,
         employeeName: line.employeeName,
@@ -505,11 +528,11 @@ export class HrPayrollService {
     });
   }
 
-  exportSuirPlus(runId: string, fileType: 'AM' | 'NM' = 'AM', companyTaxId?: string) {
+  async exportSuirPlus(runId: string, fileType: 'AM' | 'NM' = 'AM', companyTaxId?: string) {
     const run = this.getPayrollRun(runId);
     const periodYYYYMM = run.periodLabel.replace('-', '').slice(0, 6);
     return generateSuirPlusTssFile({
-      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
+      companyTaxId: (await this.issuer(companyTaxId)).companyTaxId,
       periodYYYYMM,
       fileType,
       entries: run.lines.map((line) => ({
@@ -540,18 +563,24 @@ export class HrPayrollService {
     }));
 
     return generateDgt3Report({
-      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
-      companyName: companyName ?? 'Rubro Demo SRL',
+      ...await this.issuer(companyTaxId, companyName),
       year,
       employees,
     });
   }
 
-  exportDgt4(companyId: string, periodYYYYMM: string, companyTaxId?: string, companyName?: string) {
-    const changes = this.store.laborEvents
+  async exportDgt4(companyId: string, periodYYYYMM: string, companyTaxId?: string, companyName?: string) {
+    const repos = this.database.repositories;
+    const resolved = await this.database.resolveCompanyId(companyId);
+    const events = repos ? (await repos.employees.history(resolved, periodYYYYMM)).map(({ event, cedula, firstName, lastName }) => ({
+      ...event, cedula, fullName: firstName + ' ' + lastName,
+      previousSalaryDop: event.previousSalaryDop ?? undefined, newSalaryDop: event.newSalaryDop ?? undefined,
+      notes: event.notes ?? undefined,
+    })) : this.store.laborEvents;
+    const changes = events
       .filter(
         (ev) =>
-          ev.companyId === companyId &&
+          ev.companyId === resolved &&
           ev.effectiveDate.slice(0, 7).replace('-', '') === periodYYYYMM,
       )
       .map((ev) => ({
@@ -565,8 +594,7 @@ export class HrPayrollService {
       }));
 
     return generateDgt4Report({
-      companyTaxId: companyTaxId ?? process.env.RUBRO_DEFAULT_COMPANY_RNC ?? '130123456',
-      companyName: companyName ?? 'Rubro Demo SRL',
+      ...await this.issuer(companyTaxId, companyName),
       periodYYYYMM,
       changes,
     });

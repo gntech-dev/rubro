@@ -141,3 +141,4 @@ jobs:
           pnpm --filter @rubro/api exec vitest run test/payments-postgres.test.ts
           pnpm --filter @rubro/api exec vitest run test/scope-postgres.test.ts
           pnpm --filter @rubro/api exec vitest run test/inventory-postgres.test.ts
+          pnpm --filter @rubro/api exec vitest run test/labor-postgres.test.ts

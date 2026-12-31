@@ -16,7 +16,7 @@ import {
   customers,
   dgiiTaxpayers,
   digitalCertificates,
-  employees,
+  employees, employeeLaborEvents,
   fiscalSequences,
   inventoryLedger,
   invoiceLines,
@@ -376,10 +376,34 @@ export function createRubroRepositories(db: RubroDatabase) {
           .limit(1);
         return row ?? null;
       },
-      create: async (input: typeof employees.$inferInsert) => {
-        const [row] = await db.insert(employees).values(input).returning();
+      create: (input: typeof employees.$inferInsert) => db.transaction(async tx => {
+        const [row] = await tx.insert(employees).values(input).returning();
+        await tx.insert(employeeLaborEvents).values({
+          companyId: row!.companyId, employeeId: row!.id, eventType: 'HIRE',
+          effectiveDate: row!.hireDate, newSalaryDop: row!.monthlySalaryDop,
+          notes: 'Ingreso registrado para DGT-4',
+        });
         return row!;
-      },
+      }),
+      change: (companyId: string, id: string, edit: (row: typeof employees.$inferSelect) => {
+        patch: Partial<typeof employees.$inferInsert>;
+        events: (typeof employeeLaborEvents.$inferInsert)[];
+      }) => db.transaction(async tx => {
+        const where = and(eq(employees.companyId, companyId), eq(employees.id, id));
+        const [current] = await tx.select().from(employees).where(where).for('update');
+        if (!current) return null;
+        const { patch, events } = edit(current);
+        const [updated] = await tx.update(employees).set({ ...patch, updatedAt: new Date() }).where(where).returning();
+        if (events.length) await tx.insert(employeeLaborEvents).values(events);
+        return updated!;
+      }),
+      history: (companyId: string, period: string) => db.select({
+        event: employeeLaborEvents, cedula: employees.cedula,
+        firstName: employees.firstName, lastName: employees.lastName,
+      }).from(employeeLaborEvents).innerJoin(employees, eq(employeeLaborEvents.employeeId, employees.id))
+        .where(and(eq(employeeLaborEvents.companyId, companyId), eq(employees.companyId, companyId),
+          sql`to_char(${employeeLaborEvents.effectiveDate}, 'YYYYMM') = ${period}`))
+        .orderBy(employeeLaborEvents.effectiveDate, employeeLaborEvents.createdAt, employeeLaborEvents.id),
       update: async (id: string, patch: Partial<typeof employees.$inferInsert>) => {
         const [row] = await db
           .update(employees)
