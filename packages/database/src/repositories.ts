@@ -1,3 +1,4 @@
+import { payrollRepository } from './payroll.js';
 import { stockMovements } from './stock-movements.js';
 import { ecfRepository } from './ecf.js';
 import { allocateNextFiscalSequence } from './fiscal-sequence.js';
@@ -49,6 +50,7 @@ const DEFAULT_COMPANY_LEGAL_NAME =
 export function createRubroRepositories(db: RubroDatabase) {
   return {
     stockMovements: stockMovements(db),
+    payroll: payrollRepository(db),
     access: {
       async owns(companyId: string, resources: Map<string, Set<string>>, branchId?: string) {
         const tables = { items, suppliers, customers, employees, quotes, invoices, fiscalSequences,

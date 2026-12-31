@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- NOM-01 · **Migración requerida** `0015_payroll_snapshot.sql`. Nóminas y novedades persistentes en PostgreSQL. La corrida conserva los datos de pago vigentes al aprobarla. Consultar [despliegue](docs/deployment.md).
+
 - NOM-02 · PostgreSQL conserva cambios de personal y eventos DGT-4. Se valida el emisor al exportar y se exige banco y cuenta para ACH. Sin migración.
 
 - INV-01 · Ajustes y traslados por API guardan existencias, lotes y Kárdex en una transacción de PostgreSQL. Sin migración.

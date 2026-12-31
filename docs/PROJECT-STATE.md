@@ -4,6 +4,8 @@ Corte funcional del 30 de diciembre de 2026 con POS-05 sobre [PR #47](https://gi
 
 ## Evidencia funcional
 
+NOM-01 · [Prueba PostgreSQL](../apps/api/test/payroll-postgres.test.ts) en base nueva y actualizada desde 0014. Solo una de dos aprobaciones idénticas se confirma. El ACH se conserva tras editar la cuenta y reiniciar. Recibo PDF y SUIR+ disponibles. Requiere 0015. Sin transmisión bancaria.
+
 NOM-02 · [Prueba de personal](../apps/api/test/labor-postgres.test.ts) con dos reinicios, cambios salariales, salida y DGT-4 por período. La prueba en memoria cubre rechazo de ACH sin cuenta. NOM-01 sigue abierto. Sin migración.
 
 INV-01 · [Prueba PostgreSQL](../apps/api/test/inventory-postgres.test.ts) de costo promedio, fallo en segunda línea, competencia por existencias, reinicio y retorno por lote. Sin migración. Solo API.

@@ -1,12 +1,12 @@
 # Limitaciones y verificaciones pendientes
 
-PROD-01 no modifica datos históricos. Revisar antes de usar en producción las funciones abiertas NOM-01, FIS-02, TES-01 y PROD-02 del backlog. Los simuladores siguen siendo locales.
+PROD-01 no modifica datos históricos. Revisar antes de usar en producción las funciones abiertas FIS-02, TES-01 y PROD-02 del backlog. Los simuladores siguen siendo locales.
 
 Corte del [estado funcional](PROJECT-STATE.md). Las referencias de tarea corresponden al [backlog](BACKLOG.md).
 
 | Área | Evidencia y efecto | Acción |
 | --- | --- | --- |
-| Nómina | NOM-02 guarda expedientes y eventos nuevos. Novedades y corridas siguen en memoria. | NOM-01 pendiente. Evitar desembolsos reales. Revisar el historial anterior por separado. |
+| Nómina | Los datos previos en memoria no se recuperan. Se evitan duplicados por fechas idénticas. Los períodos parcialmente solapados requieren revisión. | Revisar fechas, cuentas y emisor antes de desembolsar. Una línea histórica sin expediente bloquea la consulta que la incluye. |
 | Cobertura de interfaz | [QA-03](UI-AUDIT.md) usa Chromium y una sesión de laboratorio. Las altas de órdenes y facturas de compra se preparan por API. | OPS-01, QA-01 y QA-04 cubren permisos, caja y verificaciones pendientes. |
 | Padrón RNC | El estado del trabajo vive en la API y se pierde al reiniciar. Los lotes confirmados en PostgreSQL se conservan. | Tras una interrupción, repetir la sincronización y verificar el estado final. |
 | Inventario | INV-01 cubre nuevos movimientos vía API. Los traslados previos en memoria y los lotes históricos incompletos requieren conciliación. | Verificar físicamente existencias antes de ajustar. Falta interfaz de traslados. |
