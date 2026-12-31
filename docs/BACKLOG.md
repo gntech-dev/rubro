@@ -25,7 +25,8 @@ Orden propuesto para continuar el desarrollo. La prioridad P0 señala un requisi
 | OPS-02 | P1 | Hecha | Actualización manual con un comando, respaldo, migraciones y comprobación de servicios. |
 | PROD-01 | P0 | Hecha | Eliminar precio, banco y autorización de ejemplo de las altas reales. |
 | INV-01 | P0 | Hecha | API de traslados y ajustes con PostgreSQL. Pruebas de concurrencia, reversión y reinicio. |
-| NOM-01 | P0 | Pendiente | Persistir modificaciones, eventos laborales, novedades y corridas con recibos y exportaciones tras reinicio. Retirar emisor de ejemplo. |
+| NOM-02 | P0 | Hecha | Expediente y eventos laborales en PostgreSQL. Emisor de sesión y validación de cuentas ACH. |
+| NOM-01 | P0 | Pendiente | Persistir novedades y corridas con recibos y exportaciones tras reinicio. Conservar datos del empleado al aprobar. |
 | FIS-02 | P0 | Pendiente | Persistir documentos especiales y secuencia juntos, usar emisor real y recuperar anulaciones y pagos al exterior en 608 y 609. |
 | TES-01 | P0 | Pendiente | Persistir conciliación e intenciones de pago y reconstruir saldos pendientes sin cachés. |
 | PROD-02 | P1 | Pendiente | Recuperar estado del padrón, revisar almacenamiento temporal y aislar simuladores en producción. Repetir pruebas de reinicio. |

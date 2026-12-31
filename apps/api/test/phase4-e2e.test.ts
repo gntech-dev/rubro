@@ -1,3 +1,4 @@
+import { Phase4StoreService } from '../src/modules/store/phase4-store.service';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -150,6 +151,13 @@ describe('@rubro/api Phase 4 HR & Payroll end-to-end flow', () => {
     expect(achRes.statusCode).toBe(200);
     expect(achRes.json().recordCount).toBe(2);
     expect(achRes.json().csvContent).toContain('Banco Popular');
+
+    const first = app.get(Phase4StoreService).payrollRuns.get(run.id)!.lines[0]!;
+    const original = first.bankAccountNumber;
+    first.bankAccountNumber = undefined;
+    const missing = await app.inject({ method: 'GET', url: `/v1/hr/payroll-runs/${run.id}/ach` });
+    expect(missing.statusCode).toBe(400);
+    first.bankAccountNumber = original;
 
     const suirRes = await app.inject({
       method: 'GET',

@@ -126,7 +126,7 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 
 ## Operaciones
 
-Preparación operativa por bloques con pruebas y relevo en cada PR. Orden acordado de trabajo PROD-01 → INV-01 → NOM-01 → FIS-02 → TES-01 → PROD-02. Consultar el [backlog](BACKLOG.md) antes de continuar.
+Preparación operativa por bloques con pruebas y relevo en cada PR. Orden acordado de trabajo PROD-01 → INV-01 → NOM-02 (expediente y emisor) → NOM-01 → FIS-02 → TES-01 → PROD-02. Consultar el [backlog](BACKLOG.md) antes de continuar.
 
 - [x] QA-03 · [Auditoría del menú web](UI-AUDIT.md) en dos tamaños.
 - [ ] QA-04 · Ampliar la verificación a dispositivos físicos y flujos externos.
