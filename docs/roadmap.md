@@ -72,6 +72,8 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 ## Fase 4 — Empleados y Nómina de República Dominicana (TSS / Código de Trabajo)
 **Objetivo:** Automatizar la gestión laboral y el cálculo exacto de nómina, impuestos salariales y prestaciones.
 
+- [x] NOM-01 y NOM-02 · Persistencia de personal, eventos, novedades y aprobaciones en PostgreSQL. Migración 0015.
+
 - [x] Módulo `hr-payroll`:
   - Expediente completo del trabajador (Cédula, NSS, AFP, ARS, salario, fecha de ingreso, dependientes/novedades).
   - Generación de nómina quincenal y mensual con cálculo automático de:

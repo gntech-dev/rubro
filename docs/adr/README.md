@@ -11,3 +11,4 @@
 
 Para cambios duraderos añade el siguiente número disponible. Incluye estado, fecha, contexto, alternativas, decisión, consecuencias y evidencia. Si una decisión reemplaza a otra, enlaza ambas y conserva la anterior.
 | [007](007-inventario.md) | Traslados y ajustes atómicos |
+| [008](008-nomina.md) | Datos del empleado al aprobar nómina |

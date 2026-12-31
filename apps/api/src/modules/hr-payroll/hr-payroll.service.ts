@@ -1,3 +1,5 @@
+import { PayrollConflict } from '@rubro/database';
+import { ConflictException } from '@nestjs/common';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Money } from '@rubro/core-domain';
 import {
@@ -97,7 +99,6 @@ export class HrPayrollService {
         riskRatePercent: new Decimal(data.riskRatePercent ?? '1.10').toFixed(4),
       });
       const record = this.mapEmployeeRow(row);
-      this.store.employees.set(record.id, record);
       return record;
     }
 
@@ -159,11 +160,7 @@ export class HrPayrollService {
     if (repos) {
       const resolvedCompanyId = await this.database.resolveCompanyId(companyId);
       const rows = await repos.employees.listByCompany(resolvedCompanyId);
-      return rows.map((row) => {
-        const mapped = this.mapEmployeeRow(row);
-        this.store.employees.set(mapped.id, mapped);
-        return mapped;
-      });
+      return rows.map(row => this.mapEmployeeRow(row));
     }
 
     const all = Array.from(this.store.employees.values());
@@ -248,7 +245,6 @@ export class HrPayrollService {
       });
       if (!row) throw new NotFoundException('Empleado no encontrado.');
       const result = this.mapEmployeeRow(row);
-      this.store.employees.set(result.id, result);
       return result;
     }
     const employee = this.store.employees.get(employeeId);
@@ -312,7 +308,7 @@ export class HrPayrollService {
     return employee;
   }
 
-  addNovelty(rawBody: unknown): PayrollNoveltyRecord {
+  async addNovelty(rawBody: unknown): Promise<PayrollNoveltyRecord> {
     const parsed = createPayrollNoveltySchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -322,6 +318,13 @@ export class HrPayrollService {
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      const row = await repos.payroll.add({ ...data, companyId });
+      if (!row) throw new NotFoundException('Empleado no encontrado en la empresa.');
+      return { ...row, description: row.description ?? undefined, createdAt: row.createdAt.toISOString() };
+    }
     const employee = this.store.employees.get(data.employeeId);
     if (!employee || employee.companyId !== data.companyId) {
       throw new NotFoundException('Empleado no encontrado en la empresa.');
@@ -343,7 +346,7 @@ export class HrPayrollService {
     return record;
   }
 
-  runPayroll(rawBody: unknown): PayrollRunRecord {
+  async runPayroll(rawBody: unknown): Promise<PayrollRunRecord> {
     const parsed = runPayrollSchema.safeParse(rawBody);
     if (!parsed.success) {
       throw new BadRequestException({
@@ -353,7 +356,26 @@ export class HrPayrollService {
     }
 
     const data = parsed.data;
-    const eligibleEmployees = Array.from(this.store.employees.values()).filter((emp) => {
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      try {
+        return await repos.payroll.approve(companyId, data.periodLabel, (staff, pending, number) =>
+          this.calculateRun({ ...data, companyId }, staff.map(row => this.mapEmployeeRow(row)),
+            pending.map(row => ({ ...row, description: row.description ?? undefined, createdAt: row.createdAt.toISOString() })), number));
+      } catch (error) {
+        if (error instanceof PayrollConflict) throw new ConflictException(error.message);
+        throw error;
+      }
+    }
+    const result = this.calculateRun(data, [...this.store.employees.values()], [...this.store.novelties.values()]);
+    this.store.payrollRuns.set(result.id, result);
+    return result;
+  }
+
+  private calculateRun(data: ReturnType<typeof runPayrollSchema.parse>, staff: EmployeeRecord[],
+    pending: PayrollNoveltyRecord[], number?: string): PayrollRunRecord {
+    const eligibleEmployees = staff.filter((emp) => {
       if (emp.companyId !== data.companyId || emp.status !== 'ACTIVE') return false;
       if (data.employeeIds && data.employeeIds.length > 0) {
         return data.employeeIds.includes(emp.id);
@@ -376,7 +398,7 @@ export class HrPayrollService {
     let totalEmployerCost = new Decimal(0);
 
     for (const emp of eligibleEmployees) {
-      const empNovelties = Array.from(this.store.novelties.values()).filter(
+      const empNovelties = pending.filter(
         (n) =>
           n.companyId === data.companyId &&
           n.employeeId === emp.id &&
@@ -447,7 +469,7 @@ export class HrPayrollService {
     const record: PayrollRunRecord = {
       id: randomUUID(),
       companyId: data.companyId,
-      runNumber: this.store.nextRunNumber(),
+      runNumber: number ?? this.store.nextRunNumber(),
       periodLabel: data.periodLabel,
       periodStart: data.periodStart.slice(0, 10),
       periodEnd: data.periodEnd.slice(0, 10),
@@ -466,17 +488,26 @@ export class HrPayrollService {
       createdAt: new Date().toISOString(),
     };
 
-    this.store.payrollRuns.set(record.id, record);
+
     return record;
   }
 
-  listPayrollRuns(companyId?: string): PayrollRunRecord[] {
+  async listPayrollRuns(companyId?: string, id?: string): Promise<PayrollRunRecord[]> {
+    const repos = this.database.repositories;
+    if (repos) {
+      try {
+        return await repos.payroll.list(await this.database.resolveCompanyId(companyId), id);
+      } catch (error) {
+        if (error instanceof PayrollConflict) throw new ConflictException(error.message);
+        throw error;
+      }
+    }
     const all = Array.from(this.store.payrollRuns.values());
     return companyId ? all.filter((r) => r.companyId === companyId) : all;
   }
 
-  getPayrollRun(runId: string): PayrollRunRecord {
-    const run = this.store.payrollRuns.get(runId);
+  async getPayrollRun(runId: string): Promise<PayrollRunRecord> {
+    const run = this.database.repositories ? (await this.listPayrollRuns(undefined, runId))[0] : this.store.payrollRuns.get(runId);
     if (!run || (this.database.scope.getStore() && run.companyId !== this.database.scope.getStore()?.companyId)) {
       throw new NotFoundException(`Corrida de nómina ${runId} no encontrada.`);
     }
@@ -484,7 +515,7 @@ export class HrPayrollService {
   }
 
   async renderPayslipPdf(runId: string, employeeId: string): Promise<Buffer> {
-    const run = this.getPayrollRun(runId);
+    const run = await this.getPayrollRun(runId);
     const line = run.lines.find((l) => l.employeeId === employeeId);
     if (!line) {
       throw new NotFoundException(`Empleado ${employeeId} no está incluido en la nómina ${run.runNumber}.`);
@@ -507,7 +538,7 @@ export class HrPayrollService {
   }
 
   async exportAchDisbursement(runId: string, companyTaxId?: string, companyName?: string) {
-    const run = this.getPayrollRun(runId);
+    const run = await this.getPayrollRun(runId);
     if (run.lines.some(line => !line.bankName?.trim() || !line.bankAccountNumber?.trim() ||
         /^0+$/.test(line.bankAccountNumber.trim()))) {
       throw new BadRequestException('Completa el banco y la cuenta de cada empleado antes de exportar ACH.');
@@ -529,7 +560,7 @@ export class HrPayrollService {
   }
 
   async exportSuirPlus(runId: string, fileType: 'AM' | 'NM' = 'AM', companyTaxId?: string) {
-    const run = this.getPayrollRun(runId);
+    const run = await this.getPayrollRun(runId);
     const periodYYYYMM = run.periodLabel.replace('-', '').slice(0, 6);
     return generateSuirPlusTssFile({
       companyTaxId: (await this.issuer(companyTaxId)).companyTaxId,

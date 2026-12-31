@@ -2,7 +2,7 @@ import {
   boolean,
   date,
   index,
-  integer,
+  integer, jsonb,
   numeric,
   pgTable,
   text,
@@ -123,6 +123,10 @@ export const payrollRunLines = pgTable(
     employeeId: uuid('employee_id')
       .notNull()
       .references(() => employees.id, { onDelete: 'restrict' }),
+    employeeSnapshot: jsonb('employee_snapshot').$type<{
+      employeeName: string; cedula: string; nss?: string; position: string;
+      bankName?: string; bankAccountNumber?: string; bankAccountType: 'SAVINGS' | 'CHECKING';
+    }>(),
     baseSalaryDop: numeric('base_salary_dop', { precision: 18, scale: 4 }).notNull(),
     extraEarningsDop: numeric('extra_earnings_dop', { precision: 18, scale: 4 })
       .notNull()

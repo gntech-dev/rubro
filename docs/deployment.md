@@ -4,6 +4,10 @@ Esta guía cubre de extremo a extremo el despliegue, aseguramiento, operación, 
 
 ---
 
+## NOM-01 · Migración obligatoria
+
+Desde #55 revisar 0013_overjoyed_jetstream.sql, 0014_awesome_warstar.sql y 0015_payroll_snapshot.sql. La última agrega employee_snapshot a payroll_run_lines. En la VM ejecutar `cd /home/ubuntu/rubro && ./scripts/update.sh --check`. Detener operaciones y guardar reportes aún en memoria antes de reiniciar. Ejecutar `./scripts/update.sh` en mantenimiento. Confirmar respaldo verificado, migraciones en orden y arranque de servicios. Verificar acceso y lectura de nóminas. Restringir respaldos por los datos bancarios. Ante fallo detener escrituras y restaurar respaldo e imágenes correspondientes al mismo corte. Conciliar cualquier operación posterior antes de reabrir. Pruebas en laboratorio, VM pendiente.
+
 ## Verificación de acceso tras OPS-01
 
 Actualiza API y web juntas. Antes de actualizar revisa que el propietario tenga una sola membresía activa. Conserva los roles existentes y revisa las cuentas administrativas. Prueba el acceso del propietario y de un usuario restringido tras el despliegue. Si hay que revertir, restaura ambas imágenes correspondientes al mismo esquema y limita el acceso mientras se resuelve la incidencia. OPS-01 no requiere migración.

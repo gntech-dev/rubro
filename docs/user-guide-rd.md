@@ -6,7 +6,7 @@ Esta guía explica paso a paso cómo operar los módulos de **Rubro ERP** en el 
 
 ## Expedientes de personal
 
-Configura el identificador fiscal y la razón social antes de exportar. Revisa el banco y la cuenta de cada empleado antes de calcular la nómina. Comprueba los ingresos, cambios salariales y salidas en DGT-4 por fecha efectiva. Los eventos anteriores al cambio requieren revisión. Mientras NOM-01 esté pendiente usa las corridas solo para pruebas.
+Configura el identificador fiscal y la razón social antes de exportar. Comprueba ingresos, cambios y salidas en DGT-4 por fecha efectiva. Revisa banco, cuenta, fechas y novedades antes de aprobar. La aprobación conserva la cuenta de ese momento incluso si editas el expediente después. Si detectas un error detén el desembolso y revisa la corrida. No modifiques las fechas para sortear un aviso de duplicado. Los eventos y corridas previos en memoria requieren conciliación manual.
 
 ## Traslados por integración
 
