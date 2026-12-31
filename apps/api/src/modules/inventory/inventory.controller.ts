@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../identity/rbac.decorator';
 import { RbacGuard } from '../identity/rbac.guard';
@@ -63,7 +63,7 @@ export class InventoryController {
   @RequirePermission('inventory:write')
   @Post('transfers')
   @ApiOperation({ summary: 'Transfiere existencias entre dos almacenes' })
-  transfer(@Body() body: unknown) {
-    return this.inventoryService.transferStock(body);
+  transfer(@Body() body: unknown, @Req() req: { actorUserId?: string }) {
+    return this.inventoryService.transferStock(body, req.actorUserId);
   }
 }

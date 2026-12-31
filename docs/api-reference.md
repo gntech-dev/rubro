@@ -76,7 +76,8 @@ curl -X POST http://localhost:3001/v1/fiscal/sequences \
 
 ## Inventario, Proveedores y Compras (`/v1/inventory`, `/v1/suppliers`, `/v1/purchasing`)
 
-- `POST /v1/inventory/warehouses`, `GET /v1/inventory/balances`, `GET /v1/inventory/ledger`, `POST /v1/inventory/transfers`, `POST /v1/inventory/adjustments`, `GET /v1/inventory/alerts`.
+- `POST /v1/inventory/warehouses`, `GET /v1/inventory/balances`, `GET /v1/inventory/kardex`, `POST /v1/inventory/adjustments`, `GET /v1/inventory/alerts/low-stock`.
+- `POST /v1/inventory/transfers` requiere `inventory:write`, acceso a ambos almacenes, `fromWarehouseId`, `toWarehouseId` y `lines` con `itemId`, `quantity` decimal en texto y `lotCode` si aplica. Devuelve 201 con número y costos. En PostgreSQL una línea sin existencias revierte todo con 400. Sin clave de idempotencia.
 - `POST /v1/suppliers`, `GET /v1/suppliers`.
 - `POST /v1/purchasing/orders`, `POST /v1/purchasing/orders/:id/approve`, `POST /v1/purchasing/orders/:id/receipts`, `POST /v1/purchasing/bills` (con cotejo automático de 3 vías).
 

@@ -44,7 +44,8 @@ Rubro se construye de forma iterativa para entregar valor verificable en cada fa
 - [x] Órdenes de compra en PostgreSQL con líneas, aprobación, recepciones y bitácora por usuario.
 - [x] Guardar recepción, líneas de orden, existencias, costo promedio, lotes, Kárdex y auditoría en una transacción PostgreSQL.
 - [x] Persistir facturas de proveedor y sus líneas. Recuperarlas en Compras, Cuentas por Pagar y el reporte 606 tras reiniciar.
-- [ ] Completar transferencias entre almacenes y conciliación de existencias históricas.
+- [x] INV-01 · Transferencias atómicas entre almacenes por API.
+- [ ] Pantalla de traslados y conciliación de existencias históricas.
 - [ ] Completar el módulo `purchasing`:
   - Requisiciones y Órdenes de Compra (OC) con flujo de aprobación.
   - Recepciones parciales y totales que alimentan el Kárdex automáticamente.
