@@ -4,6 +4,10 @@ Esta guía explica paso a paso cómo operar los módulos de **Rubro ERP** en el 
 
 ---
 
+## Traslados por integración
+
+Indica origen, destino y cantidad por producto. Si las unidades pertenecen a un lote incluye su código. Si falla una línea se revierte todo el traslado. Comprueba ambos almacenes en el Kárdex antes de repetir una solicitud sin respuesta. Los movimientos históricos en memoria requieren conciliación manual.
+
 ## Accesos y sucursales
 
 Usa Primer acceso solo para registrar al primer propietario. Después, desde **Configuración → Usuarios y permisos → Agregar usuario**, indica nombre, correo, contraseña inicial y rol. Para Caja y Almacén selecciona una sucursal o Toda la empresa. El alta conserva la sesión administrativa. Comunica las credenciales por un canal privado.

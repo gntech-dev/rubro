@@ -1,3 +1,4 @@
+import { StockMovementError } from '@rubro/database';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -261,65 +262,13 @@ export class InventoryService {
     const repos = this.database.repositories;
     if (repos) {
       const companyId = await this.database.resolveCompanyId(data.companyId);
-      const wh = await repos.warehouses.findById(data.warehouseId);
-      if (!wh) {
-        throw new NotFoundException(`Almacén ${data.warehouseId} no encontrado.`);
+      try {
+        return await repos.stockMovements.adjust({ ...data, companyId });
+      } catch (err) {
+        if (err instanceof StockMovementError) throw new BadRequestException(err.message);
+        throw err;
       }
-      const existingBal = await repos.stockBalances.find(data.warehouseId, data.itemId);
-      if (existingBal) {
-        this.store.stockBalances.set(this.store.balanceKey(data.warehouseId, data.itemId), {
-          companyId: existingBal.companyId,
-          warehouseId: existingBal.warehouseId,
-          itemId: existingBal.itemId,
-          quantityOnHand: new Decimal(existingBal.quantityOnHand).toFixed(4),
-          averageUnitCost: new Decimal(existingBal.averageUnitCost).toFixed(4),
-          minStockLevel: new Decimal(existingBal.minStockLevel).toFixed(4),
-          updatedAt: existingBal.updatedAt.toISOString(),
-        });
-      }
-      const entry = this.applyMovement({
-        companyId,
-        warehouseId: data.warehouseId,
-        itemId: data.itemId,
-        movementType: data.movementType,
-        quantity: data.quantity,
-        unitCost: data.unitCost,
-        lotCode: data.lotCode,
-        expirationDate: data.expirationDate,
-        referenceType: 'ADJUSTMENT',
-        referenceId: randomUUID(),
-        notes: data.reason,
-      });
-      const updatedBal = this.getOrInitBalance(companyId, data.warehouseId, data.itemId);
-      await repos.stockBalances.upsert({
-        companyId,
-        warehouseId: data.warehouseId,
-        itemId: data.itemId,
-        quantityOnHand: updatedBal.quantityOnHand,
-        averageUnitCost: updatedBal.averageUnitCost,
-        minStockLevel: updatedBal.minStockLevel,
-      });
-      const ledgerRow = await repos.inventoryLedger.append({
-        id: entry.id,
-        companyId,
-        warehouseId: entry.warehouseId,
-        itemId: entry.itemId,
-        movementType: entry.movementType,
-        quantityDelta: entry.quantityDelta,
-        unitCostApplied: entry.unitCostApplied,
-        balanceQuantityAfter: entry.balanceQuantityAfter,
-        averageUnitCostAfter: entry.averageUnitCostAfter,
-        lotCode: entry.lotCode ?? null,
-        referenceType: entry.referenceType,
-        referenceId: entry.referenceId,
-        notes: entry.notes ?? null,
-      });
-      return {
-        ...entry,
-        createdAt: ledgerRow.createdAt.toISOString(),
-      };
     }
-
     this.getWarehouseById(data.warehouseId);
     return this.applyMovement({
       companyId: data.companyId,
@@ -336,13 +285,23 @@ export class InventoryService {
     });
   }
 
-  transferStock(payload: unknown): InventoryTransferRecord {
+  async transferStock(payload: unknown, actorUserId?: string): Promise<InventoryTransferRecord> {
     const parsed = stockTransferSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadRequestException({ title: 'Transferencia inválida', issues: parsed.error.issues });
     }
 
     const data = parsed.data;
+    const repos = this.database.repositories;
+    if (repos) {
+      const companyId = await this.database.resolveCompanyId(data.companyId);
+      try {
+        return await repos.stockMovements.transfer({ ...data, companyId }, actorUserId);
+      } catch (err) {
+        if (err instanceof StockMovementError) throw new BadRequestException(err.message);
+        throw err;
+      }
+    }
     this.getWarehouseById(data.fromWarehouseId);
     this.getWarehouseById(data.toWarehouseId);
 

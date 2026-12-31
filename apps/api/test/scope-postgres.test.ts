@@ -81,6 +81,7 @@ it.runIf(process.env.RUBRO_TEST_POSTGRES === 'true')('isolates company, warehous
     await request(b.token, 'items/' + article.id, undefined, 404);
     const entry = { itemId: article.id, movementType: 'ADJUSTMENT_IN', quantity: '2', unitCost: '5', reason: 'QA inicial' };
     await request(clerk.token, 'inventory/adjustments', { ...entry, warehouseId: s.id });
+    await request(clerk.token, 'inventory/transfers', { fromWarehouseId: s.id, toWarehouseId: n.id, lines: [{ itemId: article.id, quantity: '1' }] }, 404);
     await request(clerk.token, 'inventory/adjustments', { ...entry, warehouseId: n.id }, 404);
     await request(b.token, 'inventory/adjustments', { ...entry, warehouseId: x.id }, 404);
     const pos = 'accounting/pos/sessions/';
